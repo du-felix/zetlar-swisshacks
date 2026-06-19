@@ -104,7 +104,7 @@ Postgres (optional): `docker compose up -d`, then uncomment `POSTGRES_*` in
 - **All `xrpl-py` calls go through `apps/xrpl_gateway/services.py`.** Views stay thin.
 - **All frontend→backend calls go through `src/lib/api.ts`** (typed).
 - **Testnet only. Never commit a `.env` or a seed (`s…`).** See [docs/07](docs/07-security.md).
-- Keep `main` runnable — it's the demo. Branch per feature.
+- **Branch off `staging` (the default branch); promote `staging`→`main` via PR. Never push to `main` directly.** See [docs/05](docs/05-team-conventions.md).
 - Money: use `Decimal`/strings, convert to drops explicitly, wait for `validated`.
 
 ## Gotchas

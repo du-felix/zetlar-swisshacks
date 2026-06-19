@@ -136,3 +136,9 @@ CORS_ALLOWED_ORIGINS = env_list(
 XRPL_NETWORK = os.getenv("XRPL_NETWORK", "testnet")
 XRPL_JSON_RPC_URL = os.getenv("XRPL_JSON_RPC_URL", "https://s.altnet.rippletest.net:51234")
 XRPL_WS_URL = os.getenv("XRPL_WS_URL", "wss://s.altnet.rippletest.net:51233")
+
+# Demo stablecoin: a self-issued currency on Testnet standing in for RLUSD
+# (real RLUSD lives on Mainnet/Testnet; here we issue our own "USD" so invoices
+# are denominated in dollars, not XRP). 3-char code → no hex encoding needed.
+XRPL_STABLECOIN_CURRENCY = os.getenv("XRPL_STABLECOIN_CURRENCY", "USD")
+XRPL_EXPLORER_TX_BASE = os.getenv("XRPL_EXPLORER_TX_BASE", "https://testnet.xrpl.org/transactions/")

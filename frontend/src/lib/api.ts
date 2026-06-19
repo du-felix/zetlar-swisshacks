@@ -53,6 +53,36 @@ export interface Payment {
   created_at: string;
 }
 
+export type InvoiceStatus = "draft" | "financed" | "settled" | "cancelled";
+
+export interface Invoice {
+  id: number;
+  reference: string;
+  debtor_name: string;
+  creditor_name: string;
+  amount: string;
+  currency: string;
+  status: InvoiceStatus;
+  due_date: string | null;
+  creditor_address: string;
+  advance_rate: string;
+  financed_amount: string | null;
+  financing_tx_hash: string;
+  settlement_tx_hash: string;
+  created_at: string;
+}
+
+export interface FinanceResult {
+  invoice: Invoice;
+  advance_amount: string;
+  currency: string;
+  tx_hash: string;
+  explorer_url: string;
+  vault_address: string;
+  supplier_address: string;
+  supplier_balance_usd: string;
+}
+
 export const api = {
   health: () => request<Health>("/health/"),
   xrplStatus: () => request<XrplStatus>("/xrpl/status/"),
@@ -71,4 +101,23 @@ export const api = {
       method: "POST",
       body: JSON.stringify(body),
     }),
+  listInvoices: () => request<Invoice[]>("/invoices/"),
+  financeInvoice: async (id: number): Promise<FinanceResult> => {
+    const res = await fetch(`${API_BASE}/invoices/${id}/finance/`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+    });
+    const data = (await res.json().catch(() => null)) as
+      | FinanceResult
+      | { detail?: string }
+      | null;
+    if (!res.ok) {
+      const detail =
+        data && "detail" in data && data.detail
+          ? data.detail
+          : `${res.status} ${res.statusText}`;
+      throw new Error(detail);
+    }
+    return data as FinanceResult;
+  },
 };

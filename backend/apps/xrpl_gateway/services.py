@@ -16,8 +16,9 @@ from decimal import Decimal
 from django.conf import settings
 
 from xrpl.clients import JsonRpcClient
-from xrpl.models.requests import AccountInfo, ServerInfo
-from xrpl.models.transactions import Payment
+from xrpl.models.amounts import IssuedCurrencyAmount
+from xrpl.models.requests import AccountInfo, AccountLines, ServerInfo
+from xrpl.models.transactions import AccountSet, AccountSetAsfFlag, Payment, TrustSet
 from xrpl.transaction import submit_and_wait
 from xrpl.utils import drops_to_xrp, xrp_to_drops
 from xrpl.wallet import Wallet, generate_faucet_wallet
@@ -128,3 +129,70 @@ def send_xrp(sender_seed: str, destination: str, amount_xrp: str | Decimal) -> P
         engine_result=engine_result or result.get("engine_result", "unknown"),
         raw=result,
     )
+
+
+# --- Issued-currency (stablecoin) operations ------------------------------------
+# Used to denominate invoices in "USD" instead of XRP. On Testnet we issue our own
+# token; on Mainnet this maps directly onto RLUSD. See docs/06-xrpl-recipes.md.
+
+
+def enable_default_ripple(issuer_seed: str) -> dict:
+    """Turn on DefaultRipple for an issuer so its tokens can move between holders."""
+    client = get_client()
+    issuer = Wallet.from_seed(issuer_seed)
+    tx = AccountSet(account=issuer.address, set_flag=AccountSetAsfFlag.ASF_DEFAULT_RIPPLE)
+    return submit_and_wait(tx, client, issuer).result
+
+
+def set_trust_line(
+    holder_seed: str, currency: str, issuer_address: str, limit: str = "100000000"
+) -> dict:
+    """Let an account hold up to `limit` of an issuer's token (required before receiving it)."""
+    client = get_client()
+    holder = Wallet.from_seed(holder_seed)
+    tx = TrustSet(
+        account=holder.address,
+        limit_amount=IssuedCurrencyAmount(currency=currency, issuer=issuer_address, value=str(limit)),
+    )
+    return submit_and_wait(tx, client, holder).result
+
+
+def send_iou(
+    sender_seed: str,
+    destination: str,
+    currency: str,
+    issuer_address: str,
+    value: str | Decimal,
+) -> PaymentResult:
+    """
+    Send an issued-currency amount. If the sender IS the issuer this mints new
+    tokens; otherwise it transfers existing tokens (which ripple through the
+    issuer — the issuer must have DefaultRipple enabled).
+    """
+    client = get_client()
+    sender = Wallet.from_seed(sender_seed)
+    payment = Payment(
+        account=sender.address,
+        destination=destination,
+        amount=IssuedCurrencyAmount(currency=currency, issuer=issuer_address, value=str(value)),
+    )
+    response = submit_and_wait(payment, client, sender)
+    result = response.result
+    meta = result.get("meta", {})
+    engine_result = meta.get("TransactionResult") if isinstance(meta, dict) else None
+    return PaymentResult(
+        tx_hash=result.get("hash", ""),
+        validated=bool(result.get("validated")),
+        engine_result=engine_result or result.get("engine_result", "unknown"),
+        raw=result,
+    )
+
+
+def iou_balance(address: str, currency: str, issuer_address: str) -> Decimal:
+    """Balance of a specific issued currency held by `address` (0 if no trust line)."""
+    client = get_client()
+    response = client.request(AccountLines(account=address))
+    for line in response.result.get("lines", []):
+        if line.get("currency") == currency and line.get("account") == issuer_address:
+            return Decimal(line.get("balance", "0"))
+    return Decimal("0")

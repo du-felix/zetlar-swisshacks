@@ -20,7 +20,7 @@ from apps.xrpl_gateway import services
 from apps.xrpl_gateway.models import XrplWallet
 
 DEMO_LABELS = ["issuer", "vault", "supplier"]
-DEMO_REFERENCE = "INV-ACME-001"
+DEMO_REFERENCE = "INV-2026-0042"
 VAULT_MINT = "1000000"  # 1,000,000 USD of dry powder in the vault
 
 
@@ -77,8 +77,8 @@ class Command(BaseCommand):
         due = datetime.date.today() + datetime.timedelta(days=60)
         Invoice.objects.create(
             reference=DEMO_REFERENCE,
-            debtor_name="ACME Corp",
-            creditor_name="SwissSME AG",
+            debtor_name="Siemens Mobility GmbH",
+            creditor_name="Cascade Robotics",
             amount=Decimal("30000.00"),
             currency=currency,
             creditor_address=supplier.address,

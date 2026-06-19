@@ -81,6 +81,10 @@ export interface FinanceResult {
   vault_address: string;
   supplier_address: string;
   supplier_balance_usd: string;
+  network: string;
+  ledger_index: number | null;
+  validated: boolean;
+  engine_result: string;
 }
 
 export const api = {

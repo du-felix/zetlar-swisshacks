@@ -84,5 +84,10 @@ class InvoiceViewSet(viewsets.ModelViewSet):
                 "vault_address": vault.address,
                 "supplier_address": invoice.creditor_address,
                 "supplier_balance_usd": str(supplier_balance),
+                # On-chain proof — read straight from the validated ledger result.
+                "network": settings.XRPL_NETWORK,
+                "ledger_index": result.raw.get("ledger_index"),
+                "validated": result.validated,
+                "engine_result": result.engine_result,
             }
         )

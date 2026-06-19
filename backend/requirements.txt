@@ -1,0 +1,16 @@
+# Web framework + API
+Django>=5.1,<6.0
+djangorestframework>=3.15
+django-cors-headers>=4.4
+
+# Database (Postgres). Django falls back to SQLite when POSTGRES_HOST is unset.
+psycopg[binary]>=3.2
+
+# Config
+python-dotenv>=1.0
+
+# XRP Ledger client (official)
+xrpl-py>=2.5
+
+# Production server (optional for local dev)
+gunicorn>=23.0

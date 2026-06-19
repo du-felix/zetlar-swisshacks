@@ -32,7 +32,9 @@ swisshacks/
 │   ├── 04-product.md            product directions, MVP scope, demo script
 │   ├── 05-team-conventions.md   git flow, code style, 5-dev ownership
 │   ├── 06-xrpl-recipes.md       copy-paste snippets (py + js)
-│   └── 07-security.md           keys, reserves, idempotency, do-not-do list
+│   ├── 07-security.md           keys, reserves, idempotency, do-not-do list
+│   ├── 08-challenge-brief.md    OFFICIAL Ripple challenge (verbatim, canonical)
+│   └── 09-strategy-and-ideas.md what the brief rewards + 3 candidate directions (decision open)
 │
 ├── backend/                   ← Django project
 │   ├── .venv/                   virtualenv (gitignored)

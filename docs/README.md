@@ -12,6 +12,12 @@ this weekend. Read in order if you're new; jump around if you're not.
 | 05 | [Team Conventions](05-team-conventions.md) | Git flow, code style, env/secrets, who-owns-what for 5 devs | everyone |
 | 06 | [XRPL Recipes](06-xrpl-recipes.md) | Copy-paste snippets: fund, pay, trust lines/RLUSD, escrow, listen, Xaman | backend + frontend devs |
 | 07 | [Security](07-security.md) | Key management, reserves, idempotency, the do-not-do list | everyone (10 min) |
+| 08 | [Challenge Brief](08-challenge-brief.md) | The **official Ripple challenge** (verbatim): pillars, rules, amendments, judging, prize, contacts | everyone (canonical) |
+| 09 | [Strategy & Ideas](09-strategy-and-ideas.md) | What the brief rewards, the RLUSD/Devnet fork, the 3 candidate directions, scoring | everyone (decision still open) |
+
+> **Reading the case?** Start with **[08](08-challenge-brief.md)** (what Ripple
+> asked for) then **[09](09-strategy-and-ideas.md)** (what we make of it + the
+> options). The product direction is **not yet decided** — 09 holds every option.
 
 ## The 30-second version
 

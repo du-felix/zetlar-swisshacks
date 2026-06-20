@@ -56,16 +56,16 @@ function Shell({ tenantId, impersonating, onExitImpersonation, onLogout }: Props
     { key: "invoices", label: t.nav.invoices, icon: FileText },
     { key: "payments", label: t.nav.payments, icon: CreditCard },
     { key: "connections", label: t.nav.connections, icon: Plug },
-    { key: "verification", label: "Verificación", icon: ShieldCheck },
+    { key: "verification", label: t.shell.navVerification, icon: ShieldCheck },
   ];
 
   return (
     <div className="bank min-h-screen bg-bank-bg">
       {impersonating && (
         <div className="flex items-center justify-center gap-3 bg-bank-ink px-4 py-2 text-[12.5px] text-white">
-          <span>Viewing as <span className="font-semibold">{tenant.name}</span> (impersonation)</span>
+          <span>{t.shell.viewingAs} <span className="font-semibold">{tenant.name}</span> {t.shell.impersonationSuffix}</span>
           <button onClick={onExitImpersonation} className="rounded-md bg-white/15 px-2.5 py-1 font-medium hover:bg-white/25">
-            Exit to admin
+            {t.shell.exitToAdmin}
           </button>
         </div>
       )}
@@ -125,7 +125,7 @@ function Shell({ tenantId, impersonating, onExitImpersonation, onLogout }: Props
               <div className="text-[12px] text-bank-muted">{t.status[tenant.status]} · {tenant.city} · RFC {tenant.rfc}</div>
             </div>
             <div className="flex flex-1 items-center justify-end gap-2">
-              <button onClick={() => go("home")} aria-label="Pendientes" className="relative grid size-9 place-items-center rounded-full text-bank-muted transition-colors hover:bg-bank-soft hover:text-bank-ink">
+              <button onClick={() => go("home")} aria-label={t.shell.notificationsAria} className="relative grid size-9 place-items-center rounded-full text-bank-muted transition-colors hover:bg-bank-soft hover:text-bank-ink">
                 <Bell className="size-[18px]" />
                 {tasks.length > 0 && (
                   <span className="absolute right-1 top-1 grid min-w-[15px] place-items-center rounded-full bg-bank-bronze px-1 text-[9px] font-bold leading-[15px] text-white">{tasks.length}</span>
@@ -164,9 +164,7 @@ function Shell({ tenantId, impersonating, onExitImpersonation, onLogout }: Props
             </div>
 
             <footer className="mx-auto mt-8 max-w-[920px] border-t border-bank-line px-4 pb-8 pt-4 text-[11px] leading-relaxed text-bank-muted sm:px-6">
-              <span className="font-medium text-bank-ink2">zetlar</span> · Financiamiento de facturas para exportadores ·
-              CFDI/SAT verificado · liquidación por SPEI (MXN) y RLUSD (USD) ·
-              Tus datos se transmiten cifrados. Demo sobre XRPL Devnet.
+              <span className="font-medium text-bank-ink2">zetlar</span> {t.shell.footer}
             </footer>
           </main>
         </div>

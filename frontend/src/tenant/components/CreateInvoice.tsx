@@ -52,7 +52,7 @@ export function CreateInvoice({
       });
       onCreated(inv);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed");
+      setError(err instanceof Error ? err.message : t.civ.failed);
     } finally {
       setBusy(false);
     }
@@ -65,12 +65,12 @@ export function CreateInvoice({
       <div className="bank relative w-full max-w-md rounded-2xl border border-bank-line bg-bank-surface bank-shadow">
         <div className="flex items-center justify-between border-b border-bank-line px-5 py-4">
           <h2 className="text-[16px] font-semibold text-bank-ink">{t.create.title}</h2>
-          <button onClick={onClose} className="text-bank-muted hover:text-bank-ink" aria-label="Close"><X className="size-5" /></button>
+          <button onClick={onClose} className="text-bank-muted hover:text-bank-ink" aria-label={t.civ.close}><X className="size-5" /></button>
         </div>
         <form onSubmit={submit} className="space-y-4 px-5 py-5">
           {creditorOptions && (
             <label className="block">
-              <span className="mb-1.5 block text-[13px] font-medium text-bank-ink">Exporter</span>
+              <span className="mb-1.5 block text-[13px] font-medium text-bank-ink">{t.civ.exporter}</span>
               <select value={creditor} onChange={(e) => setCreditor(e.target.value)} className={field}>
                 {creditorOptions.map((c) => <option key={c} value={c}>{c}</option>)}
               </select>

@@ -4,6 +4,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { BankButton, BankCard, Modal, SectionLabel } from "../components/bank";
+import { useLang } from "../i18n";
 import { getTenant } from "../../dashboard/data/mock";
 import {
   connectConnection, disconnectConnection, getBankAccounts, getBelvoWidgetToken,
@@ -15,6 +16,7 @@ const MX_BANKS = ["BBVA México", "Santander", "Banorte", "Banamex", "HSBC Méxi
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 export function Connections({ tenantId }: { tenantId: string }) {
+  const { t } = useLang();
   const [cards, setCards] = useState<ConnectionCard[]>([]);
   const [belvoLive, setBelvoLive] = useState(false);
   const [accounts, setAccounts] = useState<BankAccount[]>([]);
@@ -41,25 +43,25 @@ export function Connections({ tenantId }: { tenantId: string }) {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="font-serif text-[27px] font-medium tracking-tight text-bank-ink">Conexiones</h1>
+        <h1 className="font-serif text-[27px] font-medium tracking-tight text-bank-ink">{t.cnx.title}</h1>
         <p className="text-[14px] text-bank-muted">
-          Conecta tus datos: las facturas entran solas y los anticipos salen a tu banco.
+          {t.cnx.subtitle}
         </p>
       </div>
 
       {/* the two things that unlock the product */}
       <div className="grid gap-4 sm:grid-cols-2">
-        <UnlockTile done={bankOn} icon={Banknote} title="Cobrar"
-          sub="Vincula una cuenta (CLABE) para recibir anticipos por SPEI." />
-        <UnlockTile done={invoiceOn} icon={FileText} title="Importar facturas"
-          sub="Conecta el SAT o tu contabilidad para traer tus CFDIs." />
+        <UnlockTile done={bankOn} icon={Banknote} title={t.cnx.unlockCollectTitle}
+          sub={t.cnx.unlockCollectSub} />
+        <UnlockTile done={invoiceOn} icon={FileText} title={t.cnx.unlockImportTitle}
+          sub={t.cnx.unlockImportSub} />
       </div>
 
       <div className="space-y-3">
-        <SectionLabel>Fuentes</SectionLabel>
+        <SectionLabel>{t.cnx.sources}</SectionLabel>
         {loading ? (
           <BankCard className="flex items-center justify-center gap-2 py-10 text-[14px] text-bank-muted">
-            <Loader2 className="size-4 animate-spin" /> Cargando…
+            <Loader2 className="size-4 animate-spin" /> {t.cnx.loading}
           </BankCard>
         ) : (
           cards.map((card) => (
@@ -77,9 +79,7 @@ export function Connections({ tenantId }: { tenantId: string }) {
 
       <p className="flex items-center gap-1.5 text-[12px] text-bank-muted">
         <ShieldCheck className="size-3.5 text-bank-mint" />
-        {belvoLive
-          ? "Belvo conectado · entorno sandbox en vivo."
-          : "Modo demo · las conexiones se simulan (Belvo se activa al configurar las llaves sandbox)."}
+        {belvoLive ? t.cnx.shieldLive : t.cnx.shieldDemo}
       </p>
 
       {active && (
@@ -97,6 +97,7 @@ export function Connections({ tenantId }: { tenantId: string }) {
 }
 
 function UnlockTile({ done, icon: Icon, title, sub }: { done: boolean; icon: typeof Banknote; title: string; sub: string }) {
+  const { t } = useLang();
   return (
     <BankCard className={cn("flex items-start gap-3.5 p-5", done ? "border-bank-mint/40" : "")}>
       <span className={cn("grid size-10 shrink-0 place-items-center rounded-lg",
@@ -108,7 +109,7 @@ function UnlockTile({ done, icon: Icon, title, sub }: { done: boolean; icon: typ
           <span className="text-[15px] font-semibold text-bank-ink">{title}</span>
           <span className={cn("rounded-full px-2 py-0.5 text-[11px] font-medium",
             done ? "bg-bank-mintbg text-bank-mint" : "bg-bank-soft text-bank-muted")}>
-            {done ? "Listo" : "Pendiente"}
+            {done ? t.cnx.badgeReady : t.cnx.badgePending}
           </span>
         </div>
         <p className="mt-0.5 text-[12.5px] leading-snug text-bank-muted">{sub}</p>
@@ -126,6 +127,7 @@ function SourceCard({
   onDisconnect: () => void;
   onSync: () => Promise<void>;
 }) {
+  const { t } = useLang();
   const Icon = CATEGORY_ICON[card.category] ?? Plug;
   const connected = card.status === "connected";
   const isInvoiceSource = card.category === "sat" || card.category === "accounting";
@@ -142,10 +144,10 @@ function SourceCard({
             <span className="text-[15px] font-semibold text-bank-ink">{card.name}</span>
             {connected ? (
               <span className="inline-flex items-center gap-1 rounded-full bg-bank-mintbg px-2 py-0.5 text-[11px] font-medium text-bank-mint">
-                <Check className="size-3" /> Conectado
+                <Check className="size-3" /> {t.cnx.statusConnected}
               </span>
             ) : (
-              <span className="rounded-full bg-bank-soft px-2 py-0.5 text-[11px] font-medium text-bank-muted">Disponible</span>
+              <span className="rounded-full bg-bank-soft px-2 py-0.5 text-[11px] font-medium text-bank-muted">{t.cnx.statusAvailable}</span>
             )}
           </div>
           <p className="mt-0.5 text-[12.5px] leading-snug text-bank-muted">{card.blurb}</p>
@@ -155,9 +157,9 @@ function SourceCard({
         </div>
         <div className="shrink-0">
           {connected ? (
-            <BankButton variant="secondary" onClick={onDisconnect} className="px-3.5 py-2 text-[13px]">Desconectar</BankButton>
+            <BankButton variant="secondary" onClick={onDisconnect} className="px-3.5 py-2 text-[13px]">{t.cnx.btnDisconnect}</BankButton>
           ) : (
-            <BankButton onClick={onConnect} className="px-3.5 py-2 text-[13px]">Conectar</BankButton>
+            <BankButton onClick={onConnect} className="px-3.5 py-2 text-[13px]">{t.cnx.btnConnect}</BankButton>
           )}
         </div>
       </div>
@@ -181,14 +183,14 @@ function SourceCard({
       {connected && isInvoiceSource && (
         <div className="mt-4 flex items-center justify-between border-t border-bank-line pt-4">
           <span className="text-[12.5px] text-bank-muted">
-            {importedCount > 0 ? `${importedCount} facturas importadas` : "Listo para importar tus CFDIs"}
+            {importedCount > 0 ? t.cnx.importedCount.replace("{count}", String(importedCount)) : t.cnx.importReady}
           </span>
           <button
             onClick={async () => { setSyncing(true); try { await onSync(); } finally { setSyncing(false); } }}
             disabled={syncing}
             className="inline-flex items-center gap-1.5 rounded-md border border-bank-line bg-bank-surface px-3 py-1.5 text-[12.5px] font-medium text-bank-ink transition-colors hover:bg-bank-soft disabled:opacity-50"
           >
-            {syncing ? <Loader2 className="size-3.5 animate-spin" /> : <RefreshCw className="size-3.5" />} Sincronizar
+            {syncing ? <Loader2 className="size-3.5 animate-spin" /> : <RefreshCw className="size-3.5" />} {t.cnx.btnSync}
           </button>
         </div>
       )}
@@ -207,6 +209,7 @@ function ConnectModal({
   onClose: () => void;
   onDone: () => void;
 }) {
+  const { t } = useLang();
   const isInvoiceSource = card.category === "sat" || card.category === "accounting";
   const [phase, setPhase] = useState<"form" | "working" | "live">("form");
   const [step, setStep] = useState("");
@@ -243,20 +246,20 @@ function ConnectModal({
     setPhase("working");
     let label = "";
     if (card.category === "bank") {
-      setStep("Conectando con tu banco…"); await sleep(900);
-      setStep("Verificando la cuenta (micro-depósito)…"); await sleep(1000);
+      setStep(t.cnx.stepBankConnecting); await sleep(900);
+      setStep(t.cnx.stepBankVerifying); await sleep(1000);
       label = `${bank} · CLABE …${(clabe || "012180001509876543").slice(-4)}`;
     } else if (card.category === "sat") {
-      setStep("Autorizando con el SAT…"); await sleep(900);
-      setStep("Importando tus CFDIs…"); await sleep(1100);
+      setStep(t.cnx.stepSatAuthorizing); await sleep(900);
+      setStep(t.cnx.stepSatImporting); await sleep(1100);
       label = `SAT · RFC ${(rfc || "EKU9003173C9").toUpperCase()}`;
     } else {
-      setStep(`Conectando ${provider}…`); await sleep(900);
+      setStep(t.cnx.stepProviderConnecting.replace("{provider}", provider)); await sleep(900);
       label = provider;
     }
     await connectConnection(tenantId, card.connector_key, { label });
     if (isInvoiceSource) {
-      setStep("Sincronizando facturas…"); await sleep(600);
+      setStep(t.cnx.stepSyncing); await sleep(600);
       try { await importBelvoInvoices(tenantId, creditorName, card.connector_key); } catch { /* non-fatal */ }
     }
     onDone();
@@ -267,7 +270,7 @@ function ConnectModal({
       <div className="w-full max-w-md rounded-xl border border-bank-line bg-bank-surface p-6 shadow-xl">
         <div className="flex items-start justify-between">
           <div>
-            <h2 className="font-serif text-[19px] font-medium text-bank-ink">Conectar · {card.name}</h2>
+            <h2 className="font-serif text-[19px] font-medium text-bank-ink">{t.cnx.modalTitle.replace("{name}", card.name)}</h2>
             <p className="mt-0.5 text-[12.5px] text-bank-muted">{card.blurb}</p>
           </div>
           <button onClick={onClose} className="rounded-lg p-1 text-bank-muted hover:bg-bank-soft hover:text-bank-ink"><X className="size-4" /></button>
@@ -275,7 +278,7 @@ function ConnectModal({
 
         {phase === "live" && (
           <div id="belvo" className="mt-5 grid min-h-[120px] place-items-center text-[13px] text-bank-muted">
-            <span className="flex items-center gap-2"><Loader2 className="size-4 animate-spin" /> Abriendo Belvo…</span>
+            <span className="flex items-center gap-2"><Loader2 className="size-4 animate-spin" /> {t.cnx.openingBelvo}</span>
           </div>
         )}
 
@@ -290,12 +293,12 @@ function ConnectModal({
           <form className="mt-5 space-y-3" onSubmit={(e) => { e.preventDefault(); runMock(); }}>
             {card.category === "bank" && (
               <>
-                <Field label="Banco">
+                <Field label={t.cnx.labelBank}>
                   <select value={bank} onChange={(e) => setBank(e.target.value)} className={INPUT}>
                     {MX_BANKS.map((b) => <option key={b}>{b}</option>)}
                   </select>
                 </Field>
-                <Field label="CLABE (18 dígitos)">
+                <Field label={t.cnx.labelClabe}>
                   <input value={clabe} onChange={(e) => setClabe(e.target.value.replace(/\D/g, "").slice(0, 18))}
                     inputMode="numeric" placeholder="0121 8000 1509 8765 43" className={cn(INPUT, "font-mono tracking-wide")} />
                 </Field>
@@ -303,19 +306,19 @@ function ConnectModal({
             )}
             {card.category === "sat" && (
               <>
-                <Field label="RFC"><input value={rfc} onChange={(e) => setRfc(e.target.value.toUpperCase())} placeholder="EKU9003173C9" className={cn(INPUT, "font-mono")} /></Field>
-                <Field label="Contraseña CIEC"><input type="password" value={ciec} onChange={(e) => setCiec(e.target.value)} placeholder="••••••••" className={INPUT} /></Field>
-                <p className="flex items-center gap-1.5 text-[11.5px] text-bank-muted"><Lock className="size-3" /> Tus credenciales van directo al SAT vía Belvo — no las guardamos.</p>
+                <Field label={t.cnx.labelRfc}><input value={rfc} onChange={(e) => setRfc(e.target.value.toUpperCase())} placeholder="EKU9003173C9" className={cn(INPUT, "font-mono")} /></Field>
+                <Field label={t.cnx.labelCiec}><input type="password" value={ciec} onChange={(e) => setCiec(e.target.value)} placeholder="••••••••" className={INPUT} /></Field>
+                <p className="flex items-center gap-1.5 text-[11.5px] text-bank-muted"><Lock className="size-3" /> {t.cnx.ciecNotice}</p>
               </>
             )}
             {card.category === "accounting" && (
-              <Field label="Proveedor">
+              <Field label={t.cnx.labelProvider}>
                 <select value={provider} onChange={(e) => setProvider(e.target.value)} className={INPUT}>
                   {["Facturama", "CONTPAQi", "Alegra", "Aspel", "Bind ERP"].map((p) => <option key={p}>{p}</option>)}
                 </select>
               </Field>
             )}
-            <BankButton type="submit" className="mt-1 w-full">Conectar</BankButton>
+            <BankButton type="submit" className="mt-1 w-full">{t.cnx.btnConnect}</BankButton>
           </form>
         )}
       </div>

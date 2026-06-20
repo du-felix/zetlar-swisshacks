@@ -168,7 +168,7 @@ AWS_S3_ENDPOINT_URL = os.getenv(
     "https://oclvfwqhzvwsxvjybmni.storage.supabase.co/storage/v1/s3",
 )
 AWS_S3_REGION_NAME = os.getenv("AWS_S3_REGION_NAME", "eu-west-1")
-AWS_STORAGE_BUCKET_NAME = os.getenv("AWS_STORAGE_BUCKET_NAME", "kyc-docs")
+AWS_STORAGE_BUCKET_NAME = os.getenv("AWS_STORAGE_BUCKET_NAME", "zetlar")
 AWS_ACCESS_KEY_ID = os.getenv("AWS_ACCESS_KEY_ID", "")
 AWS_SECRET_ACCESS_KEY = os.getenv("AWS_SECRET_ACCESS_KEY", "")
 # Public read path: https://<project>.supabase.co/storage/v1/object/public/<bucket>/<key>

@@ -14,6 +14,9 @@ this weekend. Read in order if you're new; jump around if you're not.
 | 07 | [Security](07-security.md) | Key management, reserves, idempotency, the do-not-do list | everyone (10 min) |
 | 08 | [Challenge Brief](08-challenge-brief.md) | The **official Ripple challenge** (verbatim): pillars, rules, amendments, judging, prize, contacts | everyone (canonical) |
 | 09 | [Strategy & Ideas](09-strategy-and-ideas.md) | What the brief rewards, the RLUSD/Devnet fork, the 3 candidate directions, scoring | everyone (decision still open) |
+| 10 | [Risk Engine](10-risk-engine.md) | The underwriting scorecard, hard gates, CFDI/credit data feeds (real vs stub), API | risk + frontend devs |
+| — | [Demo Script](DEMO.md) | Pitch, live click-through, business model, why-XRPL, jury Q&A | whoever demos |
+| — | [Deployment](DEPLOYMENT.md) | Host it: Vercel + Railway + Supabase, env vars, seeding, troubleshooting | whoever deploys |
 
 > **Reading the case?** Start with **[08](08-challenge-brief.md)** (what Ripple
 > asked for) then **[09](09-strategy-and-ideas.md)** (what we make of it + the

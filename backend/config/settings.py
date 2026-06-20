@@ -7,6 +7,7 @@ Postgres automatically when POSTGRES_HOST is set.
 """
 from pathlib import Path
 
+import dj_database_url
 from dotenv import load_dotenv
 import os
 
@@ -30,6 +31,11 @@ SECRET_KEY = os.getenv("DJANGO_SECRET_KEY", "dev-insecure-change-me")
 DEBUG = env_bool("DJANGO_DEBUG", True)
 ALLOWED_HOSTS = env_list("DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1,0.0.0.0")
 
+# Railway injects the service's public domain at runtime — trust it automatically.
+RAILWAY_DOMAIN = os.getenv("RAILWAY_PUBLIC_DOMAIN")
+if RAILWAY_DOMAIN:
+    ALLOWED_HOSTS.append(RAILWAY_DOMAIN)
+
 INSTALLED_APPS = [
     "django.contrib.admin",
     "django.contrib.auth",
@@ -44,11 +50,23 @@ INSTALLED_APPS = [
     "apps.core",
     "apps.xrpl_gateway",
     "apps.invoices",
+    "apps.risk",
+    "apps.verification",
 ]
+
+# --- Verification gate (apps.verification) -------------------------------------
+# External integrations are STUBBED by default so dev/CI never reach the network.
+# Flip these on once real endpoints/credentials are configured (see app README).
+VERIFICATION_USE_LIVE_SAT = env_bool("VERIFICATION_USE_LIVE_SAT", False)
+# RUG + Complemento de Pago have no stable public API → endpoints are config-only:
+RUG_SEARCH_ENDPOINT = os.environ.get("RUG_SEARCH_ENDPOINT", "")        # CONFIG, never hardcode
+RUG_SEARCH_API_KEY = os.environ.get("RUG_SEARCH_API_KEY", "")          # CONFIG
+COMPLEMENTO_FEED_ENDPOINT = os.environ.get("COMPLEMENTO_FEED_ENDPOINT", "")  # CONFIG (PAC/aggregator)
 
 MIDDLEWARE = [
     "corsheaders.middleware.CorsMiddleware",
     "django.middleware.security.SecurityMiddleware",
+    "whitenoise.middleware.WhiteNoiseMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
@@ -78,8 +96,16 @@ WSGI_APPLICATION = "config.wsgi.application"
 ASGI_APPLICATION = "config.asgi.application"
 
 # --- Database -----------------------------------------------------------------
-# Postgres when POSTGRES_HOST is configured, otherwise SQLite (zero-config dev).
-if os.getenv("POSTGRES_HOST"):
+# Priority: DATABASE_URL (Supabase/Railway) > discrete POSTGRES_* > SQLite (dev).
+if os.getenv("DATABASE_URL"):
+    DATABASES = {
+        "default": dj_database_url.parse(
+            os.environ["DATABASE_URL"], conn_max_age=600, ssl_require=True
+        )
+    }
+    # Keeps things happy behind Supabase / pgBouncer connection pooling.
+    DATABASES["default"]["DISABLE_SERVER_SIDE_CURSORS"] = True
+elif os.getenv("POSTGRES_HOST"):
     DATABASES = {
         "default": {
             "ENGINE": "django.db.backends.postgresql",
@@ -112,6 +138,11 @@ USE_I18N = True
 USE_TZ = True
 
 STATIC_URL = "static/"
+STATIC_ROOT = BASE_DIR / "staticfiles"
+STORAGES = {
+    "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
+    "staticfiles": {"BACKEND": "whitenoise.storage.CompressedStaticFilesStorage"},
+}
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 # --- Django REST Framework ----------------------------------------------------
@@ -125,10 +156,23 @@ REST_FRAMEWORK = {
     ],
 }
 
-# --- CORS ---------------------------------------------------------------------
+# --- CORS / CSRF / proxy ------------------------------------------------------
 CORS_ALLOWED_ORIGINS = env_list(
     "CORS_ALLOWED_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173"
 )
+# Optional regex so every Vercel preview + prod URL is allowed without listing
+# each one, e.g. CORS_ALLOWED_ORIGIN_REGEX=^https://.*\.vercel\.app$
+_cors_regex = os.getenv("CORS_ALLOWED_ORIGIN_REGEX")
+if _cors_regex:
+    CORS_ALLOWED_ORIGIN_REGEXES = [_cors_regex]
+
+# Needed for the Django admin over HTTPS when DEBUG=False.
+CSRF_TRUSTED_ORIGINS = env_list("CSRF_TRUSTED_ORIGINS", "")
+if RAILWAY_DOMAIN:
+    CSRF_TRUSTED_ORIGINS.append(f"https://{RAILWAY_DOMAIN}")
+
+# Railway/Vercel terminate TLS at their edge proxy.
+SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 
 # --- XRPL ---------------------------------------------------------------------
 # Public Testnet endpoints by default. Never point at Mainnet with real funds
@@ -136,3 +180,9 @@ CORS_ALLOWED_ORIGINS = env_list(
 XRPL_NETWORK = os.getenv("XRPL_NETWORK", "testnet")
 XRPL_JSON_RPC_URL = os.getenv("XRPL_JSON_RPC_URL", "https://s.altnet.rippletest.net:51234")
 XRPL_WS_URL = os.getenv("XRPL_WS_URL", "wss://s.altnet.rippletest.net:51233")
+
+# Demo stablecoin: a self-issued currency on Testnet standing in for RLUSD
+# (real RLUSD lives on Mainnet/Testnet; here we issue our own "USD" so invoices
+# are denominated in dollars, not XRP). 3-char code → no hex encoding needed.
+XRPL_STABLECOIN_CURRENCY = os.getenv("XRPL_STABLECOIN_CURRENCY", "USD")
+XRPL_EXPLORER_TX_BASE = os.getenv("XRPL_EXPLORER_TX_BASE", "https://testnet.xrpl.org/transactions/")

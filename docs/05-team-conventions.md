@@ -3,17 +3,49 @@
 Lightweight rules so 5 people don't step on each other. Optimized for a weekend,
 not for a 5-year codebase.
 
-## Git workflow
+## Git workflow — staging → main promotion
 
-- `main` stays **runnable at all times** — it's what you demo from. Never push
-  broken code to `main`.
-- Branch per feature: `feat/<area>-<short>`, e.g. `feat/escrow-create`,
-  `fix/cors`, `chore/docs`.
-- Small PRs, fast reviews. At a hackathon a thumbs-up in chat + green frontend
-  build is enough. Merge, don't bikeshed.
+Two long-lived branches:
+
+- **`staging`** — the integration branch and the **default** branch. **ALL work
+  lands here.** It's what we build on and demo/test from.
+- **`main`** — the stable/production branch. **Only updated by promoting
+  `staging`** via a PR `staging` → `main`. **Never commit to `main` directly.**
+
+```
+feature branch ──PR──▶ staging ──PR (= promotion)──▶ main
+```
+
+Day-to-day:
+
+1. Branch off **`staging`**:
+   `git checkout staging && git pull && git checkout -b feat/<area>-<short>`
+   (e.g. `feat/escrow-create`, `fix/cors`, `chore/docs`).
+2. Merge into **`staging`** — open a PR into `staging`, or push straight to
+   `staging` for tiny changes (speed over ceremony at a hackathon). Keep
+   `staging` green.
+3. **Promotion:** when `staging` is demo-stable, open a PR **`staging` → `main`**
+   and merge it. That is the *only* way `main` moves.
+
+Rules:
+- **Never push to `main` directly** — promote via PR.
+- Rebase/merge **`staging`** (not `main`) into your feature branch before a PR.
 - Commit messages: imperative and scoped — `feat(xrpl): add escrow create endpoint`.
-- **Rebase or merge `main` into your branch before opening a PR** to avoid
-  conflict pileups late on day 2.
+- Small PRs, fast reviews — a thumbs-up + green build is enough. Merge, don't bikeshed.
+
+How to promote (CLI):
+```bash
+gh pr create --base main --head staging --title "Promote staging → main" --fill
+gh pr merge --merge --delete-branch=false   # or merge in the GitHub UI
+```
+
+> **Enforcement status:** `staging` is the GitHub **default** branch, so PRs and
+> fresh clones target it automatically. *Hard* protection on `main` (blocking
+> direct pushes at the server) needs a **public repo or GitHub Pro** — GitHub
+> refuses branch-protection/rulesets on a free private repo. Until then, the
+> "promote-only" rule for `main` is enforced **by team agreement**. The repo must
+> be public for submission anyway ([08](08-challenge-brief.md)); once it's public,
+> protection can be switched on in one step.
 
 ## Code style
 

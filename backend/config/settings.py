@@ -51,7 +51,17 @@ INSTALLED_APPS = [
     "apps.xrpl_gateway",
     "apps.invoices",
     "apps.risk",
+    "apps.verification",
 ]
+
+# --- Verification gate (apps.verification) -------------------------------------
+# External integrations are STUBBED by default so dev/CI never reach the network.
+# Flip these on once real endpoints/credentials are configured (see app README).
+VERIFICATION_USE_LIVE_SAT = env_bool("VERIFICATION_USE_LIVE_SAT", False)
+# RUG + Complemento de Pago have no stable public API → endpoints are config-only:
+RUG_SEARCH_ENDPOINT = os.environ.get("RUG_SEARCH_ENDPOINT", "")        # CONFIG, never hardcode
+RUG_SEARCH_API_KEY = os.environ.get("RUG_SEARCH_API_KEY", "")          # CONFIG
+COMPLEMENTO_FEED_ENDPOINT = os.environ.get("COMPLEMENTO_FEED_ENDPOINT", "")  # CONFIG (PAC/aggregator)
 
 MIDDLEWARE = [
     "corsheaders.middleware.CorsMiddleware",

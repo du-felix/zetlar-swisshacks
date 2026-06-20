@@ -20,7 +20,7 @@ export function Connections({ tenantId }: { tenantId: string }) {
 
       {!hasAccounting && (
         <BankCard className="flex items-center gap-4 border-bank-mint/30 bg-bank-mintbg p-5">
-          <span className="grid size-10 place-items-center rounded-xl bg-bank-mint text-white"><Sparkles className="size-5" /></span>
+          <span className="grid size-10 place-items-center rounded-xl bg-bank-navy text-white"><Sparkles className="size-5" /></span>
           <div className="flex-1">
             <div className="text-[14.5px] font-semibold text-bank-ink">{t.conn.onboard}</div>
             <div className="text-[13px] text-bank-muted">{t.conn.sub}</div>

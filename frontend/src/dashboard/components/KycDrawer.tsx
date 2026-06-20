@@ -331,7 +331,7 @@ export function KycDrawer({
             <button
               onClick={issue}
               disabled={issuing || !allPass || !allDocs}
-              className="flex w-full items-center justify-center gap-2 rounded-xl bg-z-mint py-2.5 text-[13px] font-semibold text-white transition-colors hover:bg-[#0c8d6e] disabled:opacity-50"
+              className="flex w-full items-center justify-center gap-2 rounded-xl bg-z-navy py-2.5 text-[13px] font-semibold text-white transition-colors hover:bg-[#0e1437] disabled:opacity-50"
             >
               {issuing ? <Loader2 className="size-4 animate-spin" /> : <BadgeCheck className="size-4" />}
               Issue on-chain KYC credential

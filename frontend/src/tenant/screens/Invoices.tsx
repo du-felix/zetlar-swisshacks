@@ -84,7 +84,10 @@ export function Invoices({ tenantId, go }: { tenantId: string; go: (r: TenantRou
                         {t.invoices.request} <ArrowRight className="size-3.5" />
                       </BankButton>
                     ) : inv.status === "financed" ? (
-                      <span className="text-[13px] text-bank-mint">{(Number(inv.advance_rate) * 100).toFixed(0)}% {t.invoices.advance.toLowerCase()}</span>
+                      <div className="text-right">
+                        <div className="text-[13px] text-bank-mint">{(Number(inv.advance_rate) * 100).toFixed(0)}% {t.invoices.advance.toLowerCase()}</div>
+                        <div className="text-[12px] text-bank-muted">{t.invoices.reservePending} · {usd(Math.max(0, Number(inv.amount) - Number(inv.financed_amount ?? Number(inv.amount) * Number(inv.advance_rate))))}</div>
+                      </div>
                     ) : <span className="text-[13px] text-bank-muted">—</span>}
                   </div>
                 </div>

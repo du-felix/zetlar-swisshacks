@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { AlertCircle, ArrowRight, Check, ChevronLeft, CircleCheck, Clock, Loader2, Shield } from "lucide-react";
+import { AlertCircle, ArrowRight, Check, ChevronLeft, CircleCheck, Clock, Loader2, Lock, Shield } from "lucide-react";
 import { BankButton, BankCard } from "../components/bank";
 import { getTenant } from "../../dashboard/data/mock";
 import { financeInvoice, listInvoices, underwrite, type ApiInvoice, type UnderwriteResult } from "../../dashboard/data/api";
@@ -55,6 +55,7 @@ export function Financing({ tenantId, initialInvoiceId, go }: { tenantId: string
 
   if (done) {
     const net = Number(done.financed_amount ?? done.payout_amount ?? Number(done.amount) * Number(done.advance_rate));
+    const doneHoldback = Math.max(0, Number(done.amount) - net);
     return (
       <div className="mx-auto max-w-lg py-6">
         <BankCard className="p-8 text-center">
@@ -63,6 +64,11 @@ export function Financing({ tenantId, initialInvoiceId, go }: { tenantId: string
           <p className="mt-2 text-[14px] text-bank-muted">{t.fin.confirmedSub}</p>
           <div className="tnum mt-5 text-[34px] font-semibold text-bank-ink">+{usd(net)}</div>
           <div className="mt-1 text-[13px] text-bank-muted">{done.reference} · {done.debtor_name}</div>
+          {doneHoldback > 0 && (
+            <div className="mt-3 flex items-center justify-center gap-1.5 rounded-lg bg-bank-soft px-3 py-2 text-[12.5px] text-bank-muted">
+              <Lock className="size-3.5" /> {t.fin.confirmedReserve.replace("{amount}", usd(doneHoldback)).replace("{buyer}", done.debtor_name)}
+            </div>
+          )}
           {done.financing_tx_hash && <div className="mt-1 font-mono text-[11px] text-bank-muted">tx {done.financing_tx_hash.slice(0, 10)}…</div>}
           <div className="mt-7 flex gap-3">
             <BankButton variant="secondary" className="flex-1" onClick={() => go("invoices")}>{t.nav.invoices}</BankButton>
@@ -125,6 +131,8 @@ export function Financing({ tenantId, initialInvoiceId, go }: { tenantId: string
               const advance = Math.round(face * rate);
               const fee = Math.round(face * 0.03);
               const netAmt = advance - fee;
+              const holdback = Math.max(0, face - advance);
+              const total = face - fee;
               const ok = offer.decision === "APPROVE" && offer.fundable;
               return (
                 <div className="space-y-3 px-5 py-5">
@@ -134,18 +142,41 @@ export function Financing({ tenantId, initialInvoiceId, go }: { tenantId: string
                       <span>{offer.reasons?.[0] ?? "This invoice needs manual review before financing."}</span>
                     </div>
                   )}
-                  {([[t.fin.faceValue, usd(face)], [`${t.fin.advanceRate} · ${(rate * 100).toFixed(0)}%`, usd(advance)], [t.fin.fee, `−${usd(fee)}`, "fee"]] as [string, string, string?][]).map(([l, v, k]) => (
-                    <div key={l} className="flex items-center justify-between">
-                      <span className="text-[14px] text-bank-muted">{l}</span>
-                      <span className={`tnum text-[14.5px] font-medium ${k === "fee" ? "text-bank-muted" : "text-bank-ink"}`}>{v}</span>
-                    </div>
-                  ))}
+                  <div className="flex items-center justify-between">
+                    <span className="text-[14px] text-bank-muted">{t.fin.faceValue}</span>
+                    <span className="tnum text-[14.5px] font-medium text-bank-ink">{usd(face)}</span>
+                  </div>
+
+                  {/* Now — what lands in minutes */}
+                  <div className="pt-1 text-[11.5px] font-semibold uppercase tracking-wide text-bank-muted">{t.fin.nowLabel}</div>
+                  <div className="flex items-center justify-between">
+                    <span className="text-[14px] text-bank-muted">{t.fin.advanceRate} · {(rate * 100).toFixed(0)}%</span>
+                    <span className="tnum text-[14.5px] font-medium text-bank-ink">{usd(advance)}</span>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <span className="text-[14px] text-bank-muted">{t.fin.fee}</span>
+                    <span className="tnum text-[14.5px] font-medium text-bank-muted">−{usd(fee)}</span>
+                  </div>
                   <div className="my-1 border-t border-dashed border-bank-line" />
                   <div className="flex items-center justify-between">
-                    <span className="text-[15px] font-semibold text-bank-ink">{t.fin.net}</span>
+                    <span className="text-[15px] font-semibold text-bank-ink">{t.fin.youGetNow}</span>
                     <span className="tnum text-[24px] font-semibold text-bank-mint">{usd(netAmt)}</span>
                   </div>
-                  <div className="mt-1 flex items-center gap-2 text-[13px] text-bank-muted"><Clock className="size-4 text-bank-blue" /> {t.fin.arrives} — <span className="text-bank-ink">{t.fin.arrivesVal}</span></div>
+                  <div className="flex items-center gap-2 text-[13px] text-bank-muted"><Clock className="size-4 text-bank-blue" /> {t.fin.arrives} — <span className="text-bank-ink">{t.fin.arrivesVal}</span></div>
+
+                  {/* Later — the reserve, released when the buyer pays */}
+                  <div className="mt-2 rounded-lg bg-bank-soft px-3.5 py-3">
+                    <div className="flex items-center justify-between">
+                      <span className="flex items-center gap-1.5 text-[14px] text-bank-ink2"><Lock className="size-3.5 text-bank-muted" /> {t.fin.reserveReleased}</span>
+                      <span className="tnum text-[14.5px] font-medium text-bank-ink">{usd(holdback)}</span>
+                    </div>
+                    <div className="mt-1 text-[12px] text-bank-muted">{t.fin.reserveSub.replace("{buyer}", selected.debtor_name)}</div>
+                  </div>
+                  <div className="flex items-center justify-between pt-0.5">
+                    <span className="text-[14px] font-medium text-bank-ink">{t.fin.totalReceive}</span>
+                    <span className="tnum text-[15px] font-semibold text-bank-ink">{usd(total)}</span>
+                  </div>
+                  <p className="text-[12px] leading-relaxed text-bank-muted">{t.fin.reserveExplainer}</p>
                   {financeError && <div className="rounded-lg bg-bank-dangerbg px-3 py-2 text-[13px] text-bank-danger">{financeError}</div>}
                 </div>
               );

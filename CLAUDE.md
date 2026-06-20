@@ -85,6 +85,7 @@ Postgres (optional): `docker compose up -d`, then uncomment `POSTGRES_*` in
 | ------- | ---- |
 | `python manage.py xrpl_check` | Verify XRPL Testnet connectivity |
 | `python manage.py migrate` | Apply DB schema |
+| `python manage.py seed_risk_demo` | Score all invoices + add a REVIEW & DECLINE demo case |
 | `python manage.py createsuperuser` | Django admin login (`/admin/`) |
 | `npm run dev` / `npm run build` | Frontend dev server / type-check + build |
 
@@ -98,6 +99,10 @@ Postgres (optional): `docker compose up -d`, then uncomment `POSTGRES_*` in
 | GET | `/xrpl/accounts/<address>/` | Live balance from the ledger |
 | POST | `/xrpl/payments/` | Send XRP `{source_address, destination, amount_xrp}` |
 | CRUD | `/invoices/` | Invoice business records (DRF router) |
+| GET | `/risk/invoices/<id>/` | Underwriting assessment (get-or-compute) |
+| POST | `/risk/invoices/<id>/assess/` | (Re)score; sets the risk-priced advance rate |
+| POST | `/risk/invoices/<id>/import-cfdi/` | Re-pull CFDI feed, rescore |
+| POST | `/risk/invoices/<id>/refresh-credit/` | Re-pull credit bureau, rescore |
 
 ## Conventions that matter (full list in docs/05)
 

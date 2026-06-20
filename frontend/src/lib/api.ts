@@ -87,6 +87,51 @@ export interface FinanceResult {
   engine_result: string;
 }
 
+// --- Risk engine -------------------------------------------------------------
+export type RiskDecision = "APPROVE" | "REVIEW" | "DECLINE";
+
+export interface RiskFactor {
+  key: string;
+  label: string;
+  weight: number;
+  score: number; // 0–100 sub-score
+  contribution: number;
+  note: string;
+}
+
+export interface RiskGate {
+  label: string;
+  passed: boolean;
+}
+
+export interface RiskAssessment {
+  invoice: number;
+  invoice_reference: string;
+  invoice_status: InvoiceStatus;
+  score: string;
+  band: string;
+  decision: RiskDecision;
+  recommended_advance_rate: string;
+  default_probability: string;
+  implied_apr: string | null;
+  breakdown: RiskFactor[];
+  gates: Record<string, RiskGate>;
+  reasons: string[];
+  data_sources: Record<string, string>;
+  inputs: Record<string, unknown>;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface AssessResult {
+  assessment: RiskAssessment;
+  advance_rate: string;
+  invoice_status?: string;
+  refreshed?: string;
+}
+
+const emptyPost = { method: "POST", body: JSON.stringify({}) } satisfies RequestInit;
+
 export const api = {
   health: () => request<Health>("/health/"),
   xrplStatus: () => request<XrplStatus>("/xrpl/status/"),
@@ -124,4 +169,14 @@ export const api = {
     }
     return data as FinanceResult;
   },
+
+  // Risk engine
+  getRisk: (invoiceId: number) =>
+    request<RiskAssessment>(`/risk/invoices/${invoiceId}/`),
+  assessRisk: (invoiceId: number) =>
+    request<AssessResult>(`/risk/invoices/${invoiceId}/assess/`, emptyPost),
+  importCfdi: (invoiceId: number) =>
+    request<AssessResult>(`/risk/invoices/${invoiceId}/import-cfdi/`, emptyPost),
+  refreshCredit: (invoiceId: number) =>
+    request<AssessResult>(`/risk/invoices/${invoiceId}/refresh-credit/`, emptyPost),
 };

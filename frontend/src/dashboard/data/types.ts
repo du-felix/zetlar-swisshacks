@@ -137,6 +137,11 @@ export interface SettlementEvent {
   kind: "advance" | "repayment" | "fx";
   secondsAgo: number;
   txHash: string;
+  /** Ledger index the tx validated in — shown in the machine view. */
+  ledgerIndex: number;
+  /** XRPL accounts behind the human from/to labels (machine view). */
+  fromAddr?: string;
+  toAddr?: string;
 }
 
 export interface Tenant {

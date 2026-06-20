@@ -17,9 +17,38 @@ from django.conf import settings
 
 from xrpl.clients import JsonRpcClient
 from xrpl.models.amounts import IssuedCurrencyAmount
-from xrpl.models.requests import AccountInfo, AccountLines, ServerInfo
-from xrpl.models.transactions import AccountSet, AccountSetAsfFlag, Payment, TrustSet
-from xrpl.transaction import submit_and_wait
+from xrpl.models.currencies import IssuedCurrency
+from xrpl.models.requests import (
+    AccountInfo,
+    AccountLines,
+    AccountObjects,
+    AccountObjectType,
+    AMMInfo,
+    LedgerEntry,
+    ServerInfo,
+    ServerState,
+)
+from xrpl.models.transactions import (
+    AccountSet,
+    AccountSetAsfFlag,
+    AMMCreate,
+    CredentialAccept,
+    CredentialCreate,
+    LoanBrokerCoverDeposit,
+    LoanBrokerSet,
+    LoanPay,
+    LoanSet,
+    Payment,
+    TrustSet,
+    VaultCreate,
+    VaultDeposit,
+    VaultWithdraw,
+)
+from xrpl.models.transactions.loan_set import LoanSetFlag
+from xrpl.models.transactions.payment import PaymentFlag
+from xrpl.models.transactions.vault_create import WithdrawalPolicy
+from xrpl.transaction import autofill, sign, submit_and_wait
+from xrpl.transaction.counterparty_signer import sign_loan_set_by_counterparty
 from xrpl.utils import drops_to_xrp, xrp_to_drops
 from xrpl.wallet import Wallet, generate_faucet_wallet
 
@@ -145,7 +174,7 @@ def enable_default_ripple(issuer_seed: str) -> dict:
 
 
 def set_trust_line(
-    holder_seed: str, currency: str, issuer_address: str, limit: str = "100000000"
+    holder_seed: str, currency: str, issuer_address: str, limit: str = "1000000000000"
 ) -> dict:
     """Let an account hold up to `limit` of an issuer's token (required before receiving it)."""
     client = get_client()
@@ -196,3 +225,377 @@ def iou_balance(address: str, currency: str, issuer_address: str) -> Decimal:
         if line.get("currency") == currency and line.get("account") == issuer_address:
             return Decimal(line.get("balance", "0"))
     return Decimal("0")
+
+
+# ==============================================================================
+# DeFi primitives — the parts that make this more than "fast payments".
+#
+#   FX        : a real on-chain AMM (XLS-30) swaps USD <-> MXN atomically.
+#   Vault     : XLS-65 Single-Asset Vault is the lender liquidity pool.
+#   Lending   : XLS-66 Lending Protocol originates the invoice advance as a loan
+#               drawn from that pool, backed by first-loss cover capital.
+#
+# All three amendments are live on Devnet. Proven end-to-end before this code was
+# written (see git history / the PoC). Keep every ledger call inside this module.
+# ==============================================================================
+
+
+@dataclass
+class TxResult:
+    """Generic validated-transaction result, with optional created-object id."""
+
+    tx_hash: str
+    validated: bool
+    engine_result: str
+    raw: dict
+    created_id: str | None = None       # CreatedNode index (vault/broker/loan)
+    delivered: str | None = None        # delivered_amount value (cross-currency)
+
+
+def _result(response, created_type: str | None = None) -> TxResult:
+    result = response.result
+    meta = result.get("meta") if isinstance(result.get("meta"), dict) else {}
+    meta = meta or {}
+    created_id = None
+    if created_type:
+        for node in meta.get("AffectedNodes", []):
+            created = node.get("CreatedNode")
+            if created and created.get("LedgerEntryType") == created_type:
+                created_id = created.get("LedgerIndex")
+                break
+    delivered = None
+    da = meta.get("delivered_amount")
+    if isinstance(da, dict):
+        delivered = da.get("value")
+    elif isinstance(da, str):
+        delivered = da
+    return TxResult(
+        tx_hash=result.get("hash", ""),
+        validated=bool(result.get("validated")),
+        engine_result=meta.get("TransactionResult") or result.get("engine_result", "unknown"),
+        raw=result,
+        created_id=created_id,
+        delivered=delivered,
+    )
+
+
+def _submit(tx, wallet: Wallet, created_type: str | None = None) -> TxResult:
+    """Sign with one wallet, submit, wait for validation, return a TxResult."""
+    return _result(submit_and_wait(tx, get_client(), wallet), created_type)
+
+
+def _iou(currency: str, issuer: str, value) -> IssuedCurrencyAmount:
+    return IssuedCurrencyAmount(currency=currency, issuer=issuer, value=str(value))
+
+
+def ledger_object(index: str) -> dict | None:
+    """Read any ledger object by its index (vault/loan/broker id), validated ledger."""
+    resp = get_client().request(LedgerEntry(index=index, ledger_index="validated"))
+    if "error" in resp.result:
+        return None
+    return resp.result.get("node")
+
+
+# --- FX via AMM (XLS-30) --------------------------------------------------------
+
+
+def create_amm(
+    mm_seed: str,
+    issuer: str,
+    base_currency: str,
+    base_value,
+    quote_currency: str,
+    quote_value,
+    trading_fee: int = 500,
+) -> TxResult:
+    """
+    Create a two-token AMM — the on-chain FX pool. The creator must already hold
+    both tokens. `trading_fee` is in units of 1/100,000 (500 = 0.5%). AMMCreate
+    costs one owner-reserve increment, so we set the fee explicitly.
+    """
+    client = get_client()
+    mm = Wallet.from_seed(mm_seed)
+    reserve_inc = client.request(ServerState()).result["state"]["validated_ledger"]["reserve_inc"]
+    tx = AMMCreate(
+        account=mm.address,
+        amount=_iou(base_currency, issuer, base_value),
+        amount2=_iou(quote_currency, issuer, quote_value),
+        trading_fee=trading_fee,
+        fee=str(reserve_inc),
+    )
+    return _result(submit_and_wait(tx, client, mm))
+
+
+def amm_info(issuer: str, base_currency: str, quote_currency: str) -> dict | None:
+    """Live AMM reserves + mid price for a same-issuer token pair (None if no pool)."""
+    resp = get_client().request(
+        AMMInfo(
+            asset=IssuedCurrency(currency=base_currency, issuer=issuer),
+            asset2=IssuedCurrency(currency=quote_currency, issuer=issuer),
+        )
+    )
+    if "error" in resp.result:
+        return None
+    amm = resp.result.get("amm", {})
+
+    def _cur(x):
+        return x["currency"] if isinstance(x, dict) else "XRP"
+
+    def _val(x):
+        return Decimal(x["value"]) if isinstance(x, dict) else drops_to_xrp(x)
+
+    by_cur = {}
+    for key in ("amount", "amount2"):
+        amt = amm.get(key)
+        if amt is not None:
+            by_cur[_cur(amt)] = _val(amt)
+
+    base = by_cur.get(base_currency, Decimal("0"))
+    quote = by_cur.get(quote_currency, Decimal("0"))
+    mid = (quote / base).quantize(Decimal("0.000001")) if base else Decimal("0")
+    return {
+        "base_currency": base_currency,
+        "quote_currency": quote_currency,
+        "base_reserve": str(base),
+        "quote_reserve": str(quote),
+        "mid_price": str(mid),  # quote per 1 base (e.g. MXN per USD)
+        "trading_fee": amm.get("trading_fee"),
+    }
+
+
+def convert_currency(
+    holder_seed: str,
+    issuer: str,
+    spend_currency: str,
+    spend_max,
+    deliver_currency: str,
+) -> TxResult:
+    """
+    Convert one issued currency to another through the AMM (a cross-currency
+    payment to self). Spends up to `spend_max` of `spend_currency` and delivers as
+    much `deliver_currency` as that buys. `TxResult.delivered` holds the amount
+    actually received.
+    """
+    client = get_client()
+    holder = Wallet.from_seed(holder_seed)
+    tx = Payment(
+        account=holder.address,
+        destination=holder.address,
+        amount=_iou(deliver_currency, issuer, "999999999999"),  # ceiling; partial pays the real amount
+        send_max=_iou(spend_currency, issuer, spend_max),
+        flags=PaymentFlag.TF_PARTIAL_PAYMENT,
+    )
+    return _result(submit_and_wait(tx, client, holder))
+
+
+# --- Lender liquidity pool: Single-Asset Vault (XLS-65) -------------------------
+
+
+def create_vault(owner_seed: str, asset_currency: str, issuer: str, data: str | None = None) -> TxResult:
+    """Create a vault holding a single asset (our USD token). Returns vault id in created_id."""
+    owner = Wallet.from_seed(owner_seed)
+    tx = VaultCreate(
+        account=owner.address,
+        asset=IssuedCurrency(currency=asset_currency, issuer=issuer),
+        withdrawal_policy=WithdrawalPolicy.VAULT_STRATEGY_FIRST_COME_FIRST_SERVE,
+        data=data,
+    )
+    return _submit(tx, owner, created_type="Vault")
+
+
+def vault_deposit(depositor_seed: str, vault_id: str, currency: str, issuer: str, value) -> TxResult:
+    """A lender deposits the vault asset and receives vault shares (MPT)."""
+    depositor = Wallet.from_seed(depositor_seed)
+    tx = VaultDeposit(account=depositor.address, vault_id=vault_id, amount=_iou(currency, issuer, value))
+    return _submit(tx, depositor)
+
+
+def vault_withdraw(depositor_seed: str, vault_id: str, currency: str, issuer: str, value) -> TxResult:
+    """A lender redeems shares back to the underlying asset."""
+    depositor = Wallet.from_seed(depositor_seed)
+    tx = VaultWithdraw(account=depositor.address, vault_id=vault_id, amount=_iou(currency, issuer, value))
+    return _submit(tx, depositor)
+
+
+def vault_info(vault_id: str) -> dict | None:
+    """Vault state: total/available assets + the raw ledger node (field names vary)."""
+    node = ledger_object(vault_id)
+    if not node:
+        return None
+
+    def _amt(x):
+        return x.get("value") if isinstance(x, dict) else x
+
+    return {
+        "vault_id": vault_id,
+        "asset": node.get("Asset"),
+        "assets_total": _amt(node.get("AssetsTotal") or node.get("AssetTotal")),
+        "assets_available": _amt(node.get("AssetsAvailable") or node.get("AssetAvailable")),
+        "shares_id": node.get("ShareMPTID") or node.get("MPTokenIssuanceID"),
+        "raw": node,
+    }
+
+
+# --- Invoice advance as a loan: Lending Protocol (XLS-66) -----------------------
+
+
+def create_loan_broker(
+    owner_seed: str,
+    vault_id: str,
+    management_fee_rate: int = 2000,     # 2%   (1/10 bps)
+    debt_maximum: str = "100000000",
+    cover_rate_minimum: int = 5000,      # 5%
+    cover_rate_liquidation: int = 2000,  # 2%
+    data: str | None = None,
+) -> TxResult:
+    """Attach a loan broker to a vault. Returns the loan-broker id in created_id."""
+    owner = Wallet.from_seed(owner_seed)
+    tx = LoanBrokerSet(
+        account=owner.address,
+        vault_id=vault_id,
+        management_fee_rate=management_fee_rate,
+        debt_maximum=debt_maximum,
+        cover_rate_minimum=cover_rate_minimum,
+        cover_rate_liquidation=cover_rate_liquidation,
+        data=data,
+    )
+    return _submit(tx, owner, created_type="LoanBroker")
+
+
+def loan_broker_cover_deposit(owner_seed: str, broker_id: str, currency: str, issuer: str, value) -> TxResult:
+    """Post first-loss cover capital that absorbs initial defaults before lenders."""
+    owner = Wallet.from_seed(owner_seed)
+    tx = LoanBrokerCoverDeposit(account=owner.address, loan_broker_id=broker_id, amount=_iou(currency, issuer, value))
+    return _submit(tx, owner)
+
+
+def create_loan(
+    broker_seed: str,
+    counterparty_seed: str,
+    broker_id: str,
+    principal,
+    interest_rate: int = 10000,        # 10% annualized (1/10 bps)
+    payment_total: int = 1,            # single bullet repayment at maturity
+    payment_interval: int = 2592000,   # 30 days (seconds)
+    grace_period: int = 604800,        # 7 days
+    data: str | None = None,
+) -> TxResult:
+    """
+    Originate a loan from the broker's vault to a counterparty (the borrower). The
+    principal is disbursed to the borrower on validation. Two-party signed: the
+    broker signs first, then the borrower co-signs (sign_loan_set_by_counterparty).
+    Returns the loan id in created_id.
+    """
+    client = get_client()
+    broker = Wallet.from_seed(broker_seed)
+    borrower = Wallet.from_seed(counterparty_seed)
+    loan = LoanSet(
+        account=broker.address,
+        loan_broker_id=broker_id,
+        counterparty=borrower.address,
+        principal_requested=str(principal),
+        interest_rate=interest_rate,
+        payment_total=payment_total,
+        payment_interval=payment_interval,
+        grace_period=grace_period,
+        data=data,
+        # Allow paying slightly over the exact outstanding so a one-shot repayment
+        # can fully close the loan without a tecINSUFFICIENT_PAYMENT on rounding.
+        flags=LoanSetFlag.TF_LOAN_OVER_PAYMENT,
+    )
+    signed = sign(autofill(loan, client), broker)          # first party = broker
+    countersigned = sign_loan_set_by_counterparty(borrower, signed)  # borrower co-signs
+    return _result(submit_and_wait(countersigned.tx, client), created_type="Loan")
+
+
+def loan_pay(payer_seed: str, loan_id: str, currency: str, issuer: str, value) -> TxResult:
+    """Make a payment against a loan (principal + interest) — repays the pool."""
+    payer = Wallet.from_seed(payer_seed)
+    tx = LoanPay(account=payer.address, loan_id=loan_id, amount=_iou(currency, issuer, value))
+    return _submit(tx, payer)
+
+
+def loan_info(loan_id: str) -> dict | None:
+    """Raw loan ledger object (outstanding principal, interest, due date, etc.)."""
+    return ledger_object(loan_id)
+
+
+def loan_broker_info(broker_id: str) -> dict | None:
+    """Raw loan-broker ledger object (debt total, cover available, etc.)."""
+    return ledger_object(broker_id)
+
+
+# ==============================================================================
+# On-chain KYC — XRPL Credentials amendment (XLS-70).
+#
+# An issuer attests an exporter has passed KYC by writing a Credential to the
+# ledger; the exporter then accepts it. The credential is a public, verifiable
+# on-ledger object — anyone (lenders, the pool, a counterparty) can check it
+# without trusting our database. Additive: the finance/settle/pool flow is
+# unchanged. The amendment is live on Devnet (verified via the `feature` method).
+#
+# Credential type strings must be HEX (ASCII→hex) on the ledger, just like
+# issued-currency codes >3 chars (see docs/06-xrpl-recipes.md).
+# ==============================================================================
+
+
+def _credential_type_hex(credential_type: str) -> str:
+    """Encode a credential type string to upper-case hex for the ledger."""
+    return credential_type.encode("utf-8").hex().upper()
+
+
+def issue_credential(
+    issuer_seed: str, subject_address: str, credential_type: str = "EXPORTER_KYC"
+) -> TxResult:
+    """Issuer attests KYC for a subject by writing a Credential (issuer signs)."""
+    issuer = Wallet.from_seed(issuer_seed)
+    tx = CredentialCreate(
+        account=issuer.address,
+        subject=subject_address,
+        credential_type=_credential_type_hex(credential_type),
+    )
+    return _submit(tx, issuer)
+
+
+def accept_credential(
+    subject_seed: str, issuer_address: str, credential_type: str = "EXPORTER_KYC"
+) -> TxResult:
+    """Subject accepts a credential an issuer wrote for them (subject signs)."""
+    subject = Wallet.from_seed(subject_seed)
+    tx = CredentialAccept(
+        account=subject.address,
+        issuer=issuer_address,
+        credential_type=_credential_type_hex(credential_type),
+    )
+    return _submit(tx, subject)
+
+
+def has_credential(
+    subject_address: str, issuer_address: str, credential_type: str = "EXPORTER_KYC"
+) -> dict:
+    """
+    Read the subject's on-ledger credential objects and report whether a matching,
+    *accepted* credential from `issuer_address` exists. An unaccepted credential
+    carries the lsfAccepted (0x00010000) flag unset, so we require it to be set.
+    """
+    want_type = _credential_type_hex(credential_type)
+    resp = get_client().request(
+        AccountObjects(
+            account=subject_address,
+            type=AccountObjectType.CREDENTIAL,
+            ledger_index="validated",
+        )
+    )
+    if "error" in resp.result:
+        return {"verified": False, "type": credential_type, "issuer": issuer_address}
+
+    LSF_ACCEPTED = 0x00010000  # credential has been accepted by the subject
+    for obj in resp.result.get("account_objects", []):
+        accepted = bool(obj.get("Flags", 0) & LSF_ACCEPTED)
+        if (
+            obj.get("Issuer") == issuer_address
+            and obj.get("CredentialType") == want_type
+            and accepted
+        ):
+            return {"verified": True, "type": credential_type, "issuer": issuer_address}
+    return {"verified": False, "type": credential_type, "issuer": issuer_address}

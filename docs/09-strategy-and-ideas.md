@@ -4,8 +4,17 @@ Our reading of the [challenge brief](08-challenge-brief.md) and the candidate
 directions. Captured so anyone can catch up and so we can revert to a discarded
 idea later.
 
-> **Decision status: OPEN** (as of 2026-06-19). No direction committed yet. This
-> doc holds all options on the table with enough detail to pick one cold.
+> **DECISION (2026-06-20): Direction A — Receivables financing, on Devnet.**
+> We shipped **Float** (Mexican exporters → US buyers; see
+> [04-product.md](04-product.md)). We chose **Devnet over Testnet** specifically to
+> make the lending real: the **XLS-65 Single-Asset Vault** (lender pool) and
+> **XLS-66 Lending Protocol** (loan origination) are live on Devnet but not yet on
+> Testnet/Mainnet. The trade-off (noted in §3 below) is that **RLUSD isn't on
+> Devnet**, so we use a self-issued `USD` token as its stand-in, plus an `MXN`
+> token and an **AMM** for on-chain FX. **Roadmap caveat for the deck:** XLS-66 is
+> Devnet-only and still **Draft** for Mainnet — cite the architecture as "the same
+> as the amendments reach Mainnet," where `USD` maps to RLUSD. The candidate
+> analysis below is left intact as the record of how we got here.
 
 ---
 

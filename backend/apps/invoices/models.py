@@ -5,11 +5,15 @@ from django.db import models
 
 class Invoice(models.Model):
     """
-    Off-chain business state — the 'what' and 'who'. The XRP Ledger only records
-    settlement (the 'money moved' event), referenced here via settlement_tx_hash.
+    Off-chain business state — the 'what' and 'who'. The XRP Ledger records the
+    money movements (advance, FX, repayment), referenced here by tx hash + ids.
 
-    This is the core architectural idea: rich business data lives in Postgres,
-    XRPL is the settlement rail. See docs/01-architecture.md.
+    Core idea: rich business data lives in Postgres, XRPL is the settlement +
+    capital rail. See docs/01-architecture.md.
+
+    Lifecycle: DRAFT → (finance) → FINANCED → (settle) → SETTLED. Financing
+    originates an XLS-66 loan from the lender vault; the principal is advanced to
+    the exporter, optionally converted USD→MXN through the AMM at payout.
     """
 
     class Status(models.TextChoices):
@@ -18,11 +22,18 @@ class Invoice(models.Model):
         SETTLED = "settled", "Settled"
         CANCELLED = "cancelled", "Cancelled"
 
+    class Currency(models.TextChoices):
+        USD = "USD", "US Dollar (RLUSD)"
+        MXN = "MXN", "Mexican Peso"
+
     reference = models.CharField(max_length=64, unique=True)
+    # Debtor = the US buyer/importer; creditor = the Mexican exporter.
     debtor_name = models.CharField(max_length=200)
+    debtor_country = models.CharField(max_length=2, default="US")
     creditor_name = models.CharField(max_length=200)
-    amount = models.DecimalField(max_digits=20, decimal_places=2)
-    currency = models.CharField(max_length=20, default="RLUSD")
+    creditor_country = models.CharField(max_length=2, default="MX")
+    amount = models.DecimalField(max_digits=20, decimal_places=2)  # face value, in `currency`
+    currency = models.CharField(max_length=20, default="USD")      # invoice is denominated in USD
 
     # CFDI fiscal identifiers (Mexico). When present, the risk engine validates the
     # receivable against SAT's public service (vigente/cancelled/EFOS). See apps/risk.
@@ -32,15 +43,28 @@ class Invoice(models.Model):
     status = models.CharField(max_length=20, choices=Status.choices, default=Status.DRAFT)
     due_date = models.DateField(null=True, blank=True)
 
-    # Supplier (creditor) payout wallet on XRPL — where the advance is sent.
+    # Exporter (creditor) payout wallet on XRPL — where the advance lands.
     creditor_address = models.CharField(max_length=64, blank=True)
-    # Fraction of face value advanced to the supplier now (0.98 = 2% discount kept).
-    advance_rate = models.DecimalField(max_digits=5, decimal_places=4, default=Decimal("0.98"))
-    # Set when financed: the on-chain advance to the supplier.
-    financed_amount = models.DecimalField(max_digits=20, decimal_places=2, null=True, blank=True)
-    financing_tx_hash = models.CharField(max_length=80, blank=True)
+    # Fraction of face value advanced now (0.95 = front 95%, keep 5% as fee/discount).
+    advance_rate = models.DecimalField(max_digits=5, decimal_places=4, default=Decimal("0.95"))
+    # Which currency the exporter wants to be paid in (USD direct, or MXN via on-chain FX).
+    payout_currency = models.CharField(max_length=8, choices=Currency.choices, default=Currency.USD)
 
-    # Link to the on-chain settlement (buyer repayment at maturity), if/when it happens.
+    # --- set when financed ---
+    financed_amount = models.DecimalField(  # USD principal advanced (the loan principal)
+        max_digits=20, decimal_places=2, null=True, blank=True
+    )
+    payout_amount = models.DecimalField(  # amount actually delivered, in payout_currency
+        max_digits=20, decimal_places=2, null=True, blank=True
+    )
+    fx_rate = models.DecimalField(  # MXN per USD applied (null when paid in USD)
+        max_digits=12, decimal_places=6, null=True, blank=True
+    )
+    loan_id = models.CharField(max_length=80, blank=True)        # XLS-66 loan object id
+    financing_tx_hash = models.CharField(max_length=80, blank=True)  # loan origination tx
+    fx_tx_hash = models.CharField(max_length=80, blank=True)         # USD→MXN conversion tx
+
+    # --- set when settled (buyer repayment at maturity) ---
     settlement_tx_hash = models.CharField(max_length=80, blank=True)
 
     created_at = models.DateTimeField(auto_now_add=True)

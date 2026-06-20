@@ -4,10 +4,14 @@ Orientation for this repo. Full team docs live in [`docs/`](docs/README.md).
 
 ## What this is
 
-A full-stack fintech starter on the **XRP Ledger (XRPL)** — Ripple's SwissHacks
-case. Core idea: **XRPL is the settlement rail; Postgres holds the business
-state.** Backend signs/submits to XRPL via `xrpl-py`; frontend reads the ledger
-via `xrpl.js`. Everything runs on **Testnet**.
+**Float** — invoice financing for Mexican exporters selling to US buyers, built on
+the **XRP Ledger (XRPL)**. Ripple's SwissHacks case. Core idea: **XRPL is the
+settlement, FX, and lending rail; Postgres holds the business state.** It runs a
+real on-chain DeFi stack: two self-issued tokens (**USD**, an RLUSD stand-in, and
+**MXN**), an **AMM** (XLS-30) for USD↔MXN FX, an **XLS-65 Single-Asset Vault** as
+the lender liquidity pool, and an **XLS-66 Lending Protocol** broker that
+originates each invoice advance as a loan. Backend signs/submits to XRPL via
+`xrpl-py`; frontend reads the ledger via `xrpl.js`. Everything runs on **Devnet**.
 
 ## Stack
 
@@ -16,7 +20,7 @@ via `xrpl.js`. Everything runs on **Testnet**.
 | Frontend | React + Vite + TypeScript | `xrpl.js` v5 |
 | Backend  | Django 5 + Django REST Framework | `xrpl-py` v5 |
 | Database | Postgres (auto-falls back to SQLite in dev) | — |
-| Ledger   | XRPL Testnet (`s.altnet.rippletest.net`) | — |
+| Ledger   | XRPL Devnet (`s.devnet.rippletest.net`) | — |
 
 ## Where everything sits
 
@@ -38,23 +42,24 @@ swisshacks/
 │
 ├── backend/                   ← Django project
 │   ├── .venv/                   virtualenv (gitignored)
-│   ├── .env.example            copy to .env (defaults: SQLite + Testnet)
+│   ├── .env.example            copy to .env (defaults: SQLite + Devnet)
 │   ├── requirements.txt
 │   ├── manage.py
 │   ├── config/                 Django project: settings.py, urls.py, asgi/wsgi
 │   └── apps/
 │       ├── core/               health check  → GET /api/health/
-│       ├── invoices/           BUSINESS STATE (Postgres): Invoice model + CRUD
+│       ├── invoices/           BUSINESS STATE (Postgres): Invoice model + CRUD + finance/settle
 │       └── xrpl_gateway/       THE ONLY CODE THAT TALKS TO XRPL
-│           ├── services.py       ← all xrpl-py calls live here (the seam)
-│           ├── views.py          REST API: status, wallets, accounts, payments
-│           ├── models.py         XrplWallet, OnChainPayment
-│           └── management/commands/xrpl_check.py   connectivity smoke test
+│           ├── services.py       ← all xrpl-py calls: payments, AMM/FX, vault, lending
+│           ├── views.py          REST API: status, wallets, accounts, payments, pool, fx
+│           ├── models.py         XrplWallet, LendingPool, Lender, OnChainPayment
+│           └── management/commands/   xrpl_check (smoke test) + seed_demo (full demo)
 │
 └── frontend/                  ← React + Vite app
     ├── .env.example            copy to .env.local
     └── src/
-        ├── App.tsx             dashboard: ledger status, wallets, send payment
+        ├── App.tsx             two-tab dashboard: "Get paid" (exporter) + "Capital & rails"
+        ├── components/         InvoiceCard, NewInvoiceDialog, FxWidget, PoolPanel, …
         ├── lib/api.ts          ← typed client for the Django API (the seam)
         └── lib/xrpl.ts         direct read-only ledger access + explorer links
 ```
@@ -83,7 +88,8 @@ Postgres (optional): `docker compose up -d`, then uncomment `POSTGRES_*` in
 
 | Command | Does |
 | ------- | ---- |
-| `python manage.py xrpl_check` | Verify XRPL Testnet connectivity |
+| `python manage.py xrpl_check` | Verify XRPL Devnet connectivity |
+| `python manage.py seed_demo --reset` | Stand up the full demo on Devnet (vault, broker, AMM, lenders, invoices) |
 | `python manage.py migrate` | Apply DB schema |
 | `python manage.py seed_risk_demo` | Score all invoices + add a REVIEW & DECLINE demo case |
 | `python manage.py createsuperuser` | Django admin login (`/admin/`) |
@@ -91,24 +97,33 @@ Postgres (optional): `docker compose up -d`, then uncomment `POSTGRES_*` in
 
 ## API surface (all under `/api/`)
 
+Currency codes are the 3-char self-issued tokens **`USD`** (RLUSD stand-in) and
+**`MXN`**.
+
 | Method | Path | Purpose |
 | ------ | ---- | ------- |
 | GET | `/health/` | Liveness + which XRPL network |
 | GET | `/xrpl/status/` | Live ledger/server status |
-| GET/POST | `/xrpl/wallets/` | List / create+faucet-fund a Testnet wallet |
+| GET/POST | `/xrpl/wallets/` | List / create+faucet-fund a Devnet wallet |
 | GET | `/xrpl/accounts/<address>/` | Live balance from the ledger |
 | POST | `/xrpl/payments/` | Send XRP `{source_address, destination, amount_xrp}` |
-| CRUD | `/invoices/` | Invoice business records (DRF router) |
+| GET | `/xrpl/pool/` | Live pool state: XLS-65 vault TVL/util, XLS-66 broker cover, lenders, AMM FX |
+| POST | `/xrpl/pool/deposit/` | Add a lender to the vault `{name, amount}` (USD) |
+| GET | `/xrpl/fx/?usd=N` | USD→MXN AMM quote vs. a typical bank rate |
+| GET | `/xrpl/credentials/<address>/` | On-chain KYC status (XLS-70 Credentials) |
+| CRUD | `/invoices/` | Invoice business records (DRF; `creditor_address` defaults to the exporter) |
+| POST | `/invoices/<id>/finance/` | Originate the advance: XLS-66 loan → exporter, optional USD→MXN via AMM |
+| POST | `/invoices/<id>/settle/` | Buyer pays, exporter repays the loan → principal+interest = lender yield |
 | GET | `/risk/invoices/<id>/` | Underwriting assessment (get-or-compute) |
 | POST | `/risk/invoices/<id>/assess/` | (Re)score; sets the risk-priced advance rate |
-| POST | `/risk/invoices/<id>/import-cfdi/` | Re-pull CFDI feed, rescore |
+| POST | `/risk/invoices/<id>/import-cfdi/` | Re-pull CFDI feed, validate vs SAT, rescore |
 | POST | `/risk/invoices/<id>/refresh-credit/` | Re-pull credit bureau, rescore |
 
 ## Conventions that matter (full list in docs/05)
 
 - **All `xrpl-py` calls go through `apps/xrpl_gateway/services.py`.** Views stay thin.
 - **All frontend→backend calls go through `src/lib/api.ts`** (typed).
-- **Testnet only. Never commit a `.env` or a seed (`s…`).** See [docs/07](docs/07-security.md).
+- **Devnet only (XLS-65/66 live there, not Testnet). Never commit a `.env` or a seed (`s…`).** See [docs/07](docs/07-security.md).
 - **Branch off `staging` (the default branch); promote `staging`→`main` via PR. Never push to `main` directly.** See [docs/05](docs/05-team-conventions.md).
 - Money: use `Decimal`/strings, convert to drops explicitly, wait for `validated`.
 
@@ -117,4 +132,4 @@ Postgres (optional): `docker compose up -d`, then uncomment `POSTGRES_*` in
 - `xrpl-py` is installed at the venv path (`backend/.venv`); activate it before `manage.py`.
 - The DB is **SQLite until `POSTGRES_HOST` is set** — then it's Postgres, no code change.
 - Issued-token currency codes >3 chars (e.g. RLUSD) must be **40-char hex**, not ASCII ([docs/06](docs/06-xrpl-recipes.md)).
-- Public Testnet nodes rate-limit; don't hammer them in a loop.
+- Public Devnet nodes + the faucet rate-limit; don't hammer them in a loop (`seed_demo` already paces faucet calls with backoff).

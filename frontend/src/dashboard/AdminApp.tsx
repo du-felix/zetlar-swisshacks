@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Bot, Building2, Landmark, LayoutDashboard, Plug, ShieldAlert, Workflow } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useAuth } from "../auth/AuthContext";
@@ -10,6 +10,8 @@ import { Pipeline } from "./screens/Pipeline";
 import { RiskPortfolio } from "./screens/RiskPortfolio";
 import { CapitalVault } from "./screens/CapitalVault";
 import { Tenants } from "./screens/Tenants";
+import { TenantDetail } from "./screens/TenantDetail";
+import { BuyerDetail } from "./screens/BuyerDetail";
 import { Integrations } from "./screens/Integrations";
 import { Agent } from "./screens/Agent";
 import { ROUTE_META, type Route, type RouteName } from "./routes";
@@ -27,7 +29,18 @@ const MOBILE_NAV: { key: RouteName; label: string; icon: typeof LayoutDashboard 
 export function AdminApp() {
   const { logout, viewAs } = useAuth();
   const [route, setRoute] = useState<Route>({ name: "overview" });
-  const go = (name: RouteName) => setRoute({ name });
+  const history = useRef<Route[]>([]);
+  // navigate pushes the current route so detail pages get a natural "back".
+  const navigate = (next: Route) => {
+    history.current.push(route);
+    setRoute(next);
+  };
+  const back = () => setRoute(history.current.pop() ?? { name: "overview" });
+  // Top-level nav (sidebar/tabs) resets the back stack.
+  const go = (name: RouteName) => {
+    history.current = [];
+    setRoute({ name });
+  };
   const meta = ROUTE_META[route.name];
 
   return (
@@ -40,7 +53,10 @@ export function AdminApp() {
 
           <nav className="flex gap-1 overflow-x-auto border-b border-z-line/60 bg-z-surface/70 px-3 py-2 lg:hidden">
             {MOBILE_NAV.map((item) => {
-              const isActive = route.name === item.key || (route.name === "invoice" && item.key === "pipeline");
+              const isActive =
+                route.name === item.key ||
+                (route.name === "invoice" && item.key === "pipeline") ||
+                ((route.name === "tenant" || route.name === "buyer") && item.key === "tenants");
               const Icon = item.icon;
               return (
                 <button
@@ -58,10 +74,30 @@ export function AdminApp() {
           </nav>
 
           <main className="w-full flex-1 px-5 py-6 sm:px-8 2xl:px-10">
-            <div key={route.name + (route.invoiceId ?? "")} className="z-rise">
+            <div key={route.name + (route.invoiceId ?? route.tenantName ?? route.buyerName ?? "")} className="z-rise">
               {route.name === "overview" && <Overview />}
               {route.name === "pipeline" && <Pipeline />}
-              {route.name === "tenants" && <Tenants onViewAs={viewAs} />}
+              {route.name === "tenants" && (
+                <Tenants
+                  onViewAs={viewAs}
+                  onOpen={(name) => navigate({ name: "tenant", tenantName: name })}
+                />
+              )}
+              {route.name === "tenant" && route.tenantName && (
+                <TenantDetail
+                  name={route.tenantName}
+                  onBack={back}
+                  onOpenBuyer={(buyer) => navigate({ name: "buyer", buyerName: buyer })}
+                  onViewAs={viewAs}
+                />
+              )}
+              {route.name === "buyer" && route.buyerName && (
+                <BuyerDetail
+                  name={route.buyerName}
+                  onBack={back}
+                  onOpenTenant={(tenant) => navigate({ name: "tenant", tenantName: tenant })}
+                />
+              )}
               {route.name === "risk" && <RiskPortfolio />}
               {route.name === "capital" && <CapitalVault />}
               {route.name === "integrations" && <Integrations />}

@@ -33,7 +33,10 @@ export function Sidebar({
 
       <nav className="mt-8 flex flex-1 flex-col gap-1.5">
         {NAV.map((item) => {
-          const isActive = active === item.key || (active === "invoice" && item.key === "pipeline");
+          const isActive =
+            active === item.key ||
+            (active === "invoice" && item.key === "pipeline") ||
+            ((active === "tenant" || active === "buyer") && item.key === "tenants");
           const Icon = item.icon;
           return (
             <button

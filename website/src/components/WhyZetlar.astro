@@ -1,0 +1,72 @@
+---
+import type { Content } from '../i18n/content';
+interface Props {
+  t: Content;
+}
+const { t } = Astro.props;
+const w = t.why;
+const glyphs = ['bolt', 'coins', 'doc', 'shield', 'check', 'flow'];
+---
+
+<section id="why" class="bg-white py-20 sm:py-28">
+  <div class="mx-auto max-w-6xl px-5 sm:px-8">
+    <div class="max-w-3xl" data-reveal>
+      <p class="text-sm font-semibold uppercase tracking-wider text-mint-600">{w.eyebrow}</p>
+      <h2 class="mt-3 text-3xl font-semibold tracking-tight text-ink sm:text-[2.5rem] sm:leading-[1.1]">
+        {w.title}
+      </h2>
+    </div>
+
+    <div class="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+      {
+        w.items.map((it, i) => (
+          <div
+            class="group rounded-2xl border border-slate-200/70 bg-white p-6 shadow-card transition-all hover:-translate-y-0.5 hover:shadow-card-lg"
+            data-reveal
+            style={`--reveal-delay:${(i % 3) * 80}ms`}
+          >
+            <span class="grid h-11 w-11 place-items-center rounded-xl bg-mint-050 text-mint-600 transition-colors group-hover:bg-mint group-hover:text-ink">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                {glyphs[i] === 'bolt' && <path d="M13 3 5 13h5l-1 8 8-11h-5l1-7z" />}
+                {glyphs[i] === 'coins' && (
+                  <>
+                    <ellipse cx="9" cy="7" rx="5" ry="2.5" />
+                    <path d="M4 7v5c0 1.4 2.2 2.5 5 2.5s5-1.1 5-2.5V7" />
+                    <path d="M10 14.5V17c0 1.4 2.2 2.5 5 2.5s5-1.1 5-2.5v-5c0-1.4-2.2-2.5-5-2.5" />
+                  </>
+                )}
+                {glyphs[i] === 'doc' && (
+                  <>
+                    <path d="M7 3h7l4 4v14H7z" />
+                    <path d="M13 3v5h5M10 13h5M10 16.5h3" />
+                  </>
+                )}
+                {glyphs[i] === 'shield' && (
+                  <>
+                    <path d="M12 3 5 6v5c0 4.2 3 7.3 7 9 4-1.7 7-4.8 7-9V6z" />
+                    <path d="M9 12l2 2 4-4" />
+                  </>
+                )}
+                {glyphs[i] === 'check' && (
+                  <>
+                    <circle cx="12" cy="12" r="9" />
+                    <path d="M8 12l2.5 2.5L16 9" />
+                  </>
+                )}
+                {glyphs[i] === 'flow' && (
+                  <>
+                    <circle cx="6" cy="6" r="2.5" />
+                    <circle cx="18" cy="18" r="2.5" />
+                    <path d="M8.2 7.5 15.8 16M6 8.5V14a4 4 0 0 0 4 4h5" />
+                  </>
+                )}
+              </svg>
+            </span>
+            <h3 class="mt-5 text-lg font-semibold text-ink">{it.title}</h3>
+            <p class="mt-2 leading-relaxed text-slate-600">{it.body}</p>
+          </div>
+        ))
+      }
+    </div>
+  </div>
+</section>

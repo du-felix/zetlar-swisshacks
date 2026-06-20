@@ -1,0 +1,64 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/inter';
+
+/* ── Brand tokens (match the pitch deck) ────────────────────────────────── */
+@theme {
+  --color-ink: #0a1a2f; /* dark hero / footer */
+  --color-ink-700: #122a45; /* raised surfaces on dark */
+  --color-ink-600: #1c3a5c; /* hairlines on dark */
+  --color-mint: #0bc39a; /* primary accent */
+  --color-mint-600: #0aa988; /* hover */
+  --color-mint-050: #e6f9f3; /* tint */
+  --color-coral: #ff7a59; /* sparingly */
+  --color-light: #f4f7fa; /* light section bg */
+
+  --font-sans: 'Inter Variable', ui-sans-serif, system-ui, -apple-system,
+    'Segoe UI', Roboto, sans-serif;
+
+  --shadow-card: 0 1px 2px rgba(10, 26, 47, 0.04),
+    0 8px 24px -12px rgba(10, 26, 47, 0.18);
+  --shadow-card-lg: 0 2px 4px rgba(10, 26, 47, 0.05),
+    0 24px 48px -20px rgba(10, 26, 47, 0.22);
+}
+
+html {
+  scroll-behavior: smooth;
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  font-family: var(--font-sans);
+  font-feature-settings: 'cv05', 'ss01';
+  color: theme(--color-slate-700);
+  background: #ffffff;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+/* Anchored sections shouldn't hide under the sticky nav */
+:where(section[id]) {
+  scroll-margin-top: 5.5rem;
+}
+
+/* ── Subtle scroll reveal ───────────────────────────────────────────────── */
+@media (prefers-reduced-motion: no-preference) {
+  [data-reveal] {
+    opacity: 0;
+    transform: translateY(16px);
+    transition:
+      opacity 0.6s cubic-bezier(0.16, 1, 0.3, 1),
+      transform 0.6s cubic-bezier(0.16, 1, 0.3, 1);
+    transition-delay: var(--reveal-delay, 0ms);
+  }
+  [data-reveal].is-visible {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* Focus visibility for keyboard users */
+:where(a, button, input, summary):focus-visible {
+  outline: 2px solid var(--color-mint);
+  outline-offset: 2px;
+  border-radius: 4px;
+}

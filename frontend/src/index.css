@@ -2,12 +2,16 @@
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 @import "@fontsource-variable/geist";
+@import "@fontsource-variable/geist-mono";
+@import "@fontsource-variable/newsreader";
+@import "@fontsource-variable/archivo";
 
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
-    --font-heading: var(--font-sans);
+    --font-heading: var(--font-serif);
     --font-sans: 'Geist Variable', sans-serif;
+    --font-serif: 'Newsreader Variable', Georgia, 'Times New Roman', serif;
     --color-sidebar-ring: var(--sidebar-ring);
     --color-sidebar-border: var(--sidebar-border);
     --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -42,49 +46,51 @@
     --color-foreground: var(--foreground);
     --color-background: var(--background);
     --radius-sm: calc(var(--radius) * 0.6);
-    --radius-md: calc(var(--radius) * 0.8);
+    --radius-md: calc(var(--radius) * 0.85);
     --radius-lg: var(--radius);
-    --radius-xl: calc(var(--radius) * 1.4);
-    --radius-2xl: calc(var(--radius) * 1.8);
-    --radius-3xl: calc(var(--radius) * 2.2);
-    --radius-4xl: calc(var(--radius) * 2.6);
+    --radius-xl: calc(var(--radius) * 1.15);
+    --radius-2xl: calc(var(--radius) * 1.45);
+    --radius-3xl: calc(var(--radius) * 1.8);
+    --radius-4xl: calc(var(--radius) * 2.1);
 }
 
 :root {
-    --background: oklch(1 0 0);
-    --foreground: oklch(0.145 0 0);
+    /* Julius Bär direction — crisp cool white, deep JB blue, vivid royal-blue accent.
+       Cool & modern (no sand, no bronze); serif reserved for display moments. */
+    --background: oklch(0.976 0.004 255);
+    --foreground: oklch(0.21 0.02 265);
     --card: oklch(1 0 0);
-    --card-foreground: oklch(0.145 0 0);
+    --card-foreground: oklch(0.21 0.02 265);
     --popover: oklch(1 0 0);
-    --popover-foreground: oklch(0.145 0 0);
-    --primary: oklch(0.48 0.17 258);
-    --primary-foreground: oklch(0.985 0 0);
-    --success: oklch(0.62 0.14 155);
-    --success-foreground: oklch(0.985 0 0);
-    --secondary: oklch(0.97 0 0);
-    --secondary-foreground: oklch(0.205 0 0);
-    --muted: oklch(0.97 0 0);
-    --muted-foreground: oklch(0.556 0 0);
-    --accent: oklch(0.97 0 0);
-    --accent-foreground: oklch(0.205 0 0);
-    --destructive: oklch(0.577 0.245 27.325);
-    --border: oklch(0.922 0 0);
-    --input: oklch(0.922 0 0);
-    --ring: oklch(0.48 0.17 258);
-    --chart-1: oklch(0.87 0 0);
-    --chart-2: oklch(0.556 0 0);
-    --chart-3: oklch(0.439 0 0);
-    --chart-4: oklch(0.371 0 0);
-    --chart-5: oklch(0.269 0 0);
-    --radius: 0.625rem;
-    --sidebar: oklch(0.985 0 0);
-    --sidebar-foreground: oklch(0.145 0 0);
-    --sidebar-primary: oklch(0.205 0 0);
-    --sidebar-primary-foreground: oklch(0.985 0 0);
-    --sidebar-accent: oklch(0.97 0 0);
-    --sidebar-accent-foreground: oklch(0.205 0 0);
-    --sidebar-border: oklch(0.922 0 0);
-    --sidebar-ring: oklch(0.708 0 0);
+    --popover-foreground: oklch(0.21 0.02 265);
+    --primary: oklch(0.24 0.09 272);
+    --primary-foreground: oklch(0.99 0.003 255);
+    --success: oklch(0.52 0.09 156);
+    --success-foreground: oklch(0.99 0.003 255);
+    --secondary: oklch(0.955 0.006 255);
+    --secondary-foreground: oklch(0.24 0.02 265);
+    --muted: oklch(0.955 0.006 255);
+    --muted-foreground: oklch(0.5 0.02 262);
+    --accent: oklch(0.93 0.03 258);
+    --accent-foreground: oklch(0.3 0.08 266);
+    --destructive: oklch(0.52 0.16 30);
+    --border: oklch(0.915 0.01 255);
+    --input: oklch(0.915 0.01 255);
+    --ring: oklch(0.52 0.22 268);
+    --chart-1: oklch(0.24 0.09 272);
+    --chart-2: oklch(0.52 0.22 268);
+    --chart-3: oklch(0.52 0.09 156);
+    --chart-4: oklch(0.45 0.015 262);
+    --chart-5: oklch(0.3 0.015 262);
+    --radius: 0.4rem;
+    --sidebar: oklch(0.24 0.09 272);
+    --sidebar-foreground: oklch(0.99 0 0);
+    --sidebar-primary: oklch(0.52 0.22 268);
+    --sidebar-primary-foreground: oklch(0.99 0 0);
+    --sidebar-accent: oklch(1 0 0 / 8%);
+    --sidebar-accent-foreground: oklch(0.99 0 0);
+    --sidebar-border: oklch(1 0 0 / 8%);
+    --sidebar-ring: oklch(0.52 0.22 268);
 }
 
 .dark {
@@ -136,48 +142,76 @@
 }
 
 /* ============================================================================
-   zetlar OPERATOR DASHBOARD — design system
-   Precision financial instrument: deep navy, tabular-mono money, mint signal.
+   SWISS PRIVATE-BANKING GRADE — zetlar operator desk
+   Ivory paper · deep-navy furniture · bronze accent · serif display · flat
+   precise surfaces. Julius Bär heritage applied to the operator console.
    ========================================================================== */
 @theme {
-  /* Operator console — light, neutral, professional (Stripe / Linear light). */
-  --color-z-base: #eef2f8;
+  --color-z-base: #f5f7fb;       /* cool off-white canvas */
   --color-z-surface: #ffffff;
   --color-z-panel: #ffffff;
-  --color-z-panel2: #f4f7fc;
-  --color-z-line: #e4eaf3;
-  --color-z-line2: #d3dded;
-  --color-z-mint: #0e9e7a;
-  --color-z-blue: #2563eb;
-  --color-z-coral: #e0533d;
-  --color-z-amber: #b7791f;
-  --color-z-ink: #111c2e;
-  --color-z-muted: #5d6b82;
-  --font-mono: "Geist Mono", ui-monospace, SFMono-Regular, monospace;
+  --color-z-panel2: #eef2f8;
+  --color-z-line: #e4e9f2;       /* cool hairline */
+  --color-z-line2: #d6deeb;
+  --color-z-navy: #161e45;       /* brand navy — furniture / sidebar */
+  --color-z-bronze: #3a53e0;     /* the accent (brand indigo) — actions, active, key figures */
+  --color-z-mint: #2f7d5d;       /* muted positive money / success */
+  --color-z-blue: #3a53e0;       /* on-chain signal */
+  --color-z-coral: #b3402f;      /* muted negative money / loss */
+  --color-z-amber: #9a6b15;
+  --color-z-ink: #131726;        /* cool near-black ink */
+  --color-z-muted: #5b6486;      /* cool grey (brand) */
+  --color-z-onyx: #161e45;       /* (legacy name) → brand navy furniture */
+  --font-mono: "Geist Mono Variable", "Geist Mono", ui-monospace, SFMono-Regular, monospace;
+}
+
+/* the canvas is flat cool white — no gradients, no glass: restraint = luxury */
+.onyx-canvas {
+  background-color: #f5f7fb;
 }
 
 body {
-  background-color: #eef2f8;
-  color: #111c2e;
+  background-color: #f5f7fb;
+  color: #131726;
 }
 
-/* numbers read as instrument readouts */
+/* numbers read as statement figures */
 .tnum {
   font-variant-numeric: tabular-nums;
   font-feature-settings: "tnum" 1;
 }
 
-/* Mature, restrained surfaces — flat professional dark (Linear/Stripe), no neon glow.
-   z-mesh / z-grid kept as no-ops so existing markup stays clean. */
+/* serif display — headlines and hero figures (Newsreader) */
+.serif {
+  font-family: var(--font-serif);
+  letter-spacing: -0.01em;
+}
+
+/* Flat precise surface — the Swiss card. */
+.glass {
+  background: #ffffff;
+  border: 1px solid #e4e9f2;
+  box-shadow: 0 1px 2px rgba(22, 36, 92, 0.05);
+}
+/* Deep JB-blue feature slab — for hero metrics, hairline royal-blue edge. */
+.glass-dark {
+  background: linear-gradient(160deg, #1d2752, #10173a);
+  color: #fff;
+  border: 1px solid rgba(58, 83, 224, 0.28);
+  box-shadow: 0 18px 44px -26px rgba(15, 25, 60, 0.55);
+}
+
+/* z-mesh / z-grid kept as no-ops so existing markup stays clean. */
 .z-mesh { background: none; }
 .z-grid { background: none; }
+/* z-card now resolves to the flat cool surface. */
 .z-card {
   background: #ffffff;
-  border: 1px solid #e4eaf3;
-  box-shadow: 0 1px 2px rgba(16, 28, 46, 0.04), 0 12px 30px -22px rgba(16, 28, 46, 0.22);
+  border: 1px solid #e4e9f2;
+  box-shadow: 0 1px 2px rgba(22, 36, 92, 0.05);
 }
-.z-glow-mint { box-shadow: 0 0 0 1px rgba(14, 158, 122, 0.4); }
-.z-ring { box-shadow: inset 0 0 0 1px #e4eaf3; }
+.z-glow-mint { box-shadow: 0 0 0 1px rgba(58, 83, 224, 0.4); }
+.z-ring { box-shadow: inset 0 0 0 1px rgba(22, 36, 92, 0.08); }
 
 /* signal pass-through pulse */
 @keyframes z-pop {
@@ -210,35 +244,42 @@ body {
 .z-rise { animation: z-rise 0.5s ease both; }
 
 /* sleek scrollbars */
-* { scrollbar-width: thin; scrollbar-color: #cdd7e6 transparent; }
+* { scrollbar-width: thin; scrollbar-color: rgba(140, 140, 150, 0.35) transparent; }
 *::-webkit-scrollbar { width: 9px; height: 9px; }
-*::-webkit-scrollbar-thumb { background: #d4deea; border-radius: 9px; }
-*::-webkit-scrollbar-thumb:hover { background: #b9c7d8; }
+*::-webkit-scrollbar-thumb { background: rgba(140, 140, 150, 0.35); border-radius: 9px; }
+*::-webkit-scrollbar-thumb:hover { background: rgba(120, 120, 130, 0.5); }
 
 /* ============================================================================
-   TENANT "BANK" theme — calm, light, legible. BBVA / Mercury / Wise, not crypto.
+   TENANT exporter surface — Swiss private-banking grade.
+   Ivory paper · navy icon rail · bronze accent · serif headlines · flat white
+   cards · ledger money (muted green in / brick out). Julius Bär heritage.
    ========================================================================== */
 @theme {
-  --color-bank-bg: #f5f8fc;
+  --color-bank-bg: #f5f7fb;        /* cool off-white */
   --color-bank-surface: #ffffff;
-  --color-bank-soft: #f3f6fb;
-  --color-bank-line: #e7edf5;
-  --color-bank-ink: #0f1c2e;
-  --color-bank-ink2: #33425a;
-  --color-bank-muted: #647489;
-  --color-bank-mint: #0e9e7a;
-  --color-bank-mintbg: #e6f6f0;
-  --color-bank-blue: #2563eb;
-  --color-bank-bluebg: #e9effe;
-  --color-bank-amber: #b7791f;
-  --color-bank-amberbg: #fdf4e3;
-  --color-bank-danger: #dc2626;
-  --color-bank-dangerbg: #fdeaea;
+  --color-bank-soft: #eef2f8;
+  --color-bank-line: #e4e9f2;      /* cool hairline */
+  --color-bank-ink: #131726;
+  --color-bank-ink2: #3a4256;
+  --color-bank-muted: #5b6478;
+  --color-bank-navy: #161e45;      /* brand navy — rail / primary */
+  --color-bank-navybg: #e8eaf4;
+  --color-bank-bronze: #3a53e0;    /* accent (brand indigo) / active / highlights */
+  --color-bank-bronzebg: #e8eafc;
+  --color-bank-mint: #2f7d5d;      /* money in / positive */
+  --color-bank-mintbg: #e7efe8;
+  --color-bank-blue: #3a53e0;      /* on-chain */
+  --color-bank-bluebg: #e8eafc;
+  --color-bank-amber: #9a6b15;
+  --color-bank-amberbg: #f6edd9;
+  --color-bank-danger: #b3402f;    /* money out / negative */
+  --color-bank-dangerbg: #f4e7e4;
 }
 
-/* light root resets dark scrollbars + selection inside the tenant app */
-.bank { color: #0f1c2e; }
-.bank ::-webkit-scrollbar-thumb { background: #d4deea; }
-.bank ::-webkit-scrollbar-thumb:hover { background: #b9c7d8; }
-.bank ::selection { background: #cdeee2; }
-.bank-shadow { box-shadow: 0 1px 2px rgba(16, 28, 46, 0.05), 0 10px 28px -20px rgba(16, 28, 46, 0.22); }
+/* tenant root: flat cool white — restrained, precise */
+.bank {
+  color: #131726;
+  background-color: #f5f7fb;
+}
+.bank ::selection { background: #d6e4ff; }
+.bank-shadow { box-shadow: 0 1px 2px rgba(22, 36, 92, 0.05), 0 1px 3px rgba(22, 36, 92, 0.04); }

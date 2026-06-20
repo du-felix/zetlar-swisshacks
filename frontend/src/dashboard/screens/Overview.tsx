@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { ArrowDownLeft, ArrowUpRight, Repeat, Timer, TrendingUp } from "lucide-react";
 import { Eyebrow, Metric, Panel, Pill, ProgressBar, Dual, ChainOnly, HashLink, AddrLink } from "../components/primitives";
-import { AreaSpark, RecyclingLoop } from "../components/charts";
+import { AreaSpark } from "../components/charts";
 import { getOverview, getSettlementFeed } from "../data/mock";
 import { getPool } from "../data/api";
 import { useAsync } from "../data/useApi";
@@ -55,14 +55,15 @@ export function Overview() {
     <div className="space-y-5">
       {/* hero row */}
       <div className="grid gap-5 lg:grid-cols-3">
-        <Panel className="relative overflow-hidden lg:col-span-2">
-          <div className="z-mesh pointer-events-none absolute inset-0 opacity-70" />
+        <div className="glass-dark relative overflow-hidden rounded-xl p-6 lg:col-span-2">
+          {/* soft royal-blue aura on the deep-blue slab */}
+          <div className="pointer-events-none absolute -top-12 left-[28%] h-44 w-72 rounded-full bg-[#3a53e0]/30 blur-3xl" />
           <div className="relative">
             <div className="flex items-start justify-between">
               <div>
-                <Eyebrow>Capital deployed</Eyebrow>
+                <Eyebrow className="text-white/40">Capital deployed</Eyebrow>
                 <div className="mt-2 flex items-end gap-3">
-                  <Metric value={capitalDeployed} format="usd" chain="RLUSD" className="text-[44px] font-semibold leading-none text-z-ink" />
+                  <Metric value={capitalDeployed} format="usd" chain="RLUSD" className="font-serif text-[46px] font-medium leading-none text-white" />
                   <Dual
                     className="mb-1"
                     human={live
@@ -72,31 +73,31 @@ export function Overview() {
                   />
                 </div>
                 <Dual
-                  className="mt-2 block max-w-md text-[13px] text-z-muted"
+                  className="mt-2 block max-w-md text-[13px] text-white/55"
                   human={
                     <>
                       Across {liveAdvances} live advances. Facility {usd(facility, { compact: true })} ·{" "}
-                      <span className="text-z-ink">{usd(vaultHeadroom, { compact: true })}</span> headroom available.
+                      <span className="text-white">{usd(vaultHeadroom, { compact: true })}</span> headroom available.
                     </>
                   }
                   chain={
                     <>
                       Held in single-asset vault{" "}
                       <AddrLink addr={cm.vault} /> · share price{" "}
-                      <span className="font-mono text-z-ink">{cm.sharePrice.toFixed(4)}</span>{" "}
+                      <span className="font-mono text-white">{cm.sharePrice.toFixed(4)}</span>{" "}
                       <span className="font-mono text-z-mint">+{cm.sharePriceDelta.toFixed(4)} today</span>
                     </>
                   }
                 />
-                <ChainOnly className="mt-1 block font-mono text-[11px] text-z-muted">
+                <ChainOnly className="mt-1 block font-mono text-[11px] text-white/45">
                   XLS-66 broker {shortAddr(cm.broker)} · issuer {shortAddr(cm.issuer)}
                 </ChainOnly>
               </div>
             </div>
 
             <div className="mt-5">
-              <AreaSpark values={o.deployedSeries.map((d) => d.value)} height={64} />
-              <div className="mt-1 flex justify-between font-mono text-[10px] text-z-muted">
+              <AreaSpark values={o.deployedSeries.map((d) => d.value)} color="#8e9df5" height={64} />
+              <div className="mt-1 flex justify-between font-mono text-[10px] text-white/35">
                 {o.deployedSeries.map((d) => (
                   <span key={d.label}>{d.label}</span>
                 ))}
@@ -104,22 +105,27 @@ export function Overview() {
             </div>
 
             <div className="mt-5 flex items-center gap-3">
-              <span className="font-mono text-[11px] text-z-muted">Facility utilization</span>
+              <span className="font-mono text-[11px] text-white/45">Facility utilization</span>
               <div className="flex-1">
-                <ProgressBar value={util} tone="blue" />
+                <ProgressBar value={util} tone="blue" className="bg-white/10" />
               </div>
-              <span className="tnum font-mono text-[12px] text-z-blue">{(util * 100).toFixed(0)}%</span>
+              <span className="tnum font-mono text-[12px] text-white">{(util * 100).toFixed(0)}%</span>
             </div>
           </div>
-        </Panel>
+        </div>
 
         {/* recycling */}
         <Panel className="flex flex-col items-center justify-center text-center">
           <Eyebrow className="self-start">
             <Repeat className="mr-1 inline size-3" /> Capital recycling
           </Eyebrow>
-          <div className="my-2">
-            <RecyclingLoop turns={o.recyclingPerYear} />
+          <div className="my-5 text-center">
+            <div className="tnum font-serif text-[56px] font-medium leading-none text-z-ink">
+              {o.recyclingPerYear.toFixed(1)}<span className="text-z-bronze">×</span>
+            </div>
+            <div className="mt-2 font-mono text-[10px] uppercase tracking-[0.2em] text-z-muted">
+              recycled / yr
+            </div>
           </div>
           <p className="text-[12.5px] text-z-muted">
             Each dollar finances <span className="text-z-ink">{o.recyclingPerYear.toFixed(1)} invoices a year</span> —

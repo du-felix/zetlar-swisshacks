@@ -12,7 +12,7 @@ function Router() {
   // Keep the document background in sync with the active theme. Both surfaces are
   // light now — the cockpit is a light operator console, the tenant a calm bank.
   useEffect(() => {
-    document.body.style.backgroundColor = effectiveView === "tenant" ? "#f5f8fc" : "#eef2f8";
+    document.body.style.backgroundColor = "#f5f7fb";
   }, [effectiveView]);
 
   if (effectiveView === "login") return <Login />;

@@ -196,6 +196,13 @@ if RAILWAY_DOMAIN:
 # Railway/Vercel terminate TLS at their edge proxy.
 SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 
+# --- E-mail -------------------------------------------------------------------
+# Confirmation signing links are e-mailed to the buyer and the buyer's bank.
+# For the demo we "send" to the console (printed in the runserver log) — set
+# EMAIL_BACKEND + the SMTP_* vars to deliver for real. See apps/invoices/notifications.py.
+EMAIL_BACKEND = os.getenv("EMAIL_BACKEND", "django.core.mail.backends.console.EmailBackend")
+DEFAULT_FROM_EMAIL = os.getenv("DEFAULT_FROM_EMAIL", "Float Confirmations <no-reply@float.example>")
+
 # --- XRPL ---------------------------------------------------------------------
 # Default to DEVNET. The XLS-65 (Single-Asset Vault) and XLS-66 (Lending
 # Protocol) amendments this product is built on are live on Devnet — not yet on

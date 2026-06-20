@@ -6,7 +6,7 @@ from rest_framework.response import Response
 
 from apps.xrpl_gateway.models import XrplWallet
 
-from . import confirmation, financing
+from . import confirmation, financing, notifications
 from .financing import FinancingError
 from .models import Invoice
 from .pagination import InvoicePagination
@@ -112,11 +112,19 @@ class InvoiceViewSet(viewsets.ModelViewSet):
         if request.method == "POST":
             conf = confirmation.open_envelope(invoice)
             base = request.build_absolute_uri("/").rstrip("/")
+            buyer_link = f"{base}/confirm/{conf.buyer_token}"
+            bank_link = f"{base}/confirm/{conf.bank_token}"
+            # Auto-deliver each party's link to their own (mock) inbox. The seller
+            # never sees these links — only that the requests were sent.
+            emails = notifications.send_confirmation_requests(
+                invoice, conf, buyer_link=buyer_link, bank_link=bank_link
+            )
             return Response(
                 {
                     "confirmation": InvoiceConfirmationSerializer(conf).data,
-                    "buyer_link": f"{base}/confirm/{conf.buyer_token}",
-                    "bank_link": f"{base}/confirm/{conf.bank_token}",
+                    "buyer_link": buyer_link,
+                    "bank_link": bank_link,
+                    "emails": emails,
                 },
                 status=status.HTTP_201_CREATED,
             )

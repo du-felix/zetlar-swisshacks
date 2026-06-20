@@ -200,6 +200,30 @@ class EndpointTest(TestCase):
         self.assertIn("/confirm/", body["bank_link"])
         self.assertEqual(body["confirmation"]["status"], "pending")
 
+    def test_opening_emails_buyer_and_bank(self):
+        from django.core import mail
+
+        from .models import ConfirmationEmail
+
+        r = self.client.post(f"/api/invoices/{self.inv.id}/confirmation/")
+        body = r.json()
+        # Receipts returned to the seller name each party — but not their tokens/links.
+        roles = sorted(e["role"] for e in body["emails"])
+        self.assertEqual(roles, ["bank", "buyer"])
+        for e in body["emails"]:
+            self.assertNotIn("token", json.dumps(e).lower())
+        # Two messages "sent" (console backend) and two rows persisted to the outbox.
+        self.assertEqual(len(mail.outbox), 2)
+        conf = self.inv.confirmation
+        emails = ConfirmationEmail.objects.filter(confirmation=conf)
+        self.assertEqual(emails.count(), 2)
+        # The buyer's link reaches the buyer's inbox, the bank's link the bank's.
+        buyer = emails.get(role=ConfirmationEmail.Role.BUYER)
+        self.assertIn(conf.buyer_token, buyer.link)
+        bank = emails.get(role=ConfirmationEmail.Role.BANK)
+        self.assertIn(conf.bank_token, bank.link)
+        self.assertNotIn(conf.bank_token, buyer.link)
+
     def test_counterparty_get_is_fiat_only(self):
         self.client.post(f"/api/invoices/{self.inv.id}/confirmation/")
         conf = self.inv.confirmation

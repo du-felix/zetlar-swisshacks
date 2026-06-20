@@ -351,11 +351,20 @@ export interface ConfirmDocument {
   };
 }
 
+export interface EmailReceipt {
+  role: "buyer" | "bank";
+  to_name: string;
+  to_email: string;
+  subject: string;
+}
+
 export function openConfirmation(invoiceId: number) {
-  return req<{ confirmation: ConfirmationStatus; buyer_link: string; bank_link: string }>(
-    `/invoices/${invoiceId}/confirmation/`,
-    { method: "POST" },
-  );
+  return req<{
+    confirmation: ConfirmationStatus;
+    buyer_link: string;
+    bank_link: string;
+    emails: EmailReceipt[];
+  }>(`/invoices/${invoiceId}/confirmation/`, { method: "POST" });
 }
 
 export function getConfirmation(invoiceId: number) {

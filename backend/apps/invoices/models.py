@@ -128,3 +128,32 @@ class InvoiceConfirmation(models.Model):
 
     def __str__(self) -> str:
         return f"Confirmation({self.invoice.reference}: {self.status})"
+
+
+class ConfirmationEmail(models.Model):
+    """
+    Outbox record of a (mock) signing e-mail sent to a confirmation party. The
+    e-mail itself is delivered via Django's console backend; this row is the
+    audit trail the operator dashboard / admin reads back.
+    """
+
+    class Role(models.TextChoices):
+        BUYER = "buyer", "Buyer"
+        BANK = "bank", "Bank"
+
+    confirmation = models.ForeignKey(
+        InvoiceConfirmation, on_delete=models.CASCADE, related_name="emails"
+    )
+    role = models.CharField(max_length=10, choices=Role.choices)
+    to_name = models.CharField(max_length=200)
+    to_email = models.EmailField()
+    subject = models.CharField(max_length=255)
+    body = models.TextField()
+    link = models.URLField(max_length=300)
+    sent_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-sent_at"]
+
+    def __str__(self) -> str:
+        return f"Email({self.role} → {self.to_email})"

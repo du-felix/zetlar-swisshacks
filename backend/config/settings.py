@@ -62,6 +62,7 @@ INSTALLED_APPS = [
     "apps.invoices",
     "apps.risk",
     "apps.verification",
+    "apps.integrations",
 ]
 
 # --- Verification gate (apps.verification) -------------------------------------

@@ -206,7 +206,21 @@ def finance_invoice(invoice: Invoice, *, financed_by: str = "manual") -> dict:
 
 
 def settle_invoice(invoice: Invoice) -> dict:
-    """Maturity: buyer pays the invoice; exporter repays the loan → vault + yield."""
+    """
+    Maturity, modelled as a *true-sale* factoring settlement (non-recourse):
+
+      1. The buyer (US importer) pays the invoice face to the **factor** (broker) —
+         the receivable was assigned to us at financing, so the buyer pays us, not
+         the seller. The seller is never in the settlement path.
+      2. The factor repays the XLS-66 loan (principal + interest) → vault + lender
+         yield, on the borrower's behalf.
+      3. The factor remits the **holdback** (face − repayment) to the seller.
+
+    This is the key difference from invoice-discounting-with-recourse: the seller
+    can't touch the buyer's payment and isn't liable if the buyer defaults — the
+    risk we carry is the *buyer's*, which is what we underwrite (and what the
+    XLS-66 first-loss waterfall covers on default).
+    """
     if invoice.status != Invoice.Status.FINANCED:
         raise FinancingError(f"Invoice is not awaiting settlement (status: {invoice.status}).")
     if not invoice.loan_id:
@@ -215,21 +229,35 @@ def settle_invoice(invoice: Invoice) -> dict:
     pool = LendingPool.current()
     usd = settings.XRPL_STABLECOIN_CURRENCY
     try:
+        broker = XrplWallet.objects.get(label="broker")
         buyer = XrplWallet.objects.get(label="buyer")
         exporter = XrplWallet.objects.get(address=invoice.creditor_address)
     except XrplWallet.DoesNotExist:
-        raise FinancingError("Buyer or exporter wallet not found.")
+        raise FinancingError("Broker, buyer or exporter wallet not found.")
 
     vault_before = services.vault_info(pool.vault_id) or {}
     loan_node = services.loan_info(invoice.loan_id)
     repay = loan_repayment(loan_node, invoice.financed_amount or Decimal("0"))
+    face = invoice.amount
+    holdback = max(Decimal("0"), (face - repay).quantize(Decimal("0.01")))
 
-    # Buyer pays the invoice face to the exporter (funds the repayment).
-    services.send_iou(buyer.seed, exporter.address, usd, pool.issuer_address, invoice.amount)
-    # Exporter repays the loan → principal + interest back into the vault.
+    # 1. Buyer pays the assigned receivable to the FACTOR (broker), not the seller.
+    #    The receivable was sold to us at financing, so the buyer's obligation is
+    #    discharged by paying us — the seller is out of the cash path.
+    pay = services.send_iou(buyer.seed, broker.address, usd, pool.issuer_address, face)
+    # 2. Clear the XLS-66 loan. The lending protocol requires the borrower-of-record
+    #    to execute LoanPay (LoanPay by any other party → tecNO_PERMISSION), so the
+    #    factor funds the exact repayment to the borrower's wallet and it clears the
+    #    loan in the same flow — the seller only ever passes the protocol leg through.
+    services.send_iou(broker.seed, exporter.address, usd, pool.issuer_address, repay)
     rep = services.loan_pay(exporter.seed, invoice.loan_id, usd, pool.issuer_address, repay)
     if not rep.validated or rep.engine_result != "tesSUCCESS":
         raise FinancingError(f"Loan repayment not validated: {rep.engine_result}")
+    # 3. Factor remits the holdback (face − repayment) to the seller.
+    holdback_tx = None
+    if holdback > 0:
+        hb = services.send_iou(broker.seed, exporter.address, usd, pool.issuer_address, holdback)
+        holdback_tx = hb.tx_hash
     vault_after = services.vault_info(pool.vault_id) or {}
 
     invoice.status = Invoice.Status.SETTLED
@@ -240,9 +268,14 @@ def settle_invoice(invoice: Invoice) -> dict:
         return v.get(key) if v else None
 
     return {
+        "buyer_paid_usd": str(face),
+        "buyer_payment_tx_hash": pay.tx_hash,
         "repayment_usd": str(repay),
         "repayment_tx_hash": rep.tx_hash,
         "explorer_url": _tx_url(rep.tx_hash),
+        "holdback_usd": str(holdback),
+        "holdback_tx_hash": holdback_tx,
+        "holdback_explorer_url": _tx_url(holdback_tx) if holdback_tx else None,
         "pool_available_before": _f(vault_before, "assets_available"),
         "pool_available_after": _f(vault_after, "assets_available"),
         "pool_tvl_after": _f(vault_after, "assets_total"),

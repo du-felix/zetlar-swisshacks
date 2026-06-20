@@ -20,7 +20,7 @@ import {
   type UnderwriteResult,
 } from "../data/api";
 import { TENANTS } from "../data/mock";
-import { usd } from "../lib/format";
+import { EXPLORER, usd } from "../lib/format";
 
 const PAGE_SIZE = 50;
 
@@ -115,11 +115,32 @@ function Drawer({ inv, onClose, onChanged }: { inv: ApiInvoice; onClose: () => v
             </div>
           )}
           {settled && (
-            <div className="mb-3 flex flex-wrap items-center gap-x-2 gap-y-1 rounded-lg bg-z-blue/10 px-3 py-2.5 text-[13px] text-z-blue">
-              <Coins className="size-4" /> Settled — {usd(Number(settled.repayment_usd))} repaid to the vault + yield.
-              <a href={settled.explorer_url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 font-mono text-[11.5px] underline">
-                tx {settled.repayment_tx_hash.slice(0, 10)}… <ArrowUpRight className="size-3" />
-              </a>
+            <div className="mb-3 flex flex-col gap-1.5 rounded-lg bg-z-blue/10 px-3 py-2.5 text-[12.5px] text-z-blue">
+              <div className="flex items-center gap-2 font-medium"><Coins className="size-4" /> Settled — true sale, buyer paid the factor.</div>
+              <div className="flex items-center justify-between gap-2">
+                <span>Buyer → factor</span>
+                <a href={`${EXPLORER}${settled.buyer_payment_tx_hash}`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 font-mono tabular-nums underline">
+                  {usd(Number(settled.buyer_paid_usd))} <ArrowUpRight className="size-3" />
+                </a>
+              </div>
+              <div className="flex items-center justify-between gap-2">
+                <span>Loan repaid → vault + yield</span>
+                <a href={settled.explorer_url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 font-mono tabular-nums underline">
+                  {usd(Number(settled.repayment_usd))} <ArrowUpRight className="size-3" />
+                </a>
+              </div>
+              {Number(settled.holdback_usd) > 0 && (
+                <div className="flex items-center justify-between gap-2">
+                  <span>Holdback → seller</span>
+                  {settled.holdback_explorer_url ? (
+                    <a href={settled.holdback_explorer_url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 font-mono tabular-nums underline">
+                      {usd(Number(settled.holdback_usd))} <ArrowUpRight className="size-3" />
+                    </a>
+                  ) : (
+                    <span className="font-mono tabular-nums">{usd(Number(settled.holdback_usd))}</span>
+                  )}
+                </div>
+              )}
             </div>
           )}
 

@@ -179,9 +179,15 @@ export function financeInvoice(id: number, payoutCurrency = "USD"): Promise<Fina
 /** Result of settling at maturity — buyer repays, loan repaid to the vault + yield. */
 export interface SettleResult {
   invoice: ApiInvoice;
+  buyer_paid_usd: string;
+  buyer_payment_tx_hash: string;
   repayment_usd: string;
   repayment_tx_hash: string;
   explorer_url: string;
+  holdback_usd: string;
+  holdback_tx_hash: string | null;
+  holdback_explorer_url: string | null;
+  pool_available_after?: string;
   pool_tvl_after?: string;
   network: string;
   validated: boolean;

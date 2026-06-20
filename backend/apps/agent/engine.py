@@ -1,0 +1,233 @@
+"""
+The autonomous financing agent — it executes zetlar's UNDERWRITING rules, not
+blind arbitrage.
+
+For every DRAFT invoice the agent:
+
+  1. underwrites it (the risk engine) and acts only on an APPROVE,
+  2. checks institutional guardrails — on-chain KYC (compliance), pool liquidity,
+     per-invoice + per-cycle spending limits,
+  3. matches it to the cheapest COMPLIANT capital and funds it ONLY if the
+     risk-adjusted return clears the cost of capital — so it never buys cheap
+     paper that's cheap because it's bad,
+  4. originates the advance through the same on-chain path a human click uses.
+
+Every consideration is written to :class:`AgentDecision` with a plain-English
+rationale and, when it acts, the on-chain tx hashes. Nothing here is silent.
+"""
+from __future__ import annotations
+
+from decimal import Decimal
+
+from django.conf import settings
+
+from apps.invoices import financing
+from apps.invoices.models import Invoice
+from apps.risk import services as risk_services
+from apps.xrpl_gateway import services as xrpl_services
+from apps.xrpl_gateway.models import LendingPool, XrplWallet
+
+from .models import AgentDecision, AgentPolicy
+
+ZERO = Decimal("0")
+
+
+def _annualized_pd(pd: Decimal, term_days: int) -> Decimal:
+    """Scale a per-deal default probability to an annual rate for spread maths."""
+    term = max(term_days, 1)
+    return (pd * Decimal(365) / Decimal(term)).quantize(Decimal("0.0001"))
+
+
+def _record(invoice, action, rule, rationale, *, inputs=None, amount=None,
+            tx_hash="", loan_id="", mpt_issuance_id="", trigger="loop") -> AgentDecision:
+    return AgentDecision.objects.create(
+        invoice=invoice,
+        invoice_reference=getattr(invoice, "reference", ""),
+        action=action,
+        rule=rule,
+        rationale=rationale,
+        inputs=inputs or {},
+        amount=amount,
+        tx_hash=tx_hash,
+        loan_id=loan_id,
+        mpt_issuance_id=mpt_issuance_id,
+        trigger=trigger,
+    )
+
+
+def evaluate_invoice(invoice: Invoice, policy: AgentPolicy, pool: LendingPool, *,
+                     available: Decimal, cycle_remaining: Decimal, trigger: str) -> AgentDecision:
+    """
+    Decide and (if eligible) execute financing for ONE invoice. Returns the
+    AgentDecision recorded. Pure-ish: all side effects are the on-chain financing
+    call plus the single decision row.
+    """
+    # 1. Underwrite. assess (sync_advance_rate) so the financed principal uses the
+    #    risk-priced advance rate — the agent acts on our score, by construction.
+    assessment = risk_services.assess_invoice(invoice, sync_advance_rate=True)
+    invoice.refresh_from_db()
+
+    score = Decimal(str(assessment.score))
+    pd = Decimal(str(assessment.default_probability))
+    advance_rate = Decimal(str(invoice.advance_rate))
+    principal = (invoice.amount * advance_rate).quantize(Decimal("0.01"))
+    implied_apr = Decimal(str(assessment.implied_apr)) if assessment.implied_apr is not None else None
+    term_days = int(assessment.inputs.get("term_days", 60) or 60)
+
+    inputs = {
+        "score": float(score),
+        "band": assessment.band,
+        "decision": assessment.decision,
+        "default_probability": float(pd),
+        "advance_rate": str(advance_rate),
+        "principal_usd": str(principal),
+        "implied_apr": float(implied_apr) if implied_apr is not None else None,
+        "pool_cost_apr": float(policy.pool_cost_apr),
+        "term_days": term_days,
+        "available_liquidity": str(available),
+        "cycle_remaining": str(cycle_remaining),
+    }
+
+    def block(rule, why):
+        return _record(invoice, AgentDecision.Action.BLOCKED, rule, why,
+                       inputs=inputs, amount=principal, trigger=trigger)
+
+    def skip(rule, why):
+        return _record(invoice, AgentDecision.Action.SKIPPED, rule, why,
+                       inputs=inputs, amount=principal, trigger=trigger)
+
+    # 2. Underwriting gate — only APPROVE is auto-fundable.
+    if assessment.decision != "APPROVE":
+        failed = [k for k, g in (assessment.gates or {}).items() if not g.get("passed", True)]
+        if failed:
+            return skip("gate_failed",
+                        f"Underwriting hard-gate failed ({', '.join(failed)}); not financeable.")
+        return skip("not_approved",
+                    f"Underwriting decision is {assessment.decision} (score {score:.0f}, "
+                    f"needs ≥{policy.min_score:.0f}). Left for a human.")
+    if score < policy.min_score:
+        return skip("below_min_score",
+                    f"Score {score:.0f} below the agent's auto-fund floor ({policy.min_score:.0f}).")
+
+    # 3. Compliance guardrail — exporter must hold an on-chain KYC credential
+    #    (this is the "compliant capital" check: the pool only funds KYC'd paper).
+    if policy.require_kyc:
+        cred = xrpl_services.has_credential(invoice.creditor_address, pool.issuer_address)
+        if not cred.get("verified"):
+            return block("no_kyc",
+                         f"Exporter {invoice.creditor_name} has no accepted on-chain KYC "
+                         f"credential (XLS-70) — compliance guardrail blocks funding.")
+        inputs["kyc_verified"] = True
+
+    # 4. Liquidity — is there enough compliant capital free in the vault?
+    if principal > available:
+        return block("no_liquidity",
+                     f"Advance ${principal:,.0f} exceeds free pool liquidity "
+                     f"${available:,.0f}. Waiting for capital.")
+
+    # 5. Spending limits — institutional control over the autonomous actor.
+    if principal > policy.max_advance_per_invoice:
+        return block("over_invoice_limit",
+                     f"Advance ${principal:,.0f} exceeds the per-invoice limit "
+                     f"${policy.max_advance_per_invoice:,.0f}.")
+    if principal > cycle_remaining:
+        return block("spending_limit",
+                     f"Advance ${principal:,.0f} would breach the ${policy.max_advance_per_cycle:,.0f} "
+                     f"per-cycle spending cap (${cycle_remaining:,.0f} left this cycle).")
+
+    # 6. Risk-adjusted spread — the core rule. Fund only if the fee we earn beats
+    #    the cost of capital AFTER expected credit loss. This is why the agent
+    #    never funds cheap-because-bad paper.
+    pd_annual = _annualized_pd(pd, term_days)
+    expected_loss_apr = (pd_annual * (Decimal("1") - policy.recovery_rate)).quantize(Decimal("0.0001"))
+    net_spread = None
+    if implied_apr is not None:
+        net_spread = (implied_apr - policy.pool_cost_apr - expected_loss_apr).quantize(Decimal("0.0001"))
+        inputs["expected_loss_apr"] = float(expected_loss_apr)
+        inputs["net_spread_apr"] = float(net_spread)
+    if policy.require_spread and (net_spread is None or net_spread <= ZERO):
+        return block("spread_too_thin",
+                     f"Risk-adjusted spread {((net_spread or ZERO) * 100):.2f}% ≤ 0 "
+                     f"(fee {((implied_apr or ZERO) * 100):.2f}% − cost {policy.pool_cost_apr * 100:.2f}% "
+                     f"− expected loss {expected_loss_apr * 100:.2f}%). Not worth the risk.")
+
+    # 7. All guardrails clear → originate the advance on-chain.
+    spread_txt = f"+{net_spread * 100:.2f}% net spread" if net_spread is not None else "spread n/a"
+    try:
+        result = financing.finance_invoice(invoice, financed_by="agent")
+    except financing.FinancingError as exc:
+        return _record(invoice, AgentDecision.Action.BLOCKED, "finance_precondition", str(exc),
+                       inputs=inputs, amount=principal, trigger=trigger)
+    except Exception as exc:  # XRPL / network
+        return _record(invoice, AgentDecision.Action.ERROR, "onchain_error",
+                       f"On-chain financing failed: {exc}", inputs=inputs, amount=principal,
+                       trigger=trigger)
+
+    loan = result.get("loan", {})
+    receivable = result.get("receivable", {})
+    payout = result.get("payout_amount")
+    cur = result.get("payout_currency")
+    rationale = (
+        f"Funded ${principal:,.0f} → {invoice.creditor_name}: SAT/CFDI clear, "
+        f"KYC ✓, score {score:.0f}/{assessment.band}, default prob {pd * 100:.1f}%, "
+        f"priced {((implied_apr or ZERO) * 100):.1f}% APR > pool cost {policy.pool_cost_apr * 100:.1f}% "
+        f"({spread_txt}). Delivered {payout} {cur} from the XLS-65 vault."
+    )
+    return _record(
+        invoice, AgentDecision.Action.ACTED, "auto_fund", rationale,
+        inputs={**inputs, "result": {"loan": loan, "receivable": receivable,
+                                     "payout_amount": payout, "payout_currency": cur}},
+        amount=principal,
+        tx_hash=loan.get("tx_hash", "") or "",
+        loan_id=loan.get("loan_id", "") or "",
+        mpt_issuance_id=receivable.get("mpt_issuance_id", "") or "",
+        trigger=trigger,
+    )
+
+
+def run_cycle(trigger: str = "loop") -> dict:
+    """
+    One full agent pass over all DRAFT invoices. Returns a summary the API / CLI
+    surface. Safe to call repeatedly (idempotent: financed invoices leave DRAFT).
+    """
+    policy = AgentPolicy.load()
+    if not policy.enabled:
+        return {"enabled": False, "considered": 0, "funded": 0, "decisions": [],
+                "detail": "Agent is disabled (kill switch off)."}
+
+    pool = LendingPool.current()
+    if not pool:
+        return {"enabled": True, "considered": 0, "funded": 0, "decisions": [],
+                "detail": "No lending pool — run `python manage.py seed_demo`."}
+
+    usd = settings.XRPL_STABLECOIN_CURRENCY
+    vault = xrpl_services.vault_info(pool.vault_id) or {}
+    available = Decimal(vault.get("assets_available") or "0")
+    cycle_remaining = Decimal(policy.max_advance_per_cycle)
+
+    drafts = list(Invoice.objects.filter(status=Invoice.Status.DRAFT).order_by("created_at"))
+    decisions = []
+    funded = 0
+    for invoice in drafts:
+        decision = evaluate_invoice(
+            invoice, policy, pool,
+            available=available, cycle_remaining=cycle_remaining, trigger=trigger,
+        )
+        decisions.append(decision)
+        if decision.action == AgentDecision.Action.ACTED:
+            funded += 1
+            spent = decision.amount or ZERO
+            cycle_remaining -= spent
+            # Re-read free liquidity after deploying capital.
+            available = Decimal((xrpl_services.vault_info(pool.vault_id) or {}).get("assets_available") or "0")
+
+    return {
+        "enabled": True,
+        "trigger": trigger,
+        "considered": len(drafts),
+        "funded": funded,
+        "asset_currency": usd,
+        "available_after": str(available),
+        "cycle_remaining_after": str(cycle_remaining),
+        "decision_ids": [d.id for d in decisions],
+    }

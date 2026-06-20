@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Building2, Landmark, LayoutDashboard, Plug, ShieldAlert, Workflow } from "lucide-react";
+import { Bot, Building2, Landmark, LayoutDashboard, Plug, ShieldAlert, Workflow } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useAuth } from "../auth/AuthContext";
 import { RailsProvider } from "./lib/rails";
@@ -11,6 +11,7 @@ import { RiskPortfolio } from "./screens/RiskPortfolio";
 import { CapitalVault } from "./screens/CapitalVault";
 import { Tenants } from "./screens/Tenants";
 import { Integrations } from "./screens/Integrations";
+import { Agent } from "./screens/Agent";
 import { ROUTE_META, type Route, type RouteName } from "./routes";
 
 const MOBILE_NAV: { key: RouteName; label: string; icon: typeof LayoutDashboard }[] = [
@@ -20,6 +21,7 @@ const MOBILE_NAV: { key: RouteName; label: string; icon: typeof LayoutDashboard 
   { key: "risk", label: "Risk", icon: ShieldAlert },
   { key: "capital", label: "Capital", icon: Landmark },
   { key: "integrations", label: "Apps", icon: Plug },
+  { key: "agent", label: "Agent", icon: Bot },
 ];
 
 export function AdminApp() {
@@ -63,6 +65,7 @@ export function AdminApp() {
               {route.name === "risk" && <RiskPortfolio />}
               {route.name === "capital" && <CapitalVault />}
               {route.name === "integrations" && <Integrations />}
+              {route.name === "agent" && <Agent />}
             </div>
           </main>
 

@@ -26,7 +26,9 @@ from apps.xrpl_gateway import services
 from apps.xrpl_gateway.models import Lender, LendingPool, XrplWallet
 
 DEMO_LABELS = ["issuer", "mm", "broker", "lender1", "lender2", "exporter", "buyer"]
-DEMO_REFERENCES = ["INV-2026-0042", "INV-2026-0043"]
+DEMO_REFERENCES = [
+    "INV-2026-0042", "INV-2026-0043", "INV-2026-0044", "INV-2026-0045", "INV-2026-0046",
+]
 
 
 def _hex(text: str) -> str:
@@ -154,6 +156,30 @@ class Command(BaseCommand):
             amount=Decimal("26500.00"), currency=usd, creditor_address=exporter.address,
             advance_rate=Decimal("0.95"), payout_currency=Invoice.Currency.USD,
             due_date=today + datetime.timedelta(days=45), status=Invoice.Status.DRAFT,
+        )
+        # Larger auto-parts / electronics receivables — these give the autonomous
+        # agent real range: a headline advance, plus sizes that exercise the
+        # liquidity + per-cycle spending guardrails.
+        Invoice.objects.create(
+            reference="INV-2026-0044", debtor_name="General Motors Co.", debtor_country="US",
+            creditor_name="Aceros de Monterrey SA", creditor_country="MX",
+            amount=Decimal("194000.00"), currency=usd, creditor_address=exporter.address,
+            advance_rate=Decimal("0.95"), payout_currency=Invoice.Currency.USD,
+            due_date=today + datetime.timedelta(days=60), status=Invoice.Status.DRAFT,
+        )
+        Invoice.objects.create(
+            reference="INV-2026-0045", debtor_name="Ford Motor Company", debtor_country="US",
+            creditor_name="Componentes Electrónicos del Norte SA", creditor_country="MX",
+            amount=Decimal("128000.00"), currency=usd, creditor_address=exporter.address,
+            advance_rate=Decimal("0.95"), payout_currency=Invoice.Currency.MXN,
+            due_date=today + datetime.timedelta(days=60), status=Invoice.Status.DRAFT,
+        )
+        Invoice.objects.create(
+            reference="INV-2026-0046", debtor_name="Tesla Inc.", debtor_country="US",
+            creditor_name="Autopartes Saltillo SA", creditor_country="MX",
+            amount=Decimal("265000.00"), currency=usd, creditor_address=exporter.address,
+            advance_rate=Decimal("0.95"), payout_currency=Invoice.Currency.USD,
+            due_date=today + datetime.timedelta(days=75), status=Invoice.Status.DRAFT,
         )
 
         w(self.style.SUCCESS("\nDemo seeded ✓  (network: %s)" % net))

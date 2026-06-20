@@ -36,14 +36,18 @@ from xrpl.models.transactions import (
     CredentialCreate,
     LoanBrokerCoverDeposit,
     LoanBrokerSet,
+    LoanManage,
     LoanPay,
     LoanSet,
+    MPTokenIssuanceCreate,
+    MPTokenIssuanceCreateFlag,
     Payment,
     TrustSet,
     VaultCreate,
     VaultDeposit,
     VaultWithdraw,
 )
+from xrpl.models.transactions.loan_manage import LoanManageFlag
 from xrpl.models.transactions.loan_set import LoanSetFlag
 from xrpl.models.transactions.payment import PaymentFlag
 from xrpl.models.transactions.vault_create import WithdrawalPolicy
@@ -442,12 +446,28 @@ def vault_info(vault_id: str) -> dict | None:
 def create_loan_broker(
     owner_seed: str,
     vault_id: str,
-    management_fee_rate: int = 2000,     # 2%   (1/10 bps)
+    management_fee_rate: int = 2000,       # 2%    (1/10 bps: 2000/100000)
     debt_maximum: str = "100000000",
-    cover_rate_minimum: int = 5000,      # 5%
-    cover_rate_liquidation: int = 2000,  # 2%
+    cover_rate_minimum: int = 5000,        # 5%    of DebtTotal must be first-loss covered
+    cover_rate_liquidation: int = 100000,  # 100%  of the minimum cover liquidates per default
     data: str | None = None,
 ) -> TxResult:
+    """
+    Create a loan broker on a vault.
+
+    Risk tuning (see FINDINGS.md). The XLS-66 default waterfall is::
+
+        DefaultAmount  = TotalValueOutstanding - ManagementFeeOutstanding
+        MinimumCover   = DebtTotal * CoverRateMinimum
+        DefaultCovered = min(MinimumCover * CoverRateLiquidation, DefaultAmount, CoverAvailable)
+        VaultLoss      = DefaultAmount - DefaultCovered          # absorbed by lenders
+
+    Rates are in 1/10 bps (1 = 0.001%, 100000 = 100%). We set
+    ``cover_rate_minimum`` = 5% and ``cover_rate_liquidation`` = 100% so the
+    broker's first-loss capital VISIBLY absorbs ~5% of a defaulted loan in the
+    demo, instead of the spec-default sliver. The honest point stands: the
+    protocol's protection is thin — the underwriting gate carries the risk.
+    """
     """Attach a loan broker to a vault. Returns the loan-broker id in created_id."""
     owner = Wallet.from_seed(owner_seed)
     tx = LoanBrokerSet(
@@ -599,3 +619,63 @@ def has_credential(
         ):
             return {"verified": True, "type": credential_type, "issuer": issuer_address}
     return {"verified": False, "type": credential_type, "issuer": issuer_address}
+
+
+# ==============================================================================
+# Tokenized receivable — XLS-33 Multi-Purpose Tokens.
+#
+# Once an invoice clears the underwriting gate, the agent mints ONE MPToken
+# issuance to represent that verified receivable as a first-class on-ledger
+# object — the "paper" the lending marketplace funds. Metadata carries the
+# invoice reference + risk band so the asset is self-describing on the explorer.
+# Live on Devnet. Additive and behind a clean call: if minting ever fails the
+# caller falls back to the loan object as the representation (see apps.agent).
+# ==============================================================================
+
+
+def mint_receivable_token(
+    issuer_seed: str,
+    *,
+    metadata: str | None = None,
+    asset_scale: int = 0,
+    transfer_fee: int = 0,
+) -> TxResult:
+    """
+    Tokenize a verified receivable as an MPToken issuance (XLS-33).
+
+    Returns the canonical MPTokenIssuanceID in ``created_id`` (read from the
+    transaction metadata's ``mpt_issuance_id``, falling back to the created node
+    index). Flags allow transfer + escrow so the paper can later move to a buyer
+    or be locked into settlement.
+    """
+    issuer = Wallet.from_seed(issuer_seed)
+    tx = MPTokenIssuanceCreate(
+        account=issuer.address,
+        asset_scale=asset_scale,
+        transfer_fee=transfer_fee,
+        mptoken_metadata=metadata.encode("utf-8").hex().upper() if metadata else None,
+        flags=(
+            MPTokenIssuanceCreateFlag.TF_MPT_CAN_TRANSFER
+            | MPTokenIssuanceCreateFlag.TF_MPT_CAN_ESCROW
+        ),
+    )
+    res = _submit(tx, issuer, created_type="MPTokenIssuance")
+    meta = res.raw.get("meta") if isinstance(res.raw.get("meta"), dict) else {}
+    mpt_id = (meta or {}).get("mpt_issuance_id")
+    if mpt_id:
+        res.created_id = mpt_id
+    return res
+
+
+# --- First-loss demonstration: default a loan (XLS-66 LoanManage) ---------------
+
+
+def loan_default(broker_seed: str, loan_id: str) -> TxResult:
+    """
+    Mark a loan defaulted (tfLoanDefault). The protocol liquidates first-loss
+    cover per the waterfall and writes the remaining loss down against the vault
+    depositors. Used to demonstrate where the risk actually lands.
+    """
+    broker = Wallet.from_seed(broker_seed)
+    tx = LoanManage(account=broker.address, loan_id=loan_id, flags=LoanManageFlag.TF_LOAN_DEFAULT)
+    return _submit(tx, broker)

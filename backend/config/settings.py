@@ -61,6 +61,7 @@ INSTALLED_APPS = [
     "apps.xrpl_gateway",
     "apps.invoices",
     "apps.risk",
+    "apps.agent",
     "apps.verification",
     "apps.integrations",
 ]

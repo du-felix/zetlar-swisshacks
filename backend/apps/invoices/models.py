@@ -63,6 +63,11 @@ class Invoice(models.Model):
     loan_id = models.CharField(max_length=80, blank=True)        # XLS-66 loan object id
     financing_tx_hash = models.CharField(max_length=80, blank=True)  # loan origination tx
     fx_tx_hash = models.CharField(max_length=80, blank=True)         # USD→MXN conversion tx
+    # XLS-33 MPToken issuance id representing the tokenized receivable (the "paper").
+    receivable_mpt_id = models.CharField(max_length=80, blank=True)
+    receivable_mint_tx_hash = models.CharField(max_length=80, blank=True)
+    # "agent" when an autonomous agent originated the advance, "manual" otherwise.
+    financed_by = models.CharField(max_length=16, blank=True)
 
     # --- set when settled (buyer repayment at maturity) ---
     settlement_tx_hash = models.CharField(max_length=80, blank=True)

@@ -1,26 +1,18 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { AlertCircle, ArrowUpRight, Check, ChevronLeft, ChevronRight, Coins, Loader2, Plus, RefreshCw, Search, X, Zap } from "lucide-react";
+import { AlertCircle, ChevronLeft, ChevronRight, Loader2, Plus, Search } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Panel, Pill } from "../components/primitives";
-import { UnderwritingReport } from "../components/UnderwritingReport";
 import { CreateInvoice } from "../../tenant/components/CreateInvoice";
 import {
   listInvoices,
   getInvoiceStats,
-  underwrite,
-  getUnderwriting,
-  financeInvoice,
-  settleInvoice,
   type ApiInvoice,
-  type FinanceResult,
   type InvoiceQuery,
   type InvoiceStats,
   type Page,
-  type SettleResult,
-  type UnderwriteResult,
 } from "../data/api";
 import { TENANTS } from "../data/mock";
-import { EXPLORER, usd } from "../lib/format";
+import { usd } from "../lib/format";
 
 const PAGE_SIZE = 50;
 
@@ -46,137 +38,6 @@ const STATUS_LABEL: Record<string, string> = {
 };
 const dot = { muted: "bg-z-muted", mint: "bg-z-mint", blue: "bg-z-blue", coral: "bg-z-coral" };
 
-function Drawer({ inv, onClose, onChanged }: { inv: ApiInvoice; onClose: () => void; onChanged: () => void }) {
-  const [report, setReport] = useState<UnderwriteResult | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [running, setRunning] = useState(false);
-  const [saved, setSaved] = useState(false);
-  const [err, setErr] = useState<string | null>(null);
-  const [financing, setFinancing] = useState(false);
-  const [financed, setFinanced] = useState<FinanceResult | null>(null);
-  const [settling, setSettling] = useState(false);
-  const [settled, setSettled] = useState<SettleResult | null>(null);
-
-  useEffect(() => {
-    let alive = true;
-    setLoading(true); setErr(null);
-    getUnderwriting(inv.id)
-      .then((r) => { if (alive) setReport(r); })
-      .catch((e) => { if (alive) setErr(e?.message ?? "Failed to load"); })
-      .finally(() => { if (alive) setLoading(false); });
-    return () => { alive = false; };
-  }, [inv.id]);
-
-  const rerun = async () => {
-    setRunning(true); setErr(null); setSaved(false);
-    try { const r = await underwrite(inv.id); setReport(r); setSaved(true); onChanged(); }
-    catch (e) { setErr(e instanceof Error ? e.message : "Underwriting failed"); }
-    finally { setRunning(false); }
-  };
-  const runFin = async () => {
-    setFinancing(true); setErr(null);
-    try { const r = await financeInvoice(inv.id); setFinanced(r); onChanged(); }
-    catch (e) { setErr(e instanceof Error ? e.message : "Financing failed"); }
-    finally { setFinancing(false); }
-  };
-  const runSettle = async () => {
-    setSettling(true); setErr(null);
-    try { const r = await settleInvoice(inv.id); setSettled(r); onChanged(); }
-    catch (e) { setErr(e instanceof Error ? e.message : "Settlement failed"); }
-    finally { setSettling(false); }
-  };
-
-  return (
-    <div className="fixed inset-0 z-50 flex justify-end">
-      <div className="absolute inset-0 bg-z-ink/40" onClick={onClose} />
-      <div className="relative flex h-full w-full max-w-xl flex-col border-l border-z-line bg-z-base">
-        <div className="flex items-start justify-between border-b border-z-line bg-z-surface px-5 py-4">
-          <div>
-            <div className="text-[16px] font-semibold text-z-ink">{inv.creditor_name}</div>
-            <div className="text-[13px] text-z-muted">→ {inv.debtor_name} · <span className="font-mono">{inv.reference}</span></div>
-          </div>
-          <button onClick={onClose} className="text-z-muted hover:text-z-ink"><X className="size-5" /></button>
-        </div>
-
-        <div className="flex-1 overflow-y-auto px-5 py-4">
-          <div className="mb-3 grid grid-cols-3 gap-2 rounded-xl border border-z-line bg-z-panel px-4 py-3">
-            <div><div className="text-[10.5px] text-z-muted">Amount</div><div className="tnum font-mono text-[14px] font-semibold text-z-ink">{usd(Number(inv.amount))}</div></div>
-            <div><div className="text-[10.5px] text-z-muted">Status</div><div className="text-[14px] font-medium text-z-ink capitalize">{inv.status}</div></div>
-            <div><div className="text-[10.5px] text-z-muted">Due</div><div className="text-[14px] font-medium text-z-ink">{inv.due_date ?? "—"}</div></div>
-          </div>
-
-          {err && <div className="mb-3 flex items-start gap-2 rounded-lg bg-z-coral/10 px-3 py-2 text-[12.5px] text-z-coral"><AlertCircle className="mt-0.5 size-4 shrink-0" />{err}</div>}
-          {financed && (
-            <div className="mb-3 flex flex-wrap items-center gap-x-2 gap-y-1 rounded-lg bg-z-mint/10 px-3 py-2.5 text-[13px] text-z-mint">
-              <Check className="size-4" /> Advanced on-chain — {usd(Number(financed.principal_usd))} released.
-              <a href={financed.loan.explorer_url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 font-mono text-[11.5px] underline">
-                loan {financed.loan.tx_hash.slice(0, 10)}… <ArrowUpRight className="size-3" />
-              </a>
-            </div>
-          )}
-          {settled && (
-            <div className="mb-3 flex flex-col gap-1.5 rounded-lg bg-z-blue/10 px-3 py-2.5 text-[12.5px] text-z-blue">
-              <div className="flex items-center gap-2 font-medium"><Coins className="size-4" /> Settled — true sale, buyer paid the factor.</div>
-              <div className="flex items-center justify-between gap-2">
-                <span>Buyer → factor</span>
-                <a href={`${EXPLORER}${settled.buyer_payment_tx_hash}`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 font-mono tabular-nums underline">
-                  {usd(Number(settled.buyer_paid_usd))} <ArrowUpRight className="size-3" />
-                </a>
-              </div>
-              <div className="flex items-center justify-between gap-2">
-                <span>Loan repaid → vault + yield</span>
-                <a href={settled.explorer_url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 font-mono tabular-nums underline">
-                  {usd(Number(settled.repayment_usd))} <ArrowUpRight className="size-3" />
-                </a>
-              </div>
-              {Number(settled.holdback_usd) > 0 && (
-                <div className="flex items-center justify-between gap-2">
-                  <span>Holdback → seller</span>
-                  {settled.holdback_explorer_url ? (
-                    <a href={settled.holdback_explorer_url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 font-mono tabular-nums underline">
-                      {usd(Number(settled.holdback_usd))} <ArrowUpRight className="size-3" />
-                    </a>
-                  ) : (
-                    <span className="font-mono tabular-nums">{usd(Number(settled.holdback_usd))}</span>
-                  )}
-                </div>
-              )}
-            </div>
-          )}
-
-          {loading ? (
-            <div className="flex items-center justify-center gap-2 py-16 text-[13px] text-z-muted"><Loader2 className="size-4 animate-spin" /> Loading assessment…</div>
-          ) : report ? (
-            <UnderwritingReport r={report} />
-          ) : (
-            <div className="py-16 text-center text-[13px] text-z-muted">No assessment yet.</div>
-          )}
-        </div>
-
-        <div className="border-t border-z-line bg-z-surface px-5 py-3.5">
-          {saved && <div className="mb-2 flex items-center gap-1.5 text-[11.5px] text-z-mint"><Check className="size-3.5" /> Saved — re-run to recompute anytime.</div>}
-          <div className="flex gap-2">
-            <button onClick={rerun} disabled={running || financing} className="flex flex-1 items-center justify-center gap-2 rounded-xl border border-z-line bg-z-panel py-2.5 text-[13px] font-medium text-z-ink transition-colors hover:bg-z-panel2 disabled:opacity-50">
-              {running ? <Loader2 className="size-4 animate-spin" /> : <RefreshCw className="size-4" />} {report ? "Re-run underwriting" : "Run underwriting"}
-            </button>
-            {inv.status === "draft" && !financed && (
-              <button onClick={runFin} disabled={financing || running} className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-z-mint py-2.5 text-[13px] font-semibold text-white transition-colors hover:bg-[#256449] disabled:opacity-50">
-                {financing ? <Loader2 className="size-4 animate-spin" /> : <Zap className="size-4" />} Finance on-chain
-              </button>
-            )}
-            {(inv.status === "financed" || financed) && !settled && (
-              <button onClick={runSettle} disabled={settling || running} className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-z-blue py-2.5 text-[13px] font-semibold text-white transition-colors hover:bg-[#1e54d4] disabled:opacity-50">
-                {settling ? <Loader2 className="size-4 animate-spin" /> : <Coins className="size-4" />} Settle (buyer repaid)
-              </button>
-            )}
-          </div>
-          <p className="mt-2 text-[11px] text-z-muted">Financing originates the XLS-66 loan on Devnet; settling repays it to the vault with lender yield. Both are real on-chain transactions.</p>
-        </div>
-      </div>
-    </div>
-  );
-}
-
 function StatTile({ label, value, accent }: { label: string; value: string; accent?: boolean }) {
   return (
     <div className="rounded-xl border border-z-line bg-z-panel px-4 py-3">
@@ -186,7 +47,7 @@ function StatTile({ label, value, accent }: { label: string; value: string; acce
   );
 }
 
-export function Pipeline() {
+export function Pipeline({ onOpen }: { onOpen: (inv: ApiInvoice) => void }) {
   const [filter, setFilter] = useState<string>("open");
   const [qInput, setQInput] = useState("");
   const [q, setQ] = useState("");
@@ -196,7 +57,6 @@ export function Pipeline() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
-  const [detail, setDetail] = useState<ApiInvoice | null>(null);
 
   // Debounce the search box — one fetch when typing settles, not per keystroke.
   useEffect(() => {
@@ -290,16 +150,17 @@ export function Pipeline() {
         <Panel className={cn("overflow-hidden p-0", loading && "opacity-60")}>
           <div className="divide-y divide-z-line">
             {rows.map((inv) => (
-              <button key={inv.id} onClick={() => setDetail(inv)} className="flex w-full items-center gap-4 px-4 py-3 text-left transition-colors hover:bg-black/[0.02]">
+              <button key={inv.id} onClick={() => onOpen(inv)} className="group flex w-full items-center gap-4 px-4 py-3 text-left transition-colors hover:bg-black/[0.02]">
                 <span className={cn("size-2 shrink-0 rounded-full", dot[STATUS_TONE[inv.status] ?? "muted"])} />
                 <div className="min-w-0 flex-1">
-                  <div className="truncate text-[13.5px] font-semibold text-z-ink">{inv.creditor_name}</div>
+                  <div className="truncate text-[13.5px] font-semibold text-z-ink group-hover:text-z-mint">{inv.creditor_name}</div>
                   <div className="truncate text-[11.5px] text-z-muted">→ {inv.debtor_name} · <span className="font-mono">{inv.reference}</span></div>
                 </div>
                 <Pill tone={STATUS_TONE[inv.status] ?? "muted"}>
                   {STATUS_LABEL[inv.status] ?? inv.status}
                 </Pill>
                 <span className="tnum w-28 shrink-0 text-right font-mono text-[15px] font-semibold text-z-ink">{usd(Number(inv.amount))}</span>
+                <ChevronRight className="size-4 shrink-0 text-z-muted/60 transition-colors group-hover:text-z-mint" />
               </button>
             ))}
           </div>
@@ -330,7 +191,6 @@ export function Pipeline() {
       )}
 
       {creating && <CreateInvoice creditorName={TENANTS[0].name} creditorOptions={TENANTS.map((t) => t.name)} onClose={() => setCreating(false)} onCreated={() => { setCreating(false); load(); }} />}
-      {detail && <Drawer inv={detail} onClose={() => setDetail(null)} onChanged={load} />}
     </div>
   );
 }

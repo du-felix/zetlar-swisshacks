@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { Bot, Building2, Landmark, LayoutDashboard, Plug, ShieldAlert, Workflow } from "lucide-react";
+import { Bot, Building2, Landmark, LayoutDashboard, MailCheck, Plug, RefreshCw, ShieldAlert, Workflow } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useAuth } from "../auth/AuthContext";
 import { RailsProvider } from "./lib/rails";
@@ -7,9 +7,12 @@ import { Sidebar } from "./components/Sidebar";
 import { Topbar } from "./components/Topbar";
 import { Overview } from "./screens/Overview";
 import { Pipeline } from "./screens/Pipeline";
+import { InvoiceDetail } from "./screens/InvoiceDetail";
 import { RiskPortfolio } from "./screens/RiskPortfolio";
 import { CapitalVault } from "./screens/CapitalVault";
+import { CapitalFlywheel } from "./screens/CapitalFlywheel";
 import { Tenants } from "./screens/Tenants";
+import { Confirmations } from "./screens/Confirmations";
 import { TenantDetail } from "./screens/TenantDetail";
 import { BuyerDetail } from "./screens/BuyerDetail";
 import { Integrations } from "./screens/Integrations";
@@ -20,8 +23,10 @@ const MOBILE_NAV: { key: RouteName; label: string; icon: typeof LayoutDashboard 
   { key: "overview", label: "Overview", icon: LayoutDashboard },
   { key: "pipeline", label: "Pipeline", icon: Workflow },
   { key: "tenants", label: "Tenants", icon: Building2 },
+  { key: "confirmations", label: "Confirm", icon: MailCheck },
   { key: "risk", label: "Risk", icon: ShieldAlert },
   { key: "capital", label: "Capital", icon: Landmark },
+  { key: "flywheel", label: "Cycle", icon: RefreshCw },
   { key: "integrations", label: "Apps", icon: Plug },
   { key: "agent", label: "Agent", icon: Bot },
 ];
@@ -74,15 +79,19 @@ export function AdminApp() {
           </nav>
 
           <main className="w-full flex-1 px-5 py-6 sm:px-8 2xl:px-10">
-            <div key={route.name + (route.invoiceId ?? route.tenantName ?? route.buyerName ?? "")} className="z-rise">
+            <div key={route.name + (route.invoice?.id ?? route.tenantName ?? route.buyerName ?? "")} className="z-rise">
               {route.name === "overview" && <Overview />}
-              {route.name === "pipeline" && <Pipeline />}
+              {route.name === "pipeline" && <Pipeline onOpen={(inv) => navigate({ name: "invoice", invoice: inv })} />}
+              {route.name === "invoice" && route.invoice && (
+                <InvoiceDetail invoice={route.invoice} onBack={back} />
+              )}
               {route.name === "tenants" && (
                 <Tenants
                   onViewAs={viewAs}
                   onOpen={(name) => navigate({ name: "tenant", tenantName: name })}
                 />
               )}
+              {route.name === "confirmations" && <Confirmations />}
               {route.name === "tenant" && route.tenantName && (
                 <TenantDetail
                   name={route.tenantName}
@@ -100,6 +109,7 @@ export function AdminApp() {
               )}
               {route.name === "risk" && <RiskPortfolio />}
               {route.name === "capital" && <CapitalVault />}
+              {route.name === "flywheel" && <CapitalFlywheel />}
               {route.name === "integrations" && <Integrations />}
               {route.name === "agent" && <Agent />}
             </div>

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, ChevronRight, Copy, Download, Loader2, Send, X } from "lucide-react";
-import { BankButton, BankCard } from "../components/bank";
+import { BankButton, BankCard, Modal } from "../components/bank";
 import { getTenant } from "../../dashboard/data/mock";
 import { getConversions, getPayouts, listInvoices } from "../../dashboard/data/api";
 import { useAsync } from "../../dashboard/data/useApi";
@@ -154,7 +154,7 @@ function RRow({ k, v, mono }: { k: string; v: string; mono?: boolean }) {
 function ReceiptModal({ row, tenantName, onClose }: { row: Row; tenantName: string; onClose: () => void }) {
   const positive = row.amount > 0;
   return (
-    <div className="fixed inset-0 z-50 grid place-items-center bg-bank-ink/40 p-4 backdrop-blur-sm">
+    <Modal onClose={onClose}>
       <div className="w-full max-w-md rounded-xl border border-bank-line bg-bank-surface p-6 shadow-xl">
         <div className="flex items-start justify-between">
           <h2 className="font-serif text-[19px] font-medium text-bank-ink">Comprobante</h2>
@@ -175,6 +175,6 @@ function ReceiptModal({ row, tenantName, onClose }: { row: Row; tenantName: stri
           <Download className="size-4" /> Descargar comprobante
         </BankButton>
       </div>
-    </div>
+    </Modal>
   );
 }

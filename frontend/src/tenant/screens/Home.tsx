@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { ArrowLeftRight, ArrowUpRight, Banknote, ChevronRight, Clock, Loader2, Plug, Send, ShieldCheck, X, Zap } from "lucide-react";
-import { BankButton, BankCard } from "../components/bank";
+import { BankButton, BankCard, Modal } from "../components/bank";
 import { getTenant } from "../../dashboard/data/mock";
 import { convertCurrency, createPayout, getBalance, getBankAccounts, getFxQuote, listInvoices, type BankAccount, type FxQuote } from "../../dashboard/data/api";
 import { useAsync } from "../../dashboard/data/useApi";
@@ -210,7 +210,7 @@ function ConvertModal({
   }
 
   return (
-    <div className="fixed inset-0 z-50 grid place-items-center bg-bank-ink/40 p-4 backdrop-blur-sm">
+    <Modal onClose={onClose}>
       <div className="w-full max-w-md rounded-xl border border-bank-line bg-bank-surface p-6 shadow-xl">
         <div className="flex items-start justify-between">
           <h2 className="font-serif text-[19px] font-medium text-bank-ink">Convertir USD → MXN</h2>
@@ -250,7 +250,7 @@ function ConvertModal({
           </form>
         )}
       </div>
-    </div>
+    </Modal>
   );
 }
 
@@ -287,7 +287,7 @@ function WithdrawModal({
   }
 
   return (
-    <div className="fixed inset-0 z-50 grid place-items-center bg-bank-ink/40 p-4 backdrop-blur-sm">
+    <Modal onClose={onClose}>
       <div className="w-full max-w-md rounded-xl border border-bank-line bg-bank-surface p-6 shadow-xl">
         <div className="flex items-start justify-between">
           <h2 className="font-serif text-[19px] font-medium text-bank-ink">Transferir a tu banco</h2>
@@ -327,6 +327,6 @@ function WithdrawModal({
           </form>
         )}
       </div>
-    </div>
+    </Modal>
   );
 }

@@ -3,6 +3,7 @@ import { AuthProvider, useAuth } from "./auth/AuthContext";
 import { Login } from "./auth/Login";
 import { AdminApp } from "./dashboard/AdminApp";
 import { TenantApp } from "./tenant/TenantApp";
+import { Toaster } from "./components/ui/sonner";
 
 function Router() {
   const { effectiveView, effectiveTenantId, impersonating, exitViewAs, logout } = useAuth();
@@ -31,6 +32,7 @@ export default function App() {
   return (
     <AuthProvider>
       <Router />
+      <Toaster position="bottom-right" richColors closeButton />
     </AuthProvider>
   );
 }

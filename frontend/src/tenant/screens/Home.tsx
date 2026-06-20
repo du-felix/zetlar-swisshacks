@@ -1,7 +1,8 @@
-import { ArrowUpRight, Banknote, Clock, Loader2, Zap } from "lucide-react";
+import { useState } from "react";
+import { ArrowUpRight, Banknote, Clock, Loader2, Send, X, Zap } from "lucide-react";
 import { BankButton, BankCard } from "../components/bank";
 import { getTenant } from "../../dashboard/data/mock";
-import { listInvoices } from "../../dashboard/data/api";
+import { createPayout, getBalance, getBankAccounts, listInvoices, type BankAccount } from "../../dashboard/data/api";
 import { useAsync } from "../../dashboard/data/useApi";
 import { usd } from "../../dashboard/lib/format";
 import { useLang } from "../i18n";
@@ -11,16 +12,15 @@ export function Home({ tenantId, go }: { tenantId: string; go: (r: TenantRoute, 
   const { t } = useLang();
   const tenant = getTenant(tenantId)!;
   const { data, loading } = useAsync(() => listInvoices({ creditor: tenant.name }));
+  const { data: bal, refetch: refetchBal } = useAsync(() => getBalance(tenant.name));
+  const { data: acctData } = useAsync(() => getBankAccounts(tenantId));
+  const accounts = acctData?.accounts ?? [];
   const mine = data?.results ?? [];
+  const [withdraw, setWithdraw] = useState(false);
 
   const advances = mine.filter((i) => ["financed", "settled"].includes(i.status));
-  const available = advances.reduce((s, i) => s + Number(i.financed_amount ?? Number(i.amount) * Number(i.advance_rate)), 0);
-  // Reserve still owed to the exporter (face − advance), released when the buyer pays.
-  const inTransit = mine.filter((i) => i.status === "financed").reduce((s, i) => {
-    const face = Number(i.amount);
-    const adv = Number(i.financed_amount ?? face * Number(i.advance_rate));
-    return s + Math.max(0, face - adv);
-  }, 0);
+  const available = bal ? Number(bal.available) : 0;
+  const inTransit = bal ? Number(bal.in_transit) : 0;
   const eligible = mine.filter((i) => i.status === "draft");
   const recent = advances.slice(0, 5);
 
@@ -40,15 +40,26 @@ export function Home({ tenantId, go }: { tenantId: string; go: (r: TenantRoute, 
                 <span className="rounded bg-bank-soft px-1.5 py-0.5 font-mono text-[10.5px] tracking-normal text-bank-ink2">USD</span>
               </div>
               <div className="tnum mt-2 flex items-center gap-3 font-serif text-[46px] font-medium leading-none text-bank-ink">
-                {loading ? <Loader2 className="size-7 animate-spin text-bank-muted" /> : usd(available)}
+                {!bal ? <Loader2 className="size-7 animate-spin text-bank-muted" /> : usd(available)}
               </div>
               <div className="mt-3 flex items-center gap-2 text-[13.5px] text-bank-muted">
                 <Clock className="size-4 text-bank-bronze" />
                 <span className="tnum font-medium text-bank-ink">{usd(inTransit)}</span> {t.home.inTransit.toLowerCase()}
               </div>
+              <div className="mt-4">
+                <BankButton onClick={() => setWithdraw(true)} disabled={available <= 0} className="px-4 py-2.5 text-[13.5px]">
+                  <Send className="size-4" /> Transferir a tu banco
+                </BankButton>
+              </div>
             </div>
             <div className="flex flex-wrap gap-2">
-              {tenant.ibans.map((a) => (
+              {(accounts.length ? accounts : []).map((a) => (
+                <div key={a.id} className="rounded-xl border border-bank-line bg-bank-soft px-3.5 py-2.5">
+                  <div className="text-[11px] text-bank-muted">{a.institution} · {a.currency}</div>
+                  <div className="tnum mt-0.5 font-mono text-[12px] text-bank-ink">{a.identifier_kind} …{a.clabe.slice(-6)}</div>
+                </div>
+              ))}
+              {!accounts.length && tenant.ibans.map((a) => (
                 <div key={a.iban} className="rounded-xl border border-bank-line bg-bank-soft px-3.5 py-2.5">
                   <div className="text-[11px] text-bank-muted">{a.label}</div>
                   <div className="tnum mt-0.5 font-mono text-[12px] text-bank-ink">{a.iban}</div>
@@ -95,6 +106,93 @@ export function Home({ tenantId, go }: { tenantId: string; go: (r: TenantRoute, 
           </div>
         )}
       </BankCard>
+
+      {withdraw && (
+        <WithdrawModal
+          creditorName={tenant.name}
+          available={available}
+          accounts={accounts}
+          onClose={() => setWithdraw(false)}
+          onDone={() => refetchBal()}
+        />
+      )}
+    </div>
+  );
+}
+
+function WithdrawModal({
+  creditorName, available, accounts, onClose, onDone,
+}: {
+  creditorName: string;
+  available: number;
+  accounts: BankAccount[];
+  onClose: () => void;
+  onDone: () => void;
+}) {
+  const [amount, setAmount] = useState(String(Math.round(available)));
+  const [acctId, setAcctId] = useState(accounts[0]?.id ?? "");
+  const [busy, setBusy] = useState(false);
+  const [done, setDone] = useState<{ spei_ref: string; amount: string } | null>(null);
+  const [err, setErr] = useState("");
+  const acct = accounts.find((a) => a.id === acctId);
+  const n = Number(amount);
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy(true); setErr("");
+    try {
+      const r = await createPayout({
+        creditor_name: creditorName, amount: String(n),
+        clabe: acct?.clabe, institution: acct?.institution, currency: "USD",
+      });
+      setDone({ spei_ref: r.payout.spei_ref, amount: r.payout.amount });
+      onDone();
+    } catch {
+      setErr("No se pudo transferir. Revisa el monto disponible.");
+    } finally { setBusy(false); }
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 grid place-items-center bg-bank-ink/40 p-4 backdrop-blur-sm">
+      <div className="w-full max-w-md rounded-xl border border-bank-line bg-bank-surface p-6 shadow-xl">
+        <div className="flex items-start justify-between">
+          <h2 className="font-serif text-[19px] font-medium text-bank-ink">Transferir a tu banco</h2>
+          <button onClick={onClose} className="rounded-lg p-1 text-bank-muted hover:bg-bank-soft hover:text-bank-ink"><X className="size-4" /></button>
+        </div>
+
+        {done ? (
+          <div className="mt-6 grid place-items-center gap-3 py-4 text-center">
+            <span className="grid size-14 place-items-center rounded-full bg-bank-mintbg text-bank-mint"><Send className="size-7" /></span>
+            <div className="font-serif text-[28px] font-medium text-bank-ink">{usd(Number(done.amount))}</div>
+            <div className="text-[13px] text-bank-muted">Enviado por SPEI a {acct?.institution}</div>
+            <div className="font-mono text-[11.5px] text-bank-muted">Ref. {done.spei_ref}</div>
+            <BankButton onClick={onClose} className="mt-2 w-full">Listo</BankButton>
+          </div>
+        ) : (
+          <form className="mt-5 space-y-3" onSubmit={submit}>
+            <label className="block">
+              <span className="mb-1 block text-[12.5px] font-medium text-bank-ink">Monto (USD)</span>
+              <input value={amount} onChange={(e) => setAmount(e.target.value.replace(/[^\d.]/g, ""))}
+                inputMode="decimal" className="w-full rounded-md border border-bank-line bg-bank-surface px-3 py-2 font-mono text-[15px] text-bank-ink outline-none focus:border-bank-navy" />
+              <div className="mt-1 flex items-center justify-between text-[11.5px] text-bank-muted">
+                <span>Disponible {usd(available)}</span>
+                <button type="button" onClick={() => setAmount(String(Math.round(available)))} className="font-medium text-bank-bronze hover:underline">Todo</button>
+              </div>
+            </label>
+            <label className="block">
+              <span className="mb-1 block text-[12.5px] font-medium text-bank-ink">A tu cuenta</span>
+              <select value={acctId} onChange={(e) => setAcctId(e.target.value)} className="w-full rounded-md border border-bank-line bg-bank-surface px-3 py-2 text-[14px] text-bank-ink outline-none focus:border-bank-navy">
+                {accounts.map((a) => <option key={a.id} value={a.id}>{a.institution} · {a.currency} · {a.identifier_kind} …{a.clabe.slice(-4)}</option>)}
+              </select>
+            </label>
+            {err && <p className="text-[12.5px] text-bank-danger">{err}</p>}
+            <BankButton type="submit" disabled={busy || n <= 0 || n > available} className="mt-1 w-full">
+              {busy ? <Loader2 className="size-4 animate-spin" /> : <Send className="size-4" />} Transferir {n > 0 ? usd(n) : ""}
+            </BankButton>
+            <p className="text-center text-[11px] text-bank-muted">Liquidación instantánea por SPEI.</p>
+          </form>
+        )}
+      </div>
     </div>
   );
 }

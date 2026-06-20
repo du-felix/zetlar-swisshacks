@@ -1,0 +1,91 @@
+"""
+Banking core for the exporter (tenant) side: a derived balance + payouts to the
+exporter's own bank (CLABE, over SPEI).
+
+Balance is derived from invoices, not stored:
+  available  = advances received (financed_amount on FINANCED/SETTLED) − payouts
+  in_transit = reserve still held (face − advance) on FINANCED-not-yet-settled
+The advance lands in the exporter's Float balance on finance; withdrawing sends
+it to their bank. The reserve releases when the buyer settles.
+"""
+from __future__ import annotations
+
+import secrets
+from datetime import date
+from decimal import Decimal
+
+from django.db.models import Sum
+from rest_framework import status as http
+from rest_framework.decorators import api_view
+from rest_framework.response import Response
+
+from .models import Invoice, Payout
+
+ZERO = Decimal("0")
+
+
+def _balance(creditor: str) -> dict:
+    inv = Invoice.objects.filter(creditor_name=creditor)
+    received = inv.filter(status__in=["financed", "settled"]).aggregate(
+        s=Sum("financed_amount")
+    )["s"] or ZERO
+    in_transit = ZERO
+    for i in inv.filter(status="financed"):
+        adv = i.financed_amount or (i.amount * (i.advance_rate or Decimal("0.95")))
+        in_transit += max(ZERO, i.amount - adv)
+    paid_out = Payout.objects.filter(creditor_name=creditor).aggregate(s=Sum("amount"))["s"] or ZERO
+    available = received - paid_out
+    if available < ZERO:
+        available = ZERO
+    return {
+        "available": available,
+        "in_transit": in_transit,
+        "received": received,
+        "paid_out": paid_out,
+        "currency": "USD",
+    }
+
+
+def _ser(b: dict) -> dict:
+    return {k: (str(v) if isinstance(v, Decimal) else v) for k, v in b.items()}
+
+
+@api_view(["GET"])
+def balance(request):
+    creditor = request.query_params.get("creditor", "")
+    return Response(_ser(_balance(creditor)))
+
+
+@api_view(["GET", "POST"])
+def payouts(request):
+    if request.method == "GET":
+        creditor = request.query_params.get("creditor", "")
+        rows = Payout.objects.filter(creditor_name=creditor)
+        return Response({"payouts": [p.as_dict() for p in rows]})
+
+    # POST → withdraw available balance to a CLABE
+    d = request.data or {}
+    creditor = d.get("creditor_name", "")
+    try:
+        amount = Decimal(str(d.get("amount", "0")))
+    except (ValueError, TypeError):
+        return Response({"detail": "invalid amount"}, status=http.HTTP_400_BAD_REQUEST)
+    avail = _balance(creditor)["available"]
+    if amount <= ZERO:
+        return Response({"detail": "amount must be positive"}, status=http.HTTP_400_BAD_REQUEST)
+    if amount > avail:
+        return Response(
+            {"detail": "amount exceeds available balance", "available": str(avail)},
+            status=http.HTTP_400_BAD_REQUEST,
+        )
+    p = Payout.objects.create(
+        creditor_name=creditor,
+        amount=amount,
+        currency=d.get("currency", "USD"),
+        clabe=d.get("clabe", ""),
+        institution=d.get("institution", ""),
+        status="paid",
+        spei_ref="SPEI-" + secrets.token_hex(5).upper(),
+        value_date=date.today(),
+    )
+    return Response({"payout": p.as_dict(), "balance": _ser(_balance(creditor))})

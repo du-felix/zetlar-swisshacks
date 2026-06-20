@@ -206,6 +206,40 @@ class InvoiceConfirmation(models.Model):
         return f"Confirmation({self.invoice.reference}: {self.status})"
 
 
+class Payout(models.Model):
+    """
+    A withdrawal of the exporter's available balance to their own bank account
+    (CLABE, over SPEI). Demo settles instantly ("paid"); a real rail would track
+    submitted → paid. Reduces the available balance.
+    """
+
+    creditor_name = models.CharField(max_length=200, db_index=True)
+    amount = models.DecimalField(max_digits=20, decimal_places=2)
+    currency = models.CharField(max_length=8, default="USD")
+    clabe = models.CharField(max_length=24, blank=True)
+    institution = models.CharField(max_length=120, blank=True)
+    status = models.CharField(max_length=20, default="paid")   # demo: instant SPEI
+    spei_ref = models.CharField(max_length=40, blank=True)
+    value_date = models.DateField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def as_dict(self) -> dict:
+        return {
+            "id": self.id,
+            "amount": str(self.amount),
+            "currency": self.currency,
+            "clabe": self.clabe,
+            "institution": self.institution,
+            "status": self.status,
+            "spei_ref": self.spei_ref,
+            "value_date": self.value_date.isoformat() if self.value_date else None,
+            "created_at": self.created_at.isoformat(),
+        }
+
+
 class ConfirmationEmail(models.Model):
     """
     Outbox record of a (mock) signing e-mail sent to a confirmation party. The

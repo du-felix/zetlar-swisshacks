@@ -128,7 +128,7 @@ export function Pipeline({ onOpen }: { onOpen: (inv: ApiInvoice) => void }) {
             className="w-64 rounded-lg border border-z-line bg-z-surface py-1.5 pl-8 pr-3 text-[12.5px] text-z-ink outline-none placeholder:text-z-muted focus:border-z-mint/40"
           />
         </div>
-        <button onClick={() => setCreating(true)} className="flex items-center gap-2 rounded-xl bg-z-mint px-3.5 py-2 text-[13px] font-semibold text-white transition-colors hover:bg-[#256449]">
+        <button onClick={() => setCreating(true)} className="flex items-center gap-2 rounded-xl bg-z-navy px-3.5 py-2 text-[13px] font-semibold text-white transition-colors hover:bg-[#0e1437]">
           <Plus className="size-4" /> New invoice
         </button>
       </div>

@@ -100,9 +100,13 @@ def _bootstrap() -> None:
     from .base import AuthType, Freshness
     from .canonical import DataQuality
     from .connectors.facturama import FacturamaConnector, FACTURAMA_DESCRIPTOR
+    from .connectors.belvo import BelvoConnector, BELVO_DESCRIPTOR
 
     # --- registered (code exists) ----------------------------------------- #
     register(FACTURAMA_DESCRIPTOR, FacturamaConnector)
+    # Belvo: one vendor for the bank account (CLABE) + the exporter's CFDIs (SAT).
+    # Live methods implemented; flips on when BELVO_SECRET_* + a link id are set.
+    register(BELVO_DESCRIPTOR, BelvoConnector)
 
     # --- catalog-only roadmap (no code yet; honest about API status) ------ #
     register(ConnectorDescriptor(

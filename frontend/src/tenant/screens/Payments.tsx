@@ -1,20 +1,25 @@
-import { ArrowDownLeft, ArrowUpRight, Copy, Download, Loader2 } from "lucide-react";
+import { ArrowDownLeft, ArrowUpRight, Copy, Download, Loader2, Send } from "lucide-react";
 import { BankButton, BankCard } from "../components/bank";
 import { getTenant } from "../../dashboard/data/mock";
-import { listInvoices } from "../../dashboard/data/api";
+import { getPayouts, listInvoices } from "../../dashboard/data/api";
 import { useAsync } from "../../dashboard/data/useApi";
 import { dateShort, usd } from "../../dashboard/lib/format";
 import { useLang } from "../i18n";
 
-interface Row { id: string; date: string; description: string; counterparty: string; amount: number; status: "completed" | "pending" }
+interface Row {
+  id: string; date: string; description: string; counterparty: string;
+  amount: number; status: "completed" | "pending"; kind?: "payout"; balance?: number;
+}
 
 export function Payments({ tenantId }: { tenantId: string }) {
   const { t } = useLang();
   const tenant = getTenant(tenantId)!;
   const { data, loading } = useAsync(() => listInvoices({ creditor: tenant.name }));
+  const { data: payoutData } = useAsync(() => getPayouts(tenant.name));
   const mine = data?.results ?? [];
+  const payouts = payoutData?.payouts ?? [];
 
-  // Derive bank-style transactions from real invoices.
+  // Derive bank-style transactions from invoices + payouts.
   const rows: Row[] = [];
   mine.forEach((i) => {
     const face = Number(i.amount);
@@ -28,7 +33,18 @@ export function Payments({ tenantId }: { tenantId: string }) {
     if (i.status === "financed") rows.push({ id: i.id + "-r", date: i.due_date ?? i.created_at, description: `${t.pay.reservePending} · ${i.debtor_name}`, counterparty: i.debtor_name, amount: holdback, status: "pending" });
     if (i.status === "settled") rows.push({ id: i.id + "-r", date: i.created_at, description: `${t.pay.reserveReleased} · ${i.debtor_name}`, counterparty: i.debtor_name, amount: holdback, status: "completed" });
   });
-  rows.sort((a, b) => (a.date < b.date ? 1 : -1));
+  payouts.forEach((p) => {
+    rows.push({ id: "po-" + p.id, date: p.created_at, description: `Transferencia a tu banco · ${p.institution || "SPEI"}`, counterparty: p.spei_ref, amount: -Number(p.amount), status: "completed", kind: "payout" });
+  });
+
+  // Running balance over completed cash movements (oldest → newest), then show newest first.
+  rows.sort((a, b) => (a.date < b.date ? -1 : 1));
+  let running = 0;
+  for (const r of rows) {
+    if (r.status === "completed") running += r.amount;
+    r.balance = running;
+  }
+  rows.reverse();
 
   const exportCsv = () => {
     const data = [["Date", "Description", "Counterparty", "Amount", "Status"], ...rows.map((r) => [r.date.slice(0, 10), r.description, r.counterparty, String(r.amount), r.status])];
@@ -70,16 +86,19 @@ export function Payments({ tenantId }: { tenantId: string }) {
           <div className="divide-y divide-bank-line">
             {rows.map((tx) => {
               const positive = tx.amount > 0;
+              const Icon = tx.kind === "payout" ? Send : positive ? ArrowDownLeft : ArrowUpRight;
               return (
                 <div key={tx.id} className="flex items-center gap-4 px-5 py-3.5">
-                  <span className={`grid size-9 place-items-center rounded-full ${positive ? "bg-bank-mintbg text-bank-mint" : "bg-bank-dangerbg text-bank-danger"}`}>{positive ? <ArrowDownLeft className="size-4" /> : <ArrowUpRight className="size-4" />}</span>
+                  <span className={`grid size-9 place-items-center rounded-full ${tx.kind === "payout" ? "bg-bank-navybg text-bank-navy" : positive ? "bg-bank-mintbg text-bank-mint" : "bg-bank-dangerbg text-bank-danger"}`}><Icon className="size-4" /></span>
                   <div className="min-w-0 flex-1">
                     <div className="truncate text-[14px] font-medium text-bank-ink">{tx.description}</div>
-                    <div className="text-[12.5px] text-bank-muted">{tx.counterparty} · {dateShort(tx.date)}</div>
+                    <div className="font-mono text-[11.5px] text-bank-muted">{dateShort(tx.date)} · {tx.counterparty}</div>
                   </div>
                   <div className="text-right">
                     <div className={`tnum text-[14.5px] font-semibold ${positive ? "text-bank-mint" : "text-bank-danger"}`}>{positive ? "+" : "−"}{usd(Math.abs(tx.amount))}</div>
-                    <div className={`text-[11px] ${tx.status === "pending" ? "text-bank-amber" : "text-bank-muted"}`}>{tx.status === "pending" ? t.pay.pending : t.pay.completed}</div>
+                    {tx.status === "pending"
+                      ? <div className="text-[11px] text-bank-amber">{t.pay.pending}</div>
+                      : <div className="tnum font-mono text-[11px] text-bank-muted">Saldo {usd(tx.balance ?? 0)}</div>}
                   </div>
                 </div>
               );

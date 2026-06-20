@@ -36,11 +36,13 @@ class InvoiceConfirmationSerializer(serializers.ModelSerializer):
     """Operator-facing — includes signed state (but not the raw tokens)."""
 
     both_signed = serializers.BooleanField(read_only=True)
+    is_complete = serializers.BooleanField(read_only=True)
+    bank_required = serializers.BooleanField(read_only=True)
 
     class Meta:
         model = InvoiceConfirmation
         fields = [
-            "status", "document_hash", "both_signed",
+            "status", "mode", "document_hash", "both_signed", "is_complete", "bank_required",
             "buyer_signer_name", "buyer_signed_at",
             "bank_signer_name", "bank_signed_at",
             "credential_type", "credential_tx_hash", "credential_accepted",

@@ -115,10 +115,18 @@ class InvoiceConfirmation(models.Model):
         DECLINED = "declined", "Declined"
         EXPIRED = "expired", "Expired"
 
+    class Mode(models.TextChoices):
+        # The exporter chooses the tier when opening the envelope. Buyer-only is
+        # less hassle for the counterparties but advances less; buyer+bank adds
+        # the bank's attestation and unlocks a higher advance.
+        BUYER_ONLY = "buyer_only", "Buyer only"
+        BUYER_AND_BANK = "buyer_and_bank", "Buyer + bank"
+
     invoice = models.OneToOneField(
         Invoice, on_delete=models.CASCADE, related_name="confirmation"
     )
     status = models.CharField(max_length=20, choices=Status.choices, default=Status.PENDING)
+    mode = models.CharField(max_length=20, choices=Mode.choices, default=Mode.BUYER_AND_BANK)
     document_hash = models.CharField(max_length=64)  # sha256 hex of the signed document
 
     buyer_token = models.CharField(max_length=64, unique=True, db_index=True)
@@ -140,6 +148,17 @@ class InvoiceConfirmation(models.Model):
     @property
     def both_signed(self) -> bool:
         return bool(self.buyer_signed_at and self.bank_signed_at)
+
+    @property
+    def is_complete(self) -> bool:
+        """Whether the signatures required *for this mode* are all in."""
+        if self.mode == self.Mode.BUYER_ONLY:
+            return bool(self.buyer_signed_at)
+        return self.both_signed
+
+    @property
+    def bank_required(self) -> bool:
+        return self.mode == self.Mode.BUYER_AND_BANK
 
     def __str__(self) -> str:
         return f"Confirmation({self.invoice.reference}: {self.status})"

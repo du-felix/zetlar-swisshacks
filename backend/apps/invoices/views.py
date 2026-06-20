@@ -110,7 +110,15 @@ class InvoiceViewSet(viewsets.ModelViewSet):
         """GET current confirmation status, or POST to open/refresh the envelope."""
         invoice = self.get_object()
         if request.method == "POST":
-            conf = confirmation.open_envelope(invoice)
+            mode = request.data.get("mode")
+            try:
+                conf = (
+                    confirmation.open_envelope(invoice, mode)
+                    if mode
+                    else confirmation.open_envelope(invoice)
+                )
+            except confirmation.ConfirmationError as exc:
+                return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
             base = request.build_absolute_uri("/").rstrip("/")
             return Response(
                 {

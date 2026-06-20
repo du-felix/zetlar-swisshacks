@@ -22,6 +22,7 @@ from django.utils import timezone
 from apps.xrpl_gateway import crypto, services
 from apps.xrpl_gateway.models import LendingPool, XrplWallet
 
+from .confirmation import effective_advance_rate
 from .models import Invoice, InvoiceConfirmation
 
 BANK_FX_SPREAD = Decimal("0.03")  # typical all-in bank markup on USD→MXN
@@ -260,7 +261,9 @@ def finance_invoice(invoice: Invoice, *, financed_by: str = "manual") -> dict:
     except XrplWallet.DoesNotExist:
         raise FinancingError("Broker or exporter wallet not managed here (non-custodial creditor?).")
 
-    principal = (invoice.amount * invoice.advance_rate).quantize(Decimal("0.01"))
+    # The confirmation tier sets the effective rate: buyer+bank funds the full
+    # underwritten rate, buyer-only funds less (see confirmation.effective_advance_rate).
+    principal = (invoice.amount * effective_advance_rate(invoice)).quantize(Decimal("0.01"))
 
     # 1. Tokenize the verified receivable (best-effort, never blocks financing).
     band = getattr(getattr(invoice, "risk", None), "band", None)

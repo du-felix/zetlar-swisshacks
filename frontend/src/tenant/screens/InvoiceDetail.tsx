@@ -4,7 +4,7 @@ import { cn } from "@/lib/utils";
 import { BankButton, BankCard } from "../components/bank";
 import { RailsReveal } from "../components/RailsReveal";
 import { getTenant } from "../../dashboard/data/mock";
-import { acceptContract, financeInvoice, listInvoices, underwrite, openConfirmation, getConfirmation, type ApiInvoice, type ConfirmationStatus, type FinanceResult, type UnderwriteResult } from "../../dashboard/data/api";
+import { acceptContract, financeInvoice, listInvoices, underwrite, openConfirmation, getConfirmation, type ApiInvoice, type ConfirmationStatus, type ConfirmationMode, type FinanceResult, type UnderwriteResult } from "../../dashboard/data/api";
 import { mapStatus, STATUS_LABEL_EN, STATUS_LABEL_ES, type DisplayStatus } from "../../dashboard/data/clients";
 import { useAsync } from "../../dashboard/data/useApi";
 import { usd } from "../../dashboard/lib/format";
@@ -109,11 +109,11 @@ export function InvoiceDetail({ tenantId, invoiceId, go }: Props) {
     }
   };
 
-  const requestConfirmation = async () => {
+  const requestConfirmation = async (mode: ConfirmationMode) => {
     if (!fetched) return;
     setConfBusy(true);
     try {
-      const r = await openConfirmation(fetched.id);
+      const r = await openConfirmation(fetched.id, mode);
       setConf(r.confirmation);
       setConfLinks({ buyer: r.buyer_link, bank: r.bank_link });
     } catch (e) {
@@ -213,6 +213,11 @@ export function InvoiceDetail({ tenantId, invoiceId, go }: Props) {
   const ds = mapStatus(invoice.status);
   const fundable = offer?.decision === "APPROVE" && offer.fundable;
 
+  // Tier preview: adding the bank's signature unlocks a higher advance.
+  const BUYER_ONLY_PENALTY = 0.1; // mirrors backend confirmation.BUYER_ONLY_ADVANCE_PENALTY
+  const bankNet = Math.round(face * rate) - fee;
+  const onlyNet = Math.round(face * Math.max(0.5, rate - BUYER_ONLY_PENALTY)) - fee;
+
   const steps: { key: "created" | "financed" | "settled"; done: boolean }[] = [
     { key: "created", done: true },
     { key: "financed", done: ["financed", "settled"].includes(invoice.status) },
@@ -301,24 +306,33 @@ export function InvoiceDetail({ tenantId, invoiceId, go }: Props) {
 
             {fundable && !confirmed && (
               <BankCard className="px-5 py-4 space-y-3">
-                <div className="text-[14px] font-semibold text-bank-ink">Buyer &amp; bank confirmation required</div>
-                <p className="text-[12.5px] text-bank-muted">
-                  Before financing, the buyer and their bank must confirm this invoice is genuine.
-                </p>
+                <div className="text-[14px] font-semibold text-bank-ink">Confirm this invoice to unlock financing</div>
                 {!conf ? (
-                  <BankButton className="w-full" onClick={requestConfirmation} disabled={confBusy}>
-                    {confBusy ? <><Loader2 className="size-4 animate-spin" /> Sending…</> : <>Request confirmation</>}
-                  </BankButton>
+                  <>
+                    <p className="text-[12.5px] text-bank-muted">
+                      Your buyer confirms the invoice is genuine. Adding their bank's co-signature is a little
+                      more legwork for them — and advances you more.
+                    </p>
+                    <BankButton className="w-full" onClick={() => requestConfirmation("buyer_and_bank")} disabled={confBusy}>
+                      {confBusy ? <><Loader2 className="size-4 animate-spin" /> Sending…</> : <>Buyer + bank — get {usd(bankNet)}</>}
+                    </BankButton>
+                    <BankButton variant="secondary" className="w-full" onClick={() => requestConfirmation("buyer_only")} disabled={confBusy}>
+                      Buyer only — get {usd(onlyNet)}
+                    </BankButton>
+                  </>
                 ) : (
                   <div className="space-y-2 text-[13px]">
+                    <div className="text-[12.5px] text-bank-muted">
+                      {conf.bank_required ? "Buyer + bank confirmation" : "Buyer-only confirmation"}
+                    </div>
                     <div className="flex items-center gap-3 text-bank-muted">
                       <span>Buyer {conf.buyer_signed_at ? "✓" : "· pending"}</span>
-                      <span>Bank {conf.bank_signed_at ? "✓" : "· pending"}</span>
+                      {conf.bank_required && <span>Bank {conf.bank_signed_at ? "✓" : "· pending"}</span>}
                     </div>
                     {confLinks && (
                       <div className="flex gap-3 text-[12.5px]">
                         <a className="text-bank-blue hover:underline" href={confLinks.buyer} target="_blank" rel="noreferrer">Buyer signing link</a>
-                        <a className="text-bank-blue hover:underline" href={confLinks.bank} target="_blank" rel="noreferrer">Bank signing link</a>
+                        {conf.bank_required && <a className="text-bank-blue hover:underline" href={confLinks.bank} target="_blank" rel="noreferrer">Bank signing link</a>}
                       </div>
                     )}
                     <BankButton variant="secondary" className="w-full" onClick={refreshConfirmation}>Refresh status</BankButton>

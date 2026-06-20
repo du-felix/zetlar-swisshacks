@@ -423,9 +423,14 @@ export function updateAgentPolicy(
   });
 }
 
+export type ConfirmationMode = "buyer_only" | "buyer_and_bank";
+
 export interface ConfirmationStatus {
   status: "pending" | "partially_signed" | "confirmed" | "declined" | "expired";
+  mode: ConfirmationMode;
   both_signed: boolean;
+  is_complete: boolean;
+  bank_required: boolean;
   buyer_signer_name: string;
   buyer_signed_at: string | null;
   bank_signer_name: string;
@@ -449,10 +454,10 @@ export interface ConfirmDocument {
   };
 }
 
-export function openConfirmation(invoiceId: number) {
+export function openConfirmation(invoiceId: number, mode?: ConfirmationMode) {
   return req<{ confirmation: ConfirmationStatus; buyer_link: string; bank_link: string }>(
     `/invoices/${invoiceId}/confirmation/`,
-    { method: "POST" },
+    { method: "POST", body: JSON.stringify(mode ? { mode } : {}) },
   );
 }
 

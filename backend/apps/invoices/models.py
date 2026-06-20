@@ -77,3 +77,54 @@ class Invoice(models.Model):
 
     def __str__(self) -> str:
         return f"{self.reference} — {self.amount} {self.currency} ({self.status})"
+
+
+class InvoiceConfirmation(models.Model):
+    """
+    A DocuSign-style two-signer confirmation envelope for one invoice.
+
+    The buyer (US debtor) and the buyer's bank each sign, via token-gated,
+    fiat-only endpoints, that the receivable is genuine and will be paid to the
+    factor at maturity. When both have signed, the confirmation is CONFIRMED and
+    a best-effort XLS-70 Credential is anchored on XRPL. Postgres is the
+    authoritative record; the credential is verifiable proof, not a dependency.
+
+    This is the gate apps.invoices.financing.finance_invoice reads before any
+    advance is originated.
+    """
+
+    class Status(models.TextChoices):
+        PENDING = "pending", "Pending"
+        PARTIALLY_SIGNED = "partially_signed", "Partially signed"
+        CONFIRMED = "confirmed", "Confirmed"
+        DECLINED = "declined", "Declined"
+        EXPIRED = "expired", "Expired"
+
+    invoice = models.OneToOneField(
+        Invoice, on_delete=models.CASCADE, related_name="confirmation"
+    )
+    status = models.CharField(max_length=20, choices=Status.choices, default=Status.PENDING)
+    document_hash = models.CharField(max_length=64)  # sha256 hex of the signed document
+
+    buyer_token = models.CharField(max_length=64, unique=True, db_index=True)
+    buyer_signer_name = models.CharField(max_length=200, blank=True)
+    buyer_signed_at = models.DateTimeField(null=True, blank=True)
+
+    bank_token = models.CharField(max_length=64, unique=True, db_index=True)
+    bank_signer_name = models.CharField(max_length=200, blank=True)
+    bank_signed_at = models.DateTimeField(null=True, blank=True)
+
+    # Best-effort on-chain anchor (XLS-70 Credential). Never blocks confirmation.
+    credential_type = models.CharField(max_length=64)
+    credential_tx_hash = models.CharField(max_length=80, blank=True)
+    credential_accepted = models.BooleanField(default=False)
+
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    @property
+    def both_signed(self) -> bool:
+        return bool(self.buyer_signed_at and self.bank_signed_at)
+
+    def __str__(self) -> str:
+        return f"Confirmation({self.invoice.reference}: {self.status})"

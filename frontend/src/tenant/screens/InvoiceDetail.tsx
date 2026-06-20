@@ -4,7 +4,7 @@ import { cn } from "@/lib/utils";
 import { BankButton, BankCard } from "../components/bank";
 import { RailsReveal } from "../components/RailsReveal";
 import { getTenant } from "../../dashboard/data/mock";
-import { financeInvoice, listInvoices, underwrite, type ApiInvoice, type FinanceResult, type UnderwriteResult } from "../../dashboard/data/api";
+import { financeInvoice, listInvoices, underwrite, openConfirmation, getConfirmation, type ApiInvoice, type ConfirmationStatus, type FinanceResult, type UnderwriteResult } from "../../dashboard/data/api";
 import { mapStatus, STATUS_LABEL_EN, STATUS_LABEL_ES, type DisplayStatus } from "../../dashboard/data/clients";
 import { useAsync } from "../../dashboard/data/useApi";
 import { usd } from "../../dashboard/lib/format";
@@ -69,6 +69,9 @@ export function InvoiceDetail({ tenantId, invoiceId, go }: Props) {
   const [financing, setFinancing] = useState(false);
   const [done, setDone] = useState<FinanceResult | null>(null);
   const [financeError, setFinanceError] = useState<string | null>(null);
+  const [conf, setConf] = useState<ConfirmationStatus | null>(null);
+  const [confLinks, setConfLinks] = useState<{ buyer: string; bank: string } | null>(null);
+  const [confBusy, setConfBusy] = useState(false);
 
   const isDraft = fetched?.status === "draft" && !done;
 
@@ -82,6 +85,13 @@ export function InvoiceDetail({ tenantId, invoiceId, go }: Props) {
       .finally(() => setOfferLoading(false));
   }, [fetched]);
 
+  useEffect(() => {
+    if (!fetched || fetched.status !== "draft") { setConf(null); setConfLinks(null); return; }
+    getConfirmation(fetched.id)
+      .then((r) => setConf(r.confirmation))
+      .catch(() => setConf(null)); // 404 = no envelope opened yet
+  }, [fetched]);
+
   const confirm = async () => {
     if (!fetched) return;
     setFinancing(true); setFinanceError(null);
@@ -93,6 +103,27 @@ export function InvoiceDetail({ tenantId, invoiceId, go }: Props) {
       setFinancing(false);
     }
   };
+
+  const requestConfirmation = async () => {
+    if (!fetched) return;
+    setConfBusy(true);
+    try {
+      const r = await openConfirmation(fetched.id);
+      setConf(r.confirmation);
+      setConfLinks({ buyer: r.buyer_link, bank: r.bank_link });
+    } catch (e) {
+      setFinanceError(e instanceof Error ? e.message : "Could not open confirmation");
+    } finally {
+      setConfBusy(false);
+    }
+  };
+
+  const refreshConfirmation = async () => {
+    if (!fetched) return;
+    try { const r = await getConfirmation(fetched.id); setConf(r.confirmation); } catch { /* none yet */ }
+  };
+
+  const confirmed = conf?.status === "confirmed";
 
   const back = (
     <button onClick={() => go("invoices")} className="flex items-center gap-1 text-[13px] font-medium text-bank-muted hover:text-bank-ink">
@@ -250,7 +281,35 @@ export function InvoiceDetail({ tenantId, invoiceId, go }: Props) {
               <div className="flex items-center gap-2 border-t border-bank-line bg-bank-soft px-5 py-3 text-[12.5px] text-bank-muted"><Shield className="size-4 text-bank-mint" /> {t.fin.noFee}</div>
             </BankCard>
 
-            {fundable && (
+            {fundable && !confirmed && (
+              <BankCard className="px-5 py-4 space-y-3">
+                <div className="text-[14px] font-semibold text-bank-ink">Buyer &amp; bank confirmation required</div>
+                <p className="text-[12.5px] text-bank-muted">
+                  Before financing, the buyer and their bank must confirm this invoice is genuine.
+                </p>
+                {!conf ? (
+                  <BankButton className="w-full" onClick={requestConfirmation} disabled={confBusy}>
+                    {confBusy ? <><Loader2 className="size-4 animate-spin" /> Sending…</> : <>Request confirmation</>}
+                  </BankButton>
+                ) : (
+                  <div className="space-y-2 text-[13px]">
+                    <div className="flex items-center gap-3 text-bank-muted">
+                      <span>Buyer {conf.buyer_signed_at ? "✓" : "· pending"}</span>
+                      <span>Bank {conf.bank_signed_at ? "✓" : "· pending"}</span>
+                    </div>
+                    {confLinks && (
+                      <div className="flex gap-3 text-[12.5px]">
+                        <a className="text-bank-blue hover:underline" href={confLinks.buyer} target="_blank" rel="noreferrer">Buyer signing link</a>
+                        <a className="text-bank-blue hover:underline" href={confLinks.bank} target="_blank" rel="noreferrer">Bank signing link</a>
+                      </div>
+                    )}
+                    <BankButton variant="secondary" className="w-full" onClick={refreshConfirmation}>Refresh status</BankButton>
+                  </div>
+                )}
+              </BankCard>
+            )}
+
+            {fundable && confirmed && (
               <BankButton className="w-full" onClick={confirm} disabled={financing}>
                 {financing ? <><Loader2 className="size-4 animate-spin" /> {t.create.creating}</> : <><Check className="size-4" /> {t.fin.confirm}</>}
               </BankButton>

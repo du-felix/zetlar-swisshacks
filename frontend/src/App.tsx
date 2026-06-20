@@ -4,6 +4,7 @@ import { Login } from "./auth/Login";
 import { AdminApp } from "./dashboard/AdminApp";
 import { TenantApp } from "./tenant/TenantApp";
 import { Toaster } from "./components/ui/sonner";
+import { ConfirmPortal } from "./confirm/ConfirmPortal";
 
 function Router() {
   const { effectiveView, effectiveTenantId, impersonating, exitViewAs, logout } = useAuth();
@@ -29,6 +30,12 @@ function Router() {
 }
 
 export default function App() {
+  const path = window.location.pathname;
+  if (path.startsWith("/confirm/")) {
+    const token = path.replace(/^\/confirm\//, "").replace(/\/$/, "");
+    return <ConfirmPortal token={token} />;
+  }
+
   return (
     <AuthProvider>
       <Router />

@@ -15,7 +15,12 @@ export function Home({ tenantId, go }: { tenantId: string; go: (r: TenantRoute) 
 
   const advances = mine.filter((i) => ["financed", "settled"].includes(i.status));
   const available = advances.reduce((s, i) => s + Number(i.financed_amount ?? Number(i.amount) * Number(i.advance_rate)), 0);
-  const inTransit = mine.filter((i) => i.status === "financed").reduce((s, i) => s + Number(i.amount), 0);
+  // Reserve still owed to the exporter (face − advance), released when the buyer pays.
+  const inTransit = mine.filter((i) => i.status === "financed").reduce((s, i) => {
+    const face = Number(i.amount);
+    const adv = Number(i.financed_amount ?? face * Number(i.advance_rate));
+    return s + Math.max(0, face - adv);
+  }, 0);
   const eligible = mine.filter((i) => i.status === "draft");
   const recent = advances.slice(0, 5);
 

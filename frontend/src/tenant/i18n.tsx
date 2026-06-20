@@ -12,18 +12,24 @@ const en = {
   },
   invoices: {
     title: "My invoices", sub: "Your receivables and their status", request: "Request early payment", eligibleTag: "Eligible",
-    buyer: "Buyer", amount: "Amount", due: "Due", status: "Status", advance: "Advance", none: "No invoices yet — connect your accounting tool to import them.",
+    buyer: "Buyer", amount: "Amount", due: "Due", status: "Status", advance: "Advance", reservePending: "Reserve pending", none: "No invoices yet — connect your accounting tool to import them.",
     statuses: { submitted: "Submitted", verifying: "Verifying", buyer_confirmed: "Buyer confirmed", approved: "Approved", advanced: "Advanced", maturing: "Awaiting buyer", repaid: "Repaid", disputed: "On hold" },
   },
   fin: {
     title: "Get paid early", pick: "Choose an invoice to finance", offer: "Your offer", invoice: "Invoice", faceValue: "Invoice value",
     advanceRate: "Advance rate", fee: "Fee (3%)", net: "You receive", arrives: "Funds arrive", arrivesVal: "in minutes, to your USD account",
+    nowLabel: "Now", youGetNow: "You receive today", reserveReleased: "Reserve released",
+    reserveSub: "Released the moment {buyer} pays the invoice", totalReceive: "Total you receive",
+    reserveExplainer: "We hold the rest back as a reserve and release it the moment your buyer pays. Your only cost is the 3% fee.",
     confirm: "Confirm & get paid", confirmed: "Done — your money is on the way", confirmedSub: "Funds will land in your account in a few minutes.",
-    none: "No invoices are eligible for early payment right now.", noFee: "No hidden fees · no recourse if the buyer is insured",
+    confirmedReserve: "Plus {amount} reserve, released when {buyer} pays.",
+    none: "No invoices are eligible for early payment right now.", noFee: "Your only cost is the 3% fee · the reserve comes back when your buyer pays",
   },
   pay: {
     title: "Payments & accounts", accounts: "Your accounts", iban: "Virtual IBAN", incoming: "Incoming & payouts", txns: "Transactions",
     in: "In", out: "Out", pending: "Pending", completed: "Completed", export: "Export statement", railsNote: "Settled instantly over regulated rails. Account & IBAN provided by AMINA Bank.",
+    reservePending: "Reserve · released when buyer pays", reserveReleased: "Reserve released",
+    empty: "No payments yet — finance an invoice and it'll show up here.",
   },
   conn: {
     title: "Connected apps", sub: "Connect your accounting tool so we import your CFDIs automatically.",
@@ -48,18 +54,24 @@ const es: typeof en = {
   },
   invoices: {
     title: "Mis facturas", sub: "Tus cuentas por cobrar y su estatus", request: "Solicitar pago anticipado", eligibleTag: "Elegible",
-    buyer: "Cliente", amount: "Monto", due: "Vence", status: "Estatus", advance: "Anticipo", none: "Aún no hay facturas — conecta tu sistema contable para importarlas.",
+    buyer: "Cliente", amount: "Monto", due: "Vence", status: "Estatus", advance: "Anticipo", reservePending: "Reserva pendiente", none: "Aún no hay facturas — conecta tu sistema contable para importarlas.",
     statuses: { submitted: "Enviada", verifying: "Verificando", buyer_confirmed: "Confirmada por cliente", approved: "Aprobada", advanced: "Anticipada", maturing: "Esperando al cliente", repaid: "Pagada", disputed: "En revisión" },
   },
   fin: {
     title: "Cobra hoy", pick: "Elige una factura para financiar", offer: "Tu oferta", invoice: "Factura", faceValue: "Valor de la factura",
     advanceRate: "Tasa de anticipo", fee: "Comisión (3%)", net: "Recibes", arrives: "Los fondos llegan", arrivesVal: "en minutos, a tu cuenta en USD",
+    nowLabel: "Ahora", youGetNow: "Recibes hoy", reserveReleased: "Reserva liberada",
+    reserveSub: "Se libera en cuanto {buyer} paga la factura", totalReceive: "Total que recibes",
+    reserveExplainer: "Retenemos el resto como reserva y lo liberamos en cuanto tu cliente paga. Tu único costo es la comisión del 3%.",
     confirm: "Confirmar y cobrar", confirmed: "Listo — tu dinero está en camino", confirmedSub: "Los fondos llegarán a tu cuenta en unos minutos.",
-    none: "Por ahora no hay facturas elegibles para pago anticipado.", noFee: "Sin comisiones ocultas · sin recurso si el cliente está asegurado",
+    confirmedReserve: "Más {amount} de reserva, liberada cuando {buyer} pague.",
+    none: "Por ahora no hay facturas elegibles para pago anticipado.", noFee: "Tu único costo es la comisión del 3% · la reserva regresa cuando tu cliente paga",
   },
   pay: {
     title: "Pagos y cuentas", accounts: "Tus cuentas", iban: "IBAN virtual", incoming: "Entradas y salidas", txns: "Movimientos",
     in: "Entrada", out: "Salida", pending: "Pendiente", completed: "Completado", export: "Exportar estado", railsNote: "Liquidado al instante sobre rieles regulados. Cuenta e IBAN provistos por AMINA Bank.",
+    reservePending: "Reserva · se libera cuando el cliente paga", reserveReleased: "Reserva liberada",
+    empty: "Aún no hay pagos — financia una factura y aparecerá aquí.",
   },
   conn: {
     title: "Apps conectadas", sub: "Conecta tu sistema contable para importar tus CFDIs automáticamente.",

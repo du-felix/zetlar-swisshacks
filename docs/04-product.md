@@ -1,80 +1,114 @@
 # 04 · Product
 
-Two directions that fit XRPL's native primitives and Ripple's narrative. Both are
-buildable on this scaffold. Pick one and cut scope hard.
+**Float** — invoice financing for Mexican exporters selling to US buyers, built on
+XRPL **Devnet**. This is what we shipped; the candidate directions that led here
+live in [09-strategy-and-ideas.md](09-strategy-and-ideas.md).
 
-## Direction A — Invoice financing
+## The problem
 
-**Problem:** SMEs wait 30–90 days to get paid. Financiers will advance cash
-against unpaid invoices but the process is slow, opaque, and paperwork-heavy.
+A Mexican exporter ships avocados to a US grocer on 30–90 day terms. The cash is
+locked up until the buyer pays, and when it finally lands, converting USD→MXN
+through a bank costs ~3% on the FX. Float fronts 95% of the invoice today and gives
+the exporter the choice of dollars or pesos at near-mid-market FX — all settled
+on-chain in seconds.
 
-**On XRPL:**
-- Invoice (amount, debtor, due date, status) lives in Postgres — `apps/invoices/`.
-- A financier funds the SME early in **RLUSD** (instant settlement).
-- The debtor's repayment is locked in a **native Escrow** that releases to the
-  financier on the due date (`FinishAfter`) — transparent, automatic, no custodian.
+## What it does (the built flow)
 
-**Maps to:** `Invoice` model + `EscrowCreate`/`EscrowFinish` + RLUSD payments.
+The invoice (amount, buyer, due date, status) lives in Postgres —
+`apps/invoices/`. The money moves on XRPL through a real DeFi stack:
+
+- **Two self-issued tokens** — `USD` (a stand-in for RLUSD, which isn't on Devnet)
+  and `MXN`, both 3-char codes.
+- **AMM (XLS-30)** — an on-chain USD↔MXN FX pool, seeded deep, ~0.5% pool fee vs a
+  bank's ~3%.
+- **XLS-65 Single-Asset Vault** — the lender liquidity pool (holds USD); lenders
+  deposit and earn yield.
+- **XLS-66 Lending Protocol** — a loan broker on the vault, backed by first-loss
+  cover capital, that originates each invoice advance as a loan.
+
+**Finance** (`POST /api/invoices/<id>/finance/`): a two-party-signed `LoanSet`
+disburses 95% of face value from the vault to the exporter in USD. If the exporter
+chose MXN, an atomic cross-currency payment converts USD→MXN through the AMM in the
+same flow.
+
+**Settle** (`POST /api/invoices/<id>/settle/`): the US buyer pays the invoice; the
+exporter repays the loan (`LoanPay`); principal + interest flow back into the vault
+— i.e. yield to the lenders. Capital recycles.
 
 ```mermaid
 sequenceDiagram
-    participant SME
-    participant App
-    participant Financier
-    participant XRPL
-    SME->>App: Upload invoice (Postgres)
-    Financier->>XRPL: Advance 90% in RLUSD → SME
-    Note over XRPL: Debtor repayment locked in Escrow
-    XRPL-->>Financier: Escrow releases on due date
+    participant Exporter
+    participant Float
+    participant Vault as XLS-65 Vault
+    participant AMM
+    participant Buyer
+    Exporter->>Float: Submit invoice (Postgres) · pick USD or MXN
+    Float->>Vault: XLS-66 LoanSet — advance 95% in USD → Exporter
+    opt payout in pesos
+        Float->>AMM: Cross-currency USD→MXN (atomic)
+    end
+    Buyer->>Exporter: Pays invoice at maturity (USD)
+    Exporter->>Vault: LoanPay — principal + interest
+    Note over Vault: Lenders earn yield; capital recycles
 ```
 
-## Direction B — Payment provider / cross-border settlement
+## Personas (seeded by `seed_demo`)
 
-**Problem:** Cross-border B2B payments via SWIFT take days, cost a lot, and are
-opaque. 
+- **Exporter:** *Aguacates de Michoacán SA* — the Mexican SME being financed.
+- **Buyers (debtors):** *Walmart Inc.* and *Kroger Co.* — the US importers who pay
+  at maturity.
+- **Lenders:** *Anchor Yield Fund* (250k USD) and *Sierra Capital Partners*
+  (150k USD) — capital providers in the vault, earning short-duration yield.
+- Behind them: an **issuer** (mints USD/MXN), a **market maker** (seeds the AMM),
+  and a **broker** (owns the vault + loan broker, posts 50k USD first-loss cover).
 
-**On XRPL:**
-- Accept a payment, settle in seconds in **RLUSD** (or via cross-currency path
-  payments using the built-in DEX — pay in one currency, recipient gets another).
-- Show the **fee + finality contrast vs SWIFT** live in the demo (seconds &
-  fractions of a cent vs days & %s).
+## The UI (two tabs)
 
-**Maps to:** `Payment` (with paths) + RLUSD + the DEX. Mostly already wired in
-`apps/xrpl_gateway/`.
+- **Get paid** (exporter) — KPIs (outstanding, available today, live USD→MXN
+  rate), the invoice list, a new-invoice dialog with a USD/MXN payout chooser, and
+  an FX widget. Each financed/settled invoice shows on-chain proof: the XLS-66
+  loan, the AMM FX leg (with "vs. a bank" savings), and the settlement repayment —
+  every step linking to the transaction on the explorer.
+- **Capital & rails** (lender) — pool TVL / utilization / yield, first-loss cover,
+  the lender list, and the live XLS-65 vault / XLS-66 broker / AMM objects with
+  explorer links. An "add liquidity" form deposits a new lender into the vault
+  on-chain.
 
-## Recommended MVP scope (build this, not more)
+## What's a stand-in vs. real (have this answer ready)
 
-A hackathon win is **one flow, end-to-end, demoed live on Testnet** — not breadth.
-
-- [ ] One core entity (invoice **or** payment) with create + list (already scaffolded).
-- [ ] Funded Testnet wallets for the 2–3 actors in your story (already scaffolded).
-- [ ] The one settlement action: RLUSD payment **or** escrow create→release.
-- [ ] A clean UI showing balances update + an explorer link proving it's real on-chain.
-- [ ] A 2-minute scripted demo (below). 
-
-Explicitly **out of scope** for the weekend: real KYC, multi-currency edge cases,
-on-chain smart contracts, mainnet, auth/multi-tenant. Note them as "next steps"
-in the pitch instead.
+- **Real on Devnet, validated end-to-end:** the AMM FX, the XLS-65 vault, the
+  XLS-66 loan origination + repayment, every payment.
+- **Stand-ins:** `USD` for **RLUSD** (Testnet/Mainnet only) and `MXN` for a
+  regulated peso stablecoin. Custody is custodial (backend holds Devnet seeds).
+- **Out of scope for the weekend:** real KYC, non-custodial signing (Xaman),
+  multi-tenant auth, Mainnet. Note them as "next steps" in the pitch — see also the
+  Mainnet roadmap note in [09](09-strategy-and-ideas.md) (XLS-66 is Devnet-only /
+  Draft for Mainnet today).
 
 ## Demo script (2 minutes)
 
 1. **Hook (15s):** the problem in one sentence + the cost of the status quo
-   (e.g. "SMEs lose €X to 60-day payment terms").
-2. **Show state (20s):** the invoice/payment in the UI — this is normal business
-   software, in Postgres.
-3. **Settle live (40s):** trigger the RLUSD payment / escrow. Balances update in
-   seconds.
-4. **Prove it (20s):** click the explorer link — it's real, validated, on XRPL,
-   for a fraction of a cent.
-5. **Close (25s):** why XRPL (speed, cost, RLUSD, escrow vs custodian) + the
+   (avocado exporter waits 60 days, then loses ~3% on FX converting to pesos).
+2. **Show state (20s):** the exporter's invoices in the **Get paid** tab — normal
+   business software, in Postgres. Pick the MXN-payout invoice.
+3. **Finance live (40s):** click *Get paid today*. The XLS-66 loan disburses 95%
+   from the lender vault and the AMM converts USD→MXN in one flow — the proof boxes
+   show the loan, the FX leg, and "+X MXN vs. a bank".
+4. **Prove it (20s):** click *View on XRPL* — real, validated, on Devnet. Flip to
+   **Capital & rails** to show the vault/broker/AMM objects on the explorer.
+5. **Close (25s):** click *Buyer settles invoice* → loan repaid, lenders earn
+   yield, capital recycles. Why XRPL (vault + lending + FX, all on-rail) + the
    one-line vision.
 
 ## Pitch angles that land at a Ripple event
 
-- **RLUSD-denominated** — stable value, Ripple-native, no volatility objection.
-- **Settlement on XRPL, logic off-chain** — fast, auditable, no smart-contract
-  risk. (Have this answer ready; a judge will ask.)
-- **Seconds & sub-cent fees vs SWIFT days & %s** — quantify it on screen.
-- **Escrow replaces an escrow agent** — trust-minimized, automatic release.
-- **Non-custodial path via Xaman** — name it as the production direction even if
-  the demo is custodial.
+- **Native lending, not just payments** — the advance is a real XLS-66 loan from an
+  XLS-65 vault, with first-loss cover. (Have the "why chain?" answer ready.)
+- **On-chain FX beats the bank** — ~0.5% AMM pool fee vs ~3% bank spread, shown
+  live as "+X MXN vs. a bank" on every peso payout.
+- **Capital recycles with yield** — buyer repayment returns principal + interest to
+  the vault; lenders earn short-duration yield. Show TVL tick up.
+- **RLUSD on the Mainnet path** — `USD` is the Devnet stand-in; on Mainnet it maps
+  to RLUSD (and MXN to a regulated peso stablecoin) as XLS-65/66 land there.
+- **Non-custodial path via Xaman** — name it as the production direction even if the
+  demo is custodial.

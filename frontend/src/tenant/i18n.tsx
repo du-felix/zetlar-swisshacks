@@ -25,6 +25,10 @@ const en = {
     confirmedReserve: "Plus {amount} reserve, released when {buyer} pays.",
     none: "No invoices are eligible for early payment right now.", noFee: "Your only cost is the 3% fee · the reserve comes back when your buyer pays",
   },
+  det: {
+    back: "All invoices", received: "You received", underwriting: "Underwriting…",
+    timeline: { created: "Created", financed: "Financed", settled: "Settled" },
+  },
   pay: {
     title: "Payments & accounts", accounts: "Your accounts", iban: "Virtual IBAN", incoming: "Incoming & payouts", txns: "Transactions",
     in: "In", out: "Out", pending: "Pending", completed: "Completed", export: "Export statement", railsNote: "Settled instantly over regulated rails. Account & IBAN provided by AMINA Bank.",
@@ -66,6 +70,10 @@ const es: typeof en = {
     confirm: "Confirmar y cobrar", confirmed: "Listo — tu dinero está en camino", confirmedSub: "Los fondos llegarán a tu cuenta en unos minutos.",
     confirmedReserve: "Más {amount} de reserva, liberada cuando {buyer} pague.",
     none: "Por ahora no hay facturas elegibles para pago anticipado.", noFee: "Tu único costo es la comisión del 3% · la reserva regresa cuando tu cliente paga",
+  },
+  det: {
+    back: "Todas las facturas", received: "Recibiste", underwriting: "Evaluando…",
+    timeline: { created: "Creada", financed: "Financiada", settled: "Liquidada" },
   },
   pay: {
     title: "Pagos y cuentas", accounts: "Tus cuentas", iban: "IBAN virtual", incoming: "Entradas y salidas", txns: "Movimientos",

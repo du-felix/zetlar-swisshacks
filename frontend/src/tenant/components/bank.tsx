@@ -1,0 +1,72 @@
+import type { ReactNode } from "react";
+import { cn } from "@/lib/utils";
+import type { Stage } from "../../dashboard/data/types";
+
+export function BankCard({ children, className }: { children: ReactNode; className?: string }) {
+  return (
+    <div className={cn("bank-shadow rounded-2xl border border-bank-line bg-bank-surface", className)}>
+      {children}
+    </div>
+  );
+}
+
+export function BankButton({
+  children,
+  onClick,
+  variant = "primary",
+  className,
+  type = "button",
+  disabled,
+}: {
+  children: ReactNode;
+  onClick?: () => void;
+  variant?: "primary" | "secondary" | "ghost";
+  className?: string;
+  type?: "button" | "submit";
+  disabled?: boolean;
+}) {
+  const styles = {
+    // Deeper mint for AA-legible white text on a light background.
+    primary: "bg-[#0a8063] text-white hover:bg-[#086a52] shadow-sm",
+    secondary: "border border-bank-line bg-bank-surface text-bank-ink hover:bg-bank-soft",
+    ghost: "text-bank-mint hover:bg-bank-mintbg",
+  }[variant];
+  return (
+    <button
+      type={type}
+      onClick={onClick}
+      disabled={disabled}
+      className={cn(
+        "inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-[14px] font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bank-mint disabled:opacity-50",
+        styles,
+        className,
+      )}
+    >
+      {children}
+    </button>
+  );
+}
+
+const stageTone: Record<Stage, string> = {
+  submitted: "bg-bank-soft text-bank-muted",
+  verifying: "bg-bank-amberbg text-bank-amber",
+  buyer_confirmed: "bg-bank-bluebg text-bank-blue",
+  approved: "bg-bank-bluebg text-bank-blue",
+  advanced: "bg-bank-mintbg text-bank-mint",
+  maturing: "bg-bank-mintbg text-bank-mint",
+  repaid: "bg-bank-mintbg text-bank-mint",
+  disputed: "bg-bank-dangerbg text-bank-danger",
+};
+
+export function StageBadge({ stage, label }: { stage: Stage; label: string }) {
+  return (
+    <span className={cn("inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[12px] font-medium", stageTone[stage])}>
+      <span className="size-1.5 rounded-full bg-current" />
+      {label}
+    </span>
+  );
+}
+
+export function SectionLabel({ children, className }: { children: ReactNode; className?: string }) {
+  return <h3 className={cn("text-[15px] font-semibold text-bank-ink", className)}>{children}</h3>;
+}

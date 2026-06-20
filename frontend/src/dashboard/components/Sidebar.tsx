@@ -1,4 +1,4 @@
-import { Landmark, LayoutDashboard, ShieldAlert, Workflow } from "lucide-react";
+import { Building2, Landmark, LayoutDashboard, LogOut, Plug, ShieldAlert, Workflow } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Wordmark } from "./Brand";
 import type { RouteName } from "../routes";
@@ -6,16 +6,20 @@ import type { RouteName } from "../routes";
 const NAV: { key: RouteName; label: string; icon: typeof LayoutDashboard; hint: string }[] = [
   { key: "overview", label: "Overview", icon: LayoutDashboard, hint: "Money cockpit" },
   { key: "pipeline", label: "Pipeline", icon: Workflow, hint: "Deal flow" },
+  { key: "tenants", label: "Tenants", icon: Building2, hint: "Exporter accounts" },
   { key: "risk", label: "Risk & Portfolio", icon: ShieldAlert, hint: "Concentration" },
   { key: "capital", label: "Capital & Vault", icon: Landmark, hint: "Lending track" },
+  { key: "integrations", label: "Integrations", icon: Plug, hint: "Connected apps" },
 ];
 
 export function Sidebar({
   active,
   onSelect,
+  onLogout,
 }: {
   active: RouteName;
   onSelect: (k: RouteName) => void;
+  onLogout: () => void;
 }) {
   return (
     <aside className="hidden w-[248px] shrink-0 flex-col border-r border-z-line/60 bg-z-surface/70 px-4 py-6 lg:flex">
@@ -56,10 +60,13 @@ export function Sidebar({
           <span className="grid size-8 place-items-center rounded-full bg-gradient-to-br from-z-mint to-z-blue text-xs font-semibold text-z-base">
             MR
           </span>
-          <div className="min-w-0">
+          <div className="min-w-0 flex-1">
             <div className="truncate text-[13px] font-medium text-z-ink">M. Rivera</div>
-            <div className="truncate text-[11px] text-z-muted">Origination · Risk</div>
+            <div className="truncate text-[11px] text-z-muted">zetlar · super-admin</div>
           </div>
+          <button onClick={onLogout} className="grid size-7 place-items-center rounded-lg text-z-muted transition-colors hover:bg-white/5 hover:text-z-coral" aria-label="Log out">
+            <LogOut className="size-4" />
+          </button>
         </div>
       </div>
     </aside>

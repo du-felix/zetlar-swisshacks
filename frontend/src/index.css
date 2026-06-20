@@ -224,3 +224,31 @@ body {
 *::-webkit-scrollbar { width: 9px; height: 9px; }
 *::-webkit-scrollbar-thumb { background: #1d3050; border-radius: 9px; }
 *::-webkit-scrollbar-thumb:hover { background: #28406a; }
+
+/* ============================================================================
+   TENANT "BANK" theme — calm, light, legible. BBVA / Mercury / Wise, not crypto.
+   ========================================================================== */
+@theme {
+  --color-bank-bg: #f5f8fc;
+  --color-bank-surface: #ffffff;
+  --color-bank-soft: #f3f6fb;
+  --color-bank-line: #e7edf5;
+  --color-bank-ink: #0f1c2e;
+  --color-bank-ink2: #33425a;
+  --color-bank-muted: #647489;
+  --color-bank-mint: #0e9e7a;
+  --color-bank-mintbg: #e6f6f0;
+  --color-bank-blue: #2563eb;
+  --color-bank-bluebg: #e9effe;
+  --color-bank-amber: #b7791f;
+  --color-bank-amberbg: #fdf4e3;
+  --color-bank-danger: #dc2626;
+  --color-bank-dangerbg: #fdeaea;
+}
+
+/* light root resets dark scrollbars + selection inside the tenant app */
+.bank { color: #0f1c2e; }
+.bank ::-webkit-scrollbar-thumb { background: #d4deea; }
+.bank ::-webkit-scrollbar-thumb:hover { background: #b9c7d8; }
+.bank ::selection { background: #cdeee2; }
+.bank-shadow { box-shadow: 0 1px 2px rgba(16, 28, 46, 0.05), 0 10px 28px -20px rgba(16, 28, 46, 0.22); }

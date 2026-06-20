@@ -72,6 +72,7 @@ export interface RiskBreakdown {
 
 export interface Invoice {
   id: string;
+  tenantId: string; // multi-tenant isolation key — every record carries it
   ref: string; // CFDI-style folio
   exporter: string;
   exporterCity: string;
@@ -136,6 +137,47 @@ export interface SettlementEvent {
   kind: "advance" | "repayment" | "fx";
   secondsAgo: number;
   txHash: string;
+}
+
+export interface Tenant {
+  id: string;
+  name: string;
+  city: string;
+  rfc: string;
+  sector: Invoice["sector"];
+  tenureMonths: number;
+  // Bank-style balances (USD).
+  availableBalance: number;
+  inTransit: number;
+  // Virtual IBANs provided by AMINA (the fiat layer).
+  ibans: { label: string; iban: string; currency: "USD" | "MXN" }[];
+  connectedApps: string[]; // integration ids
+  status: "active" | "onboarding" | "review";
+  exposure: number; // total outstanding the platform holds for this tenant
+}
+
+export type ConnStatus = "connected" | "sandbox" | "available";
+
+export interface Integration {
+  id: string;
+  name: string;
+  category: "Rails & banking" | "Verification" | "Accounting & e-invoicing" | "Insurance";
+  blurb: string;
+  status: ConnStatus;
+  lastSync: string | null; // ISO
+  tenantConnectable: boolean; // appears in the tenant "connect your tools" flow
+}
+
+export interface BankTxn {
+  id: string;
+  tenantId: string;
+  date: string;
+  description: string;
+  counterparty: string;
+  kind: "advance" | "buyer_payment" | "payout" | "fee";
+  amount: number; // signed USD (+ in, - out)
+  currency: "USD" | "MXN";
+  status: "completed" | "pending";
 }
 
 export interface Overview {

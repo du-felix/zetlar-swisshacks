@@ -106,7 +106,10 @@ class Command(BaseCommand):
         services.send_iou(issuer.seed, lender1.address, usd, issuer.address, "250000")
         services.send_iou(issuer.seed, lender2.address, usd, issuer.address, "150000")
         services.send_iou(issuer.seed, broker.address, usd, issuer.address, "60000")
-        services.send_iou(issuer.seed, buyer.address, usd, issuer.address, "200000")
+        # Buyer holds plenty of USD so it can settle every demo invoice at maturity
+        # (each settle = buyer pays the invoice face). Under-funding here causes
+        # tecPATH_PARTIAL on settle once a few invoices are paid.
+        services.send_iou(issuer.seed, buyer.address, usd, issuer.address, "5000000")
 
         # 4. AMM USD/MXN — the on-chain FX pool (~18 MXN per USD), seeded deep.
         w(f"Creating USD/{mxn} AMM ({amm_usd:,.0f} {usd} : {amm_mxn:,.0f} {mxn})…")

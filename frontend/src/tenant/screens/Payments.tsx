@@ -1,0 +1,90 @@
+import { ArrowDownLeft, ArrowUpRight, Copy, Download, Loader2 } from "lucide-react";
+import { BankButton, BankCard } from "../components/bank";
+import { getTenant } from "../../dashboard/data/mock";
+import { listInvoices } from "../../dashboard/data/api";
+import { useAsync } from "../../dashboard/data/useApi";
+import { dateShort, usd } from "../../dashboard/lib/format";
+import { useLang } from "../i18n";
+
+interface Row { id: string; date: string; description: string; counterparty: string; amount: number; status: "completed" | "pending" }
+
+export function Payments({ tenantId }: { tenantId: string }) {
+  const { t } = useLang();
+  const tenant = getTenant(tenantId)!;
+  const { data, loading } = useAsync(listInvoices);
+  const mine = (data ?? []).filter((i) => i.creditor_name === tenant.name);
+
+  // Derive bank-style transactions from real invoices.
+  const rows: Row[] = [];
+  mine.forEach((i) => {
+    if (["financed", "settled"].includes(i.status)) {
+      const adv = Number(i.financed_amount ?? Number(i.amount) * Number(i.advance_rate));
+      rows.push({ id: i.id + "-a", date: i.created_at, description: `Early payment · ${i.reference}`, counterparty: "zetlar advance", amount: adv, status: "completed" });
+      rows.push({ id: i.id + "-f", date: i.created_at, description: `Financing fee · ${i.reference}`, counterparty: "zetlar", amount: -Math.round(Number(i.amount) * 0.03), status: "completed" });
+    }
+    if (i.status === "settled") rows.push({ id: i.id + "-b", date: i.created_at, description: `Buyer settled · ${i.debtor_name}`, counterparty: i.debtor_name, amount: Number(i.amount), status: "completed" });
+    if (i.status === "financed") rows.push({ id: i.id + "-p", date: i.due_date ?? i.created_at, description: `Incoming · ${i.debtor_name}`, counterparty: i.debtor_name, amount: Number(i.amount), status: "pending" });
+  });
+  rows.sort((a, b) => (a.date < b.date ? 1 : -1));
+
+  const exportCsv = () => {
+    const data = [["Date", "Description", "Counterparty", "Amount", "Status"], ...rows.map((r) => [r.date.slice(0, 10), r.description, r.counterparty, String(r.amount), r.status])];
+    const csv = data.map((r) => r.map((c) => `"${c}"`).join(",")).join("\n");
+    const url = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
+    const a = document.createElement("a"); a.href = url; a.download = `zetlar-statement-${tenantId}.csv`; a.click(); URL.revokeObjectURL(url);
+  };
+
+  return (
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h1 className="text-[22px] font-semibold text-bank-ink">{t.pay.title}</h1>
+          <p className="text-[14px] text-bank-muted">{t.pay.incoming}</p>
+        </div>
+        <BankButton variant="secondary" onClick={exportCsv}><Download className="size-4" /> {t.pay.export}</BankButton>
+      </div>
+
+      <div className="grid gap-4 sm:grid-cols-2">
+        {tenant.ibans.map((a) => (
+          <BankCard key={a.iban} className="p-5">
+            <div className="flex items-center justify-between">
+              <span className="rounded-full bg-bank-soft px-2.5 py-1 text-[12px] font-medium text-bank-ink2">{a.currency}</span>
+              <button onClick={() => navigator.clipboard?.writeText(a.iban)} className="text-bank-muted hover:text-bank-ink" aria-label="Copy IBAN"><Copy className="size-4" /></button>
+            </div>
+            <div className="mt-3 text-[12.5px] text-bank-muted">{a.label} · {t.pay.iban}</div>
+            <div className="tnum mt-1 font-mono text-[15px] tracking-wide text-bank-ink">{a.iban}</div>
+          </BankCard>
+        ))}
+      </div>
+
+      <BankCard>
+        <div className="border-b border-bank-line px-5 py-4"><h3 className="text-[15px] font-semibold text-bank-ink">{t.pay.txns}</h3></div>
+        {loading ? (
+          <div className="flex items-center justify-center gap-2 px-5 py-12 text-[14px] text-bank-muted"><Loader2 className="size-4 animate-spin" /> {t.states.loading}</div>
+        ) : rows.length === 0 ? (
+          <div className="px-5 py-12 text-center text-[14px] text-bank-muted">{t.states.emptyInvoices}</div>
+        ) : (
+          <div className="divide-y divide-bank-line">
+            {rows.map((tx) => {
+              const positive = tx.amount > 0;
+              return (
+                <div key={tx.id} className="flex items-center gap-4 px-5 py-3.5">
+                  <span className={`grid size-9 place-items-center rounded-full ${positive ? "bg-bank-mintbg text-bank-mint" : "bg-bank-soft text-bank-muted"}`}>{positive ? <ArrowDownLeft className="size-4" /> : <ArrowUpRight className="size-4" />}</span>
+                  <div className="min-w-0 flex-1">
+                    <div className="truncate text-[14px] font-medium text-bank-ink">{tx.description}</div>
+                    <div className="text-[12.5px] text-bank-muted">{tx.counterparty} · {dateShort(tx.date)}</div>
+                  </div>
+                  <div className="text-right">
+                    <div className={`tnum text-[14.5px] font-semibold ${positive ? "text-bank-mint" : "text-bank-ink"}`}>{positive ? "+" : "−"}{usd(Math.abs(tx.amount))}</div>
+                    <div className={`text-[11px] ${tx.status === "pending" ? "text-bank-amber" : "text-bank-muted"}`}>{tx.status === "pending" ? t.pay.pending : t.pay.completed}</div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+        <div className="border-t border-bank-line bg-bank-soft px-5 py-3 text-[12px] text-bank-muted">{t.pay.railsNote}</div>
+      </BankCard>
+    </div>
+  );
+}

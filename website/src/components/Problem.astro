@@ -1,0 +1,54 @@
+---
+import type { Content } from '../i18n/content';
+interface Props {
+  t: Content;
+}
+const { t } = Astro.props;
+const p = t.problem;
+const icons = ['clock', 'fx', 'no'];
+---
+
+<section id="problem" class="bg-white py-20 sm:py-26">
+  <div class="mx-auto max-w-6xl px-5 sm:px-8">
+    <div class="max-w-3xl" data-reveal>
+      <p class="text-[0.78rem] font-bold uppercase tracking-[0.12em] text-mint-600">
+        {p.eyebrow}
+      </p>
+      <h2 class="mt-4 text-3xl tracking-tight text-ink sm:text-[2.75rem]">
+        {p.title}
+      </h2>
+      <p class="mt-5 text-lg leading-relaxed text-slate-700">{p.body}</p>
+    </div>
+
+    <div class="mt-12 grid gap-px overflow-hidden rounded border border-slate-200 bg-slate-200 sm:grid-cols-2 lg:grid-cols-3">
+      {
+        p.cards.map((c, i) => (
+          <div class="bg-white p-7 transition-colors hover:bg-[#fcfdfe]" data-reveal>
+            <span class="inline-flex text-ink">
+              {icons[i] === 'clock' && (
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+                  <circle cx="12" cy="12" r="8.5" stroke="#0A1A2F" stroke-width="1.6" />
+                  <path d="M12 7.5V12l3 1.8" stroke="#0BC39A" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+                </svg>
+              )}
+              {icons[i] === 'fx' && (
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+                  <path d="M4 8h13M14 5l3 3-3 3" stroke="#0A1A2F" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+                  <path d="M20 16H7M10 13l-3 3 3 3" stroke="#0BC39A" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+                </svg>
+              )}
+              {icons[i] === 'no' && (
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+                  <circle cx="12" cy="12" r="8.5" stroke="#0A1A2F" stroke-width="1.6" />
+                  <path d="M6.5 6.5l11 11" stroke="#0BC39A" stroke-width="1.8" stroke-linecap="round" />
+                </svg>
+              )}
+            </span>
+            <h3 class="mt-5 text-lg font-semibold tracking-tight text-ink">{c.title}</h3>
+            <p class="mt-2.5 text-[0.95rem] leading-relaxed text-slate-600">{c.body}</p>
+          </div>
+        ))
+      }
+    </div>
+  </div>
+</section>

@@ -1,0 +1,32 @@
+---
+import type { Content } from '../i18n/content';
+interface Props {
+  t: Content;
+}
+const { t } = Astro.props;
+const h = t.how;
+---
+
+<section id="how" class="border-y border-slate-200 bg-light py-20 sm:py-26">
+  <div class="mx-auto max-w-6xl px-5 sm:px-8">
+    <div class="max-w-3xl" data-reveal>
+      <p class="text-[0.78rem] font-bold uppercase tracking-[0.12em] text-mint-600">{h.eyebrow}</p>
+      <h2 class="mt-4 text-3xl tracking-tight text-ink sm:text-[2.75rem]">
+        {h.title}
+      </h2>
+      <p class="mt-5 text-lg leading-relaxed text-slate-700">{h.sub}</p>
+    </div>
+
+    <ol class="mt-12 grid gap-px overflow-hidden rounded border border-slate-200 bg-slate-200 lg:grid-cols-3">
+      {
+        h.steps.map((s) => (
+          <li class="flex flex-col bg-white p-7" data-reveal>
+            <span class="font-mono text-sm font-semibold tracking-wider text-mint-600">{s.n}</span>
+            <h3 class="mt-3 text-xl font-semibold tracking-tight text-ink">{s.title}</h3>
+            <p class="mt-2.5 text-[0.95rem] leading-relaxed text-slate-600">{s.body}</p>
+          </li>
+        ))
+      }
+    </ol>
+  </div>
+</section>

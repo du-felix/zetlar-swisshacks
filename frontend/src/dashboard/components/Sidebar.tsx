@@ -1,4 +1,4 @@
-import { Bot, Building2, Landmark, LayoutDashboard, LogOut, Plug, ShieldAlert, Workflow } from "lucide-react";
+import { Bot, Building2, FileSignature, Landmark, LayoutDashboard, LogOut, Plug, ShieldAlert, Workflow } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { BoltMark, Wordmark } from "./Brand";
 import type { RouteName } from "../routes";
@@ -6,6 +6,7 @@ import type { RouteName } from "../routes";
 const NAV: { key: RouteName; label: string; icon: typeof LayoutDashboard; hint: string }[] = [
   { key: "overview", label: "Overview", icon: LayoutDashboard, hint: "Money cockpit" },
   { key: "pipeline", label: "Pipeline", icon: Workflow, hint: "Deal flow" },
+  { key: "confirmations", label: "Confirmations", icon: FileSignature, hint: "Awaiting sign-off" },
   { key: "tenants", label: "Tenants", icon: Building2, hint: "Exporter accounts" },
   { key: "risk", label: "Risk & Portfolio", icon: ShieldAlert, hint: "Concentration" },
   { key: "capital", label: "Capital & Vault", icon: Landmark, hint: "Lending track" },

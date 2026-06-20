@@ -7,6 +7,7 @@ import { Sidebar } from "./components/Sidebar";
 import { Topbar } from "./components/Topbar";
 import { Overview } from "./screens/Overview";
 import { Pipeline } from "./screens/Pipeline";
+import { Confirmations } from "./screens/Confirmations";
 import { RiskPortfolio } from "./screens/RiskPortfolio";
 import { CapitalVault } from "./screens/CapitalVault";
 import { Tenants } from "./screens/Tenants";
@@ -77,6 +78,7 @@ export function AdminApp() {
             <div key={route.name + (route.invoiceId ?? route.tenantName ?? route.buyerName ?? "")} className="z-rise">
               {route.name === "overview" && <Overview />}
               {route.name === "pipeline" && <Pipeline />}
+              {route.name === "confirmations" && <Confirmations />}
               {route.name === "tenants" && (
                 <Tenants
                   onViewAs={viewAs}

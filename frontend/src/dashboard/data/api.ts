@@ -10,18 +10,31 @@ export interface ApiInvoice {
   debtor_name: string;
   debtor_country: string;
   creditor_name: string;
+  creditor_address?: string;
   creditor_country: string;
   amount: string;
   currency: string;
+  cfdi_uuid?: string;
+  issuer_rfc?: string; // exporter's Mexican tax ID
+  receiver_rfc?: string; // buyer's tax ID
   status: "draft" | "financed" | "settled" | "cancelled";
   due_date: string | null;
   advance_rate: string;
   payout_currency: string;
   financed_amount: string | null;
   payout_amount: string | null;
+  financed_by?: "agent" | "manual" | "";
   financing_tx_hash: string;
+  fx_tx_hash?: string;
+  receivable_mpt_id?: string;
+  receivable_mint_tx_hash?: string;
   settlement_tx_hash: string;
   created_at: string;
+  updated_at?: string;
+  /** Stamped when status → financed (added server-side). Falls back to updated_at on older rows. */
+  financed_at?: string | null;
+  /** Stamped when status → settled. */
+  settled_at?: string | null;
 }
 
 async function req<T>(path: string, init?: RequestInit): Promise<T> {
@@ -41,8 +54,19 @@ async function req<T>(path: string, init?: RequestInit): Promise<T> {
   return (await res.json()) as T;
 }
 
-export function listInvoices(): Promise<ApiInvoice[]> {
-  return req<ApiInvoice[]>("/invoices/");
+/** DRF pagination envelope. Some list endpoints page, others return a bare array. */
+interface Paginated<T> {
+  count: number;
+  next: string | null;
+  previous: string | null;
+  results: T[];
+}
+function unwrap<T>(d: T[] | Paginated<T>): T[] {
+  return Array.isArray(d) ? d : d?.results ?? [];
+}
+
+export async function listInvoices(): Promise<ApiInvoice[]> {
+  return unwrap(await req<ApiInvoice[] | Paginated<ApiInvoice>>("/invoices/"));
 }
 
 export interface CreateInvoiceInput {
@@ -129,4 +153,62 @@ export interface PoolInfo {
 }
 export function getPool(): Promise<PoolInfo> {
   return req<PoolInfo>("/xrpl/pool/");
+}
+
+// --------------------------------------------------------------------------- //
+// Risk assessments — bulk read for portfolio / entity roll-ups.               //
+// One call returns every saved assessment; join to invoices by `invoice` id.  //
+// --------------------------------------------------------------------------- //
+export interface BreakdownFactor {
+  key: string;
+  label: string;
+  weight: number;
+  score: number;
+  contribution?: number;
+  note?: string;
+}
+
+export interface RiskAssessmentRow {
+  invoice: number; // invoice id
+  invoice_reference: string;
+  invoice_status: string;
+  score: string; // "72.50"
+  band: string; // "A".."F"
+  decision: "APPROVE" | "REVIEW" | "DECLINE";
+  recommended_advance_rate: string;
+  default_probability: string; // "0.0340"
+  implied_apr: string | null;
+  breakdown: BreakdownFactor[];
+  reasons: string[];
+  created_at: string;
+}
+
+/** Every saved risk assessment. Join by `invoice` id. */
+export async function listAssessments(): Promise<RiskAssessmentRow[]> {
+  return unwrap(await req<RiskAssessmentRow[] | Paginated<RiskAssessmentRow>>("/risk/assessments/"));
+}
+
+export interface CredentialStatus {
+  address: string;
+  verified: boolean;
+  type?: string;
+  issuer?: string;
+}
+
+/** On-chain KYC status (XLS-70) for an exporter wallet. Best-effort. */
+export function getCredentials(address: string): Promise<CredentialStatus> {
+  return req<CredentialStatus>(`/xrpl/credentials/${address}/`);
+}
+
+export interface KycIssueResult extends CredentialStatus {
+  issue_tx?: string;
+  accept_tx?: string;
+  explorer_url?: string | null;
+  simulated?: boolean;
+  detail?: string;
+}
+
+/** Run on-chain KYC issuance (XLS-70): issuer attests, exporter accepts. */
+export function issueKyc(address: string): Promise<KycIssueResult> {
+  return req<KycIssueResult>(`/xrpl/credentials/${address}/issue/`, { method: "POST" });
 }

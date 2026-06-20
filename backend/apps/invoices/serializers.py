@@ -22,4 +22,6 @@ class InvoiceSerializer(serializers.ModelSerializer):
             "financed_by",
             "created_at",
             "updated_at",
+            "financed_at",
+            "settled_at",
         ]

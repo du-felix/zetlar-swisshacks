@@ -28,7 +28,7 @@ export function ConfirmPortal({ token }: { token: string }) {
     return (
       <div style={wrap}>
         <h2>Thank you</h2>
-        <p>Your response has been recorded ({done.replace("_", " ")}).</p>
+        <p>Your response has been recorded ({done.replace(/_/g, " ")}).</p>
       </div>
     );
   }

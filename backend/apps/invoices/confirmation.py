@@ -77,7 +77,7 @@ def open_envelope(invoice: Invoice) -> InvoiceConfirmation:
     return InvoiceConfirmation.objects.create(invoice=invoice, **fields)
 
 
-def sign(token: str, signer_name: str, decision: str = "sign"):
+def sign(token: str, signer_name: str, decision: str = "sign") -> tuple["InvoiceConfirmation", str]:
     """Record one party's signature (or decline). Returns (confirmation, role)."""
     conf = InvoiceConfirmation.objects.filter(
         Q(buyer_token=token) | Q(bank_token=token)
@@ -85,6 +85,17 @@ def sign(token: str, signer_name: str, decision: str = "sign"):
     if conf is None:
         raise ConfirmationError("Unknown confirmation token.")
     role = "buyer" if conf.buyer_token == token else "bank"
+
+    # Terminal envelopes are immutable — re-POSTing a (bearer) token must be a no-op.
+    if conf.status in (
+        InvoiceConfirmation.Status.CONFIRMED,
+        InvoiceConfirmation.Status.DECLINED,
+        InvoiceConfirmation.Status.EXPIRED,
+    ):
+        return conf, role
+
+    if decision not in ("sign", "decline"):
+        raise ConfirmationError("Invalid decision.")
 
     if decision == "decline":
         conf.status = InvoiceConfirmation.Status.DECLINED
@@ -94,6 +105,12 @@ def sign(token: str, signer_name: str, decision: str = "sign"):
     name = (signer_name or "").strip()
     if not name:
         raise ConfirmationError("A signer name is required to sign.")
+
+    # Do not re-stamp a role that has already signed.
+    if role == "buyer" and conf.buyer_signed_at is not None:
+        return conf, role
+    if role == "bank" and conf.bank_signed_at is not None:
+        return conf, role
 
     now = timezone.now()
     if role == "buyer":

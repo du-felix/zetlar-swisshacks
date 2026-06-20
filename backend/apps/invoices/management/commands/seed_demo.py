@@ -21,6 +21,7 @@ from decimal import Decimal
 from django.conf import settings
 from django.core.management.base import BaseCommand
 
+from apps.invoices import confirmation
 from apps.invoices.models import Invoice
 from apps.xrpl_gateway import services
 from apps.xrpl_gateway.models import Lender, LendingPool, XrplWallet
@@ -185,6 +186,18 @@ class Command(BaseCommand):
             advance_rate=Decimal("0.95"), payout_currency=Invoice.Currency.USD,
             due_date=today + datetime.timedelta(days=75), status=Invoice.Status.DRAFT,
         )
+
+        # 10. Auto-confirm each demo invoice so the financing gate passes immediately.
+        #     The second sign() triggers the best-effort XLS-70 on-chain anchor (bank
+        #     issues a credential to the exporter); failures are swallowed — seeding
+        #     never breaks even if the anchor can't run.
+        w("Auto-confirming demo invoices (buyer + bank signatures)…")
+        for ref in DEMO_REFERENCES:
+            inv = Invoice.objects.get(reference=ref)
+            conf = confirmation.open_envelope(inv)
+            confirmation.sign(conf.buyer_token, f"{inv.debtor_name} AP")
+            confirmation.sign(conf.bank_token, "Buyer's bank — trade desk")
+            w(f"  confirmed {ref} (buyer + bank)")
 
         w(self.style.SUCCESS("\nDemo seeded ✓  (network: %s)" % net))
         w(f"  issuer:   {issuer.address}")

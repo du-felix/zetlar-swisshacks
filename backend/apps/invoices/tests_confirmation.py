@@ -96,6 +96,40 @@ class SignTest(TestCase):
         with self.assertRaises(C.ConfirmationError):
             C.sign(self.conf.buyer_token, "   ")
 
+    def test_invalid_decision_raises(self):
+        with self.assertRaises(C.ConfirmationError):
+            C.sign(self.conf.buyer_token, "Jane Buyer", decision="abstain")
+
+    @mock.patch.object(C, "_anchor_on_chain")
+    def test_re_signing_confirmed_envelope_is_noop(self, anchor):
+        # Sign buyer then bank → CONFIRMED with exactly one anchor call.
+        C.sign(self.conf.buyer_token, "Jane Buyer")
+        C.sign(self.conf.bank_token, "BBVA Trade Desk")
+        self.assertEqual(anchor.call_count, 1)
+        # Re-POST the buyer token → should be a strict no-op.
+        conf, role = C.sign(self.conf.buyer_token, "Jane Buyer Again")
+        self.assertEqual(conf.status, InvoiceConfirmation.Status.CONFIRMED)
+        self.assertEqual(anchor.call_count, 1)  # anchor NOT called again
+
+    @mock.patch.object(C, "_anchor_on_chain")
+    def test_signing_declined_envelope_does_not_revive(self, anchor):
+        # Decline via buyer token, then attempt to sign with bank token.
+        C.sign(self.conf.buyer_token, "Jane Buyer", decision="decline")
+        conf, role = C.sign(self.conf.bank_token, "BBVA Trade Desk")
+        self.assertEqual(conf.status, InvoiceConfirmation.Status.DECLINED)
+        anchor.assert_not_called()
+
+    @mock.patch.object(C, "_anchor_on_chain")
+    def test_duplicate_role_sign_is_noop(self, anchor):
+        # Buyer signs twice — second call must not re-stamp or change status.
+        C.sign(self.conf.buyer_token, "Jane Buyer")
+        conf, role = C.sign(self.conf.buyer_token, "Jane Buyer Duplicate")
+        self.assertEqual(conf.status, InvoiceConfirmation.Status.PARTIALLY_SIGNED)
+        conf.refresh_from_db()
+        # Name should still be the first one.
+        self.assertEqual(conf.buyer_signer_name, "Jane Buyer")
+        anchor.assert_not_called()
+
 
 from apps.invoices import confirmation as C2
 from apps.invoices.financing import FinancingError, _ensure_confirmed

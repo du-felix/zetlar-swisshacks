@@ -14,6 +14,7 @@ export interface Content {
   nav: {
     links: { href: string; label: string }[];
     cta: string;
+    login: string; // label for the "log in" link → app.zetlar.com
     langLabel: string;
     langTo: string; // label of the *other* language
     langHref: string; // path to the other language
@@ -101,6 +102,7 @@ export const content: Record<Lang, Content> = {
         { href: '#faq', label: 'FAQ' },
       ],
       cta: 'Request early access',
+      login: 'Log in',
       langLabel: 'Language',
       langTo: 'ES',
       langHref: '/es/',
@@ -283,6 +285,7 @@ export const content: Record<Lang, Content> = {
         { href: '#faq', label: 'Preguntas' },
       ],
       cta: 'Solicita acceso',
+      login: 'Iniciar sesión',
       langLabel: 'Idioma',
       langTo: 'EN',
       langHref: '/',

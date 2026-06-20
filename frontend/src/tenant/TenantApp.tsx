@@ -66,8 +66,8 @@ function Shell({ tenantId, impersonating, onExitImpersonation, onLogout }: Props
         </div>
       )}
 
-      <div className="mx-auto flex max-w-[1200px]">
-        {/* icon rail — navy, private-bank, no labels (tooltips on hover) */}
+      <div className="flex">
+        {/* icon rail — navy, private-bank, pinned to the left edge */}
         <aside className="sticky top-0 hidden h-screen w-[68px] shrink-0 flex-col items-center border-r border-bank-line bg-bank-navy py-5 md:flex">
           <BoltMark variant="blue" className="size-9" />
           <nav className="mt-8 flex flex-1 flex-col items-center gap-1.5">

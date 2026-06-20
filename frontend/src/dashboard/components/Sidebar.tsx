@@ -1,4 +1,4 @@
-import { Bot, Building2, Landmark, LayoutDashboard, LogOut, MailCheck, Plug, ShieldAlert, Workflow } from "lucide-react";
+import { Bot, Building2, Landmark, LayoutDashboard, LogOut, MailCheck, Plug, RefreshCw, ShieldAlert, Workflow } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { BoltMark, Wordmark } from "./Brand";
 import type { RouteName } from "../routes";
@@ -10,6 +10,7 @@ const NAV: { key: RouteName; label: string; icon: typeof LayoutDashboard; hint: 
   { key: "confirmations", label: "Confirmations", icon: MailCheck, hint: "Signing outbox" },
   { key: "risk", label: "Risk & Portfolio", icon: ShieldAlert, hint: "Concentration" },
   { key: "capital", label: "Capital & Vault", icon: Landmark, hint: "Lending track" },
+  { key: "flywheel", label: "Capital Flywheel", icon: RefreshCw, hint: "The money cycle" },
   { key: "integrations", label: "Integrations", icon: Plug, hint: "Connected apps" },
   { key: "agent", label: "Agent", icon: Bot, hint: "Autonomous underwriter" },
 ];

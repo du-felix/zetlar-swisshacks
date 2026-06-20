@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { AlertCircle, ArrowRight, Check, ChevronLeft, CircleCheck, Clock, Loader2, Lock, Shield } from "lucide-react";
 import { BankButton, BankCard } from "../components/bank";
 import { getTenant } from "../../dashboard/data/mock";
-import { financeInvoice, listInvoices, underwrite, type ApiInvoice, type UnderwriteResult } from "../../dashboard/data/api";
+import { financeInvoice, listInvoices, underwrite, type ApiInvoice, type FinanceResult, type UnderwriteResult } from "../../dashboard/data/api";
 import { useAsync } from "../../dashboard/data/useApi";
 import { usd } from "../../dashboard/lib/format";
 import { useLang } from "../i18n";
@@ -19,7 +19,7 @@ export function Financing({ tenantId, initialInvoiceId, go }: { tenantId: string
   const [offerLoading, setOfferLoading] = useState(false);
   const [offerError, setOfferError] = useState<string | null>(null);
   const [financing, setFinancing] = useState(false);
-  const [done, setDone] = useState<ApiInvoice | null>(null);
+  const [done, setDone] = useState<FinanceResult | null>(null);
   const [financeError, setFinanceError] = useState<string | null>(null);
 
   // Preselect from My Invoices deep-link.
@@ -54,8 +54,8 @@ export function Financing({ tenantId, initialInvoiceId, go }: { tenantId: string
   };
 
   if (done) {
-    const net = Number(done.financed_amount ?? done.payout_amount ?? Number(done.amount) * Number(done.advance_rate));
-    const doneHoldback = Math.max(0, Number(done.amount) - net);
+    const net = Number(done.principal_usd);
+    const doneHoldback = Math.max(0, Number(done.invoice.amount) - net);
     return (
       <div className="mx-auto max-w-lg py-6">
         <BankCard className="p-8 text-center">
@@ -63,13 +63,17 @@ export function Financing({ tenantId, initialInvoiceId, go }: { tenantId: string
           <h1 className="mt-5 text-[22px] font-semibold text-bank-ink">{t.fin.confirmed}</h1>
           <p className="mt-2 text-[14px] text-bank-muted">{t.fin.confirmedSub}</p>
           <div className="tnum mt-5 text-[34px] font-semibold text-bank-ink">+{usd(net)}</div>
-          <div className="mt-1 text-[13px] text-bank-muted">{done.reference} · {done.debtor_name}</div>
+          <div className="mt-1 text-[13px] text-bank-muted">{done.invoice.reference} · {done.invoice.debtor_name}</div>
           {doneHoldback > 0 && (
             <div className="mt-3 flex items-center justify-center gap-1.5 rounded-lg bg-bank-soft px-3 py-2 text-[12.5px] text-bank-muted">
-              <Lock className="size-3.5" /> {t.fin.confirmedReserve.replace("{amount}", usd(doneHoldback)).replace("{buyer}", done.debtor_name)}
+              <Lock className="size-3.5" /> {t.fin.confirmedReserve.replace("{amount}", usd(doneHoldback)).replace("{buyer}", done.invoice.debtor_name)}
             </div>
           )}
-          {done.financing_tx_hash && <div className="mt-1 font-mono text-[11px] text-bank-muted">tx {done.financing_tx_hash.slice(0, 10)}…</div>}
+          {done.loan?.tx_hash && (
+            <a href={done.loan.explorer_url} target="_blank" rel="noreferrer" className="mt-1 inline-block font-mono text-[11px] text-bank-mint underline">
+              settled on XRPL · tx {done.loan.tx_hash.slice(0, 10)}…
+            </a>
+          )}
           <div className="mt-7 flex gap-3">
             <BankButton variant="secondary" className="flex-1" onClick={() => go("invoices")}>{t.nav.invoices}</BankButton>
             <BankButton className="flex-1" onClick={() => go("home")}>{t.nav.home}</BankButton>

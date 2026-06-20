@@ -1,3 +1,4 @@
+from django.conf import settings
 from django.db.models import Count, DecimalField, Q, Sum
 from django.db.models.functions import Coalesce
 from rest_framework import status, viewsets
@@ -119,7 +120,8 @@ class InvoiceViewSet(viewsets.ModelViewSet):
                 )
             except confirmation.ConfirmationError as exc:
                 return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
-            base = request.build_absolute_uri("/").rstrip("/")
+            # The /confirm/<token> portal is served by the FRONTEND, not this API.
+            base = settings.FRONTEND_BASE_URL
             return Response(
                 {
                     "confirmation": InvoiceConfirmationSerializer(conf).data,

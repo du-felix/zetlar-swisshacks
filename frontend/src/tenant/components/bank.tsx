@@ -27,7 +27,7 @@ export function BankButton({
 }) {
   const styles = {
     // Navy primary (AA-legible white text); bronze reserved as the refined accent.
-    primary: "bg-bank-navy text-white hover:bg-[#14213c] shadow-sm",
+    primary: "bg-bank-navy text-white hover:bg-[#0f1a45] shadow-sm",
     secondary: "border border-bank-line bg-bank-surface text-bank-ink hover:bg-bank-soft",
     ghost: "text-bank-bronze hover:bg-bank-bronzebg",
   }[variant];

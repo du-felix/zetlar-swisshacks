@@ -44,7 +44,7 @@ export function Donut({
   size = 120,
   stroke = 12,
   color = "#2f6bff",
-  track = "#e6e2d8",
+  track = "#e4e9f2",
   children,
 }: {
   value: number; // 0..1
@@ -98,15 +98,15 @@ export function LossCurve({
     <svg viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none" className={className} style={{ width: "100%", height: h }}>
       <defs>
         <linearGradient id="loss" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor="#e0533d" stopOpacity="0.28" />
-          <stop offset="100%" stopColor="#e0533d" stopOpacity="0" />
+          <stop offset="0%" stopColor="#b3402f" stopOpacity="0.28" />
+          <stop offset="100%" stopColor="#b3402f" stopOpacity="0" />
         </linearGradient>
       </defs>
       {[0.25, 0.5, 0.75].map((g) => (
-        <line key={g} x1="0" x2={w} y1={h * g} y2={h * g} stroke="#e6e2d8" strokeWidth="1" />
+        <line key={g} x1="0" x2={w} y1={h * g} y2={h * g} stroke="#e4e9f2" strokeWidth="1" />
       ))}
       <path d={area} fill="url(#loss)" />
-      <path d={line} fill="none" stroke="#e0533d" strokeWidth="2" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+      <path d={line} fill="none" stroke="#b3402f" strokeWidth="2" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
     </svg>
   );
 }
@@ -128,7 +128,7 @@ export function RecyclingLoop({ turns = 6.1, size = 188 }: { turns?: number; siz
           <path d="M0 0 L10 5 L0 10 z" fill="#2f6bff" />
         </marker>
       </defs>
-      <circle cx={cx} cy={cy} r={r} fill="none" stroke="#e6e2d8" strokeWidth="2" />
+      <circle cx={cx} cy={cy} r={r} fill="none" stroke="#e4e9f2" strokeWidth="2" />
       <circle
         cx={cx} cy={cy} r={r} fill="none" stroke="url(#loopgrad)" strokeWidth="3"
         strokeLinecap="round" className="z-flow" markerEnd="url(#arrow)"
@@ -138,10 +138,10 @@ export function RecyclingLoop({ turns = 6.1, size = 188 }: { turns?: number; siz
         const a = ((deg - 90) * Math.PI) / 180;
         return <circle key={deg} cx={cx + r * Math.cos(a)} cy={cy + r * Math.sin(a)} r="4.5" fill="#ffffff" stroke="#2f6bff" strokeWidth="2" />;
       })}
-      <text x={cx} y={cy - 6} textAnchor="middle" className="font-mono" fill="#14151a" style={{ fontSize: 30, fontVariantNumeric: "tabular-nums" }}>
+      <text x={cx} y={cy - 6} textAnchor="middle" className="font-mono" fill="#131726" style={{ fontSize: 30, fontVariantNumeric: "tabular-nums" }}>
         {turns.toFixed(1)}×
       </text>
-      <text x={cx} y={cy + 16} textAnchor="middle" fill="#6b6f76" style={{ fontSize: 10, letterSpacing: 2, textTransform: "uppercase" }}>
+      <text x={cx} y={cy + 16} textAnchor="middle" fill="#5b6478" style={{ fontSize: 10, letterSpacing: 2, textTransform: "uppercase" }}>
         recycled / yr
       </text>
     </svg>

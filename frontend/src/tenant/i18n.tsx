@@ -29,6 +29,14 @@ const en = {
     back: "All invoices", received: "You received", underwriting: "Underwriting…",
     timeline: { created: "Created", financed: "Financed", settled: "Settled" },
   },
+  rails: {
+    show: "Show the rails", hide: "Hide the rails", caption: "See what just happened under the hood",
+    title: "On-chain · XRPL Devnet", pending: "On-chain settlement in progress…",
+    mintTitle: "Invoice tokenized", mintSub: "Your receivable became an on-chain asset (MPToken)",
+    advanceTitle: "Advance funded", advanceSub: "Paid from the lender vault in RLUSD (XLS-65 / XLS-66)",
+    fxTitle: "Converted to pesos", fxSub: "Swapped on-chain on the AMM @ {rate}",
+    settleTitle: "Buyer settled", settleSub: "The loan repaid the pool with yield",
+  },
   pay: {
     title: "Payments & accounts", accounts: "Your accounts", iban: "Virtual IBAN", incoming: "Incoming & payouts", txns: "Transactions",
     in: "In", out: "Out", pending: "Pending", completed: "Completed", export: "Export statement", railsNote: "Settled instantly over regulated rails. Account & IBAN provided by AMINA Bank.",
@@ -74,6 +82,14 @@ const es: typeof en = {
   det: {
     back: "Todas las facturas", received: "Recibiste", underwriting: "Evaluando…",
     timeline: { created: "Creada", financed: "Financiada", settled: "Liquidada" },
+  },
+  rails: {
+    show: "Ver los rieles", hide: "Ocultar los rieles", caption: "Mira lo que pasó por debajo",
+    title: "On-chain · XRPL Devnet", pending: "Liquidación on-chain en progreso…",
+    mintTitle: "Factura tokenizada", mintSub: "Tu cuenta por cobrar se volvió un activo on-chain (MPToken)",
+    advanceTitle: "Anticipo fondeado", advanceSub: "Pagado desde el vault de prestamistas en RLUSD (XLS-65 / XLS-66)",
+    fxTitle: "Convertido a pesos", fxSub: "Intercambiado on-chain en el AMM @ {rate}",
+    settleTitle: "Cliente liquidó", settleSub: "El préstamo pagó al pool con rendimiento",
   },
   pay: {
     title: "Pagos y cuentas", accounts: "Tus cuentas", iban: "IBAN virtual", incoming: "Entradas y salidas", txns: "Movimientos",

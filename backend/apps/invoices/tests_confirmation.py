@@ -1,4 +1,5 @@
 from decimal import Decimal
+from unittest import mock
 
 from django.test import TestCase
 
@@ -25,3 +26,97 @@ class InvoiceConfirmationModelTest(TestCase):
         self.assertEqual(conf.status, InvoiceConfirmation.Status.PENDING)
         self.assertFalse(conf.both_signed)
         self.assertIs(inv.confirmation, conf)  # reverse OneToOne accessor
+
+
+from apps.invoices import confirmation as C
+
+
+class DocumentTest(TestCase):
+    def test_document_is_deterministic_and_has_assignment_clause(self):
+        inv = make_invoice(reference="INV-DOC")
+        doc1 = C.build_document(inv)
+        doc2 = C.build_document(inv)
+        self.assertEqual(doc1, doc2)
+        self.assertIn("INV-DOC", doc1)
+        self.assertIn("ACME Corp", doc1)          # buyer
+        self.assertIn("Zetlar SA", doc1)          # seller
+        self.assertIn("pay float directly", doc1.lower().replace("  ", " "))
+
+
+class OpenEnvelopeTest(TestCase):
+    def test_open_creates_pending_envelope_with_two_tokens(self):
+        inv = make_invoice(reference="INV-OPEN")
+        conf = C.open_envelope(inv)
+        self.assertEqual(conf.status, InvoiceConfirmation.Status.PENDING)
+        self.assertTrue(conf.buyer_token)
+        self.assertTrue(conf.bank_token)
+        self.assertNotEqual(conf.buyer_token, conf.bank_token)
+        self.assertEqual(conf.credential_type, "INVOICE_CONFIRMED_INV-OPEN")
+        self.assertEqual(len(conf.document_hash), 64)
+
+    def test_open_is_idempotent(self):
+        inv = make_invoice(reference="INV-IDEM")
+        first = C.open_envelope(inv)
+        second = C.open_envelope(inv)
+        self.assertEqual(first.pk, second.pk)
+        self.assertEqual(first.buyer_token, second.buyer_token)
+
+
+class SignTest(TestCase):
+    def setUp(self):
+        self.inv = make_invoice(reference="INV-SIGN")
+        self.conf = C.open_envelope(self.inv)
+
+    def test_first_signature_partially_signs(self):
+        conf, role = C.sign(self.conf.buyer_token, "Jane Buyer")
+        self.assertEqual(role, "buyer")
+        self.assertEqual(conf.status, InvoiceConfirmation.Status.PARTIALLY_SIGNED)
+        self.assertEqual(conf.buyer_signer_name, "Jane Buyer")
+        self.assertIsNotNone(conf.buyer_signed_at)
+
+    @mock.patch.object(C, "_anchor_on_chain")
+    def test_second_signature_confirms_and_anchors(self, anchor):
+        C.sign(self.conf.buyer_token, "Jane Buyer")
+        conf, role = C.sign(self.conf.bank_token, "BBVA Trade Desk")
+        self.assertEqual(role, "bank")
+        self.assertEqual(conf.status, InvoiceConfirmation.Status.CONFIRMED)
+        anchor.assert_called_once()
+
+    def test_decline_sets_declined_and_does_not_anchor(self):
+        with mock.patch.object(C, "_anchor_on_chain") as anchor:
+            conf, _ = C.sign(self.conf.buyer_token, "Jane Buyer", decision="decline")
+        self.assertEqual(conf.status, InvoiceConfirmation.Status.DECLINED)
+        anchor.assert_not_called()
+
+    def test_unknown_token_raises(self):
+        with self.assertRaises(C.ConfirmationError):
+            C.sign("not-a-real-token", "Nobody")
+
+    def test_empty_name_on_sign_raises(self):
+        with self.assertRaises(C.ConfirmationError):
+            C.sign(self.conf.buyer_token, "   ")
+
+
+class AnchorTest(TestCase):
+    def test_anchor_is_best_effort_when_wallets_missing(self):
+        # No XrplWallet rows exist → anchor must swallow and not raise.
+        inv = make_invoice(reference="INV-ANCHOR")
+        conf = C.open_envelope(inv)
+        C._anchor_on_chain(conf)  # must not raise
+        conf.refresh_from_db()
+        self.assertFalse(conf.credential_accepted)
+
+    def test_anchor_records_tx_on_success(self):
+        from apps.xrpl_gateway.models import XrplWallet
+        XrplWallet.objects.create(label="bank", address="rBank", seed="sBank")
+        XrplWallet.objects.create(label="exp", address="rExporter", seed="sExp")
+        inv = make_invoice(reference="INV-OK")
+        conf = C.open_envelope(inv)
+        fake = mock.Mock(validated=True, tx_hash="HASH123")
+        with mock.patch("apps.invoices.confirmation.services.issue_credential", return_value=fake), \
+             mock.patch("apps.invoices.confirmation.services.accept_credential") as acc:
+            C._anchor_on_chain(conf)
+        conf.refresh_from_db()
+        self.assertEqual(conf.credential_tx_hash, "HASH123")
+        self.assertTrue(conf.credential_accepted)
+        acc.assert_called_once()

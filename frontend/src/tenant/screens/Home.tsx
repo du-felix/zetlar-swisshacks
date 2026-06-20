@@ -7,7 +7,7 @@ import { usd } from "../../dashboard/lib/format";
 import { useLang } from "../i18n";
 import type { TenantRoute } from "../TenantApp";
 
-export function Home({ tenantId, go }: { tenantId: string; go: (r: TenantRoute) => void }) {
+export function Home({ tenantId, go }: { tenantId: string; go: (r: TenantRoute, opts?: { invoiceId?: string }) => void }) {
   const { t } = useLang();
   const tenant = getTenant(tenantId)!;
   const { data, loading } = useAsync(() => listInvoices({ creditor: tenant.name }));
@@ -15,7 +15,12 @@ export function Home({ tenantId, go }: { tenantId: string; go: (r: TenantRoute) 
 
   const advances = mine.filter((i) => ["financed", "settled"].includes(i.status));
   const available = advances.reduce((s, i) => s + Number(i.financed_amount ?? Number(i.amount) * Number(i.advance_rate)), 0);
-  const inTransit = mine.filter((i) => i.status === "financed").reduce((s, i) => s + Number(i.amount), 0);
+  // Reserve still owed to the exporter (face − advance), released when the buyer pays.
+  const inTransit = mine.filter((i) => i.status === "financed").reduce((s, i) => {
+    const face = Number(i.amount);
+    const adv = Number(i.financed_amount ?? face * Number(i.advance_rate));
+    return s + Math.max(0, face - adv);
+  }, 0);
   const eligible = mine.filter((i) => i.status === "draft");
   const recent = advances.slice(0, 5);
 
@@ -58,7 +63,7 @@ export function Home({ tenantId, go }: { tenantId: string; go: (r: TenantRoute) 
           </div>
           <div className="mt-4">
             {eligible.length > 0 && <div className="mb-2 text-[12.5px] text-bank-mint">{eligible.length} {t.home.eligible}</div>}
-            <BankButton onClick={() => go("financing")} className="w-full">{t.home.payEarly} <ArrowUpRight className="size-4" /></BankButton>
+            <BankButton onClick={() => go("invoices")} className="w-full">{t.home.payEarly} <ArrowUpRight className="size-4" /></BankButton>
           </div>
         </BankCard>
       </div>
@@ -75,14 +80,14 @@ export function Home({ tenantId, go }: { tenantId: string; go: (r: TenantRoute) 
         ) : (
           <div className="divide-y divide-bank-line">
             {recent.map((i) => (
-              <div key={i.id} className="flex items-center gap-4 px-5 py-3.5">
+              <button key={i.id} onClick={() => go("invoiceDetail", { invoiceId: String(i.id) })} className="flex w-full items-center gap-4 px-5 py-3.5 text-left transition-colors hover:bg-bank-soft">
                 <span className="grid size-9 place-items-center rounded-full bg-bank-mintbg text-bank-mint"><Banknote className="size-4" /></span>
                 <div className="min-w-0 flex-1">
                   <div className="truncate text-[14px] font-medium text-bank-ink">Early payment · {i.reference}</div>
                   <div className="text-[12.5px] text-bank-muted">{i.debtor_name}</div>
                 </div>
                 <div className="tnum text-right text-[14px] font-semibold text-bank-mint">+{usd(Number(i.financed_amount ?? Number(i.amount) * Number(i.advance_rate)))}</div>
-              </div>
+              </button>
             ))}
           </div>
         )}

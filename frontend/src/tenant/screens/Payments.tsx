@@ -17,13 +17,16 @@ export function Payments({ tenantId }: { tenantId: string }) {
   // Derive bank-style transactions from real invoices.
   const rows: Row[] = [];
   mine.forEach((i) => {
+    const face = Number(i.amount);
+    const adv = Number(i.financed_amount ?? face * Number(i.advance_rate));
+    const holdback = Math.max(0, face - adv);
     if (["financed", "settled"].includes(i.status)) {
-      const adv = Number(i.financed_amount ?? Number(i.amount) * Number(i.advance_rate));
       rows.push({ id: i.id + "-a", date: i.created_at, description: `Early payment · ${i.reference}`, counterparty: "zetlar advance", amount: adv, status: "completed" });
-      rows.push({ id: i.id + "-f", date: i.created_at, description: `Financing fee · ${i.reference}`, counterparty: "zetlar", amount: -Math.round(Number(i.amount) * 0.03), status: "completed" });
+      rows.push({ id: i.id + "-f", date: i.created_at, description: `Financing fee · ${i.reference}`, counterparty: "zetlar", amount: -Math.round(face * 0.03), status: "completed" });
     }
-    if (i.status === "settled") rows.push({ id: i.id + "-b", date: i.created_at, description: `Buyer settled · ${i.debtor_name}`, counterparty: i.debtor_name, amount: Number(i.amount), status: "completed" });
-    if (i.status === "financed") rows.push({ id: i.id + "-p", date: i.due_date ?? i.created_at, description: `Incoming · ${i.debtor_name}`, counterparty: i.debtor_name, amount: Number(i.amount), status: "pending" });
+    // The reserve (face − advance) is the exporter's money, held back until the buyer pays.
+    if (i.status === "financed") rows.push({ id: i.id + "-r", date: i.due_date ?? i.created_at, description: `${t.pay.reservePending} · ${i.debtor_name}`, counterparty: i.debtor_name, amount: holdback, status: "pending" });
+    if (i.status === "settled") rows.push({ id: i.id + "-r", date: i.created_at, description: `${t.pay.reserveReleased} · ${i.debtor_name}`, counterparty: i.debtor_name, amount: holdback, status: "completed" });
   });
   rows.sort((a, b) => (a.date < b.date ? 1 : -1));
 
@@ -62,7 +65,7 @@ export function Payments({ tenantId }: { tenantId: string }) {
         {loading ? (
           <div className="flex items-center justify-center gap-2 px-5 py-12 text-[14px] text-bank-muted"><Loader2 className="size-4 animate-spin" /> {t.states.loading}</div>
         ) : rows.length === 0 ? (
-          <div className="px-5 py-12 text-center text-[14px] text-bank-muted">{t.states.emptyInvoices}</div>
+          <div className="px-5 py-12 text-center text-[14px] text-bank-muted">{t.pay.empty}</div>
         ) : (
           <div className="divide-y divide-bank-line">
             {rows.map((tx) => {

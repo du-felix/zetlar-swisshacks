@@ -65,7 +65,14 @@ export function Invoices({ tenantId, go }: { tenantId: string; go: (r: TenantRou
               const ds = mapStatus(inv.status);
               const eligible = inv.status === "draft";
               return (
-                <div key={inv.id} className="grid grid-cols-2 items-center gap-3 px-5 py-4 md:grid-cols-[1.6fr_1fr_0.9fr_1fr_auto]">
+                <div
+                  key={inv.id}
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => go("invoiceDetail", { invoiceId: String(inv.id) })}
+                  onKeyDown={(e) => { if (e.key === "Enter") go("invoiceDetail", { invoiceId: String(inv.id) }); }}
+                  className="grid cursor-pointer grid-cols-2 items-center gap-3 px-5 py-4 transition-colors hover:bg-bank-soft md:grid-cols-[1.6fr_1fr_0.9fr_1fr_auto]"
+                >
                   <div className="min-w-0">
                     <div className="truncate text-[14.5px] font-medium text-bank-ink">{inv.debtor_name}</div>
                     <div className="font-mono text-[12px] text-bank-muted">{inv.reference}</div>
@@ -80,11 +87,14 @@ export function Invoices({ tenantId, go }: { tenantId: string; go: (r: TenantRou
                   <div className="col-span-2 mt-2 flex items-center justify-between md:col-span-1 md:mt-0 md:justify-end">
                     <span className={cn("md:hidden inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[12px] font-medium", tone[ds])}>{labels[ds]}</span>
                     {eligible ? (
-                      <BankButton onClick={() => go("financing", { invoiceId: String(inv.id) })} className="px-3.5 py-2 text-[13px]">
+                      <BankButton onClick={() => go("invoiceDetail", { invoiceId: String(inv.id) })} className="px-3.5 py-2 text-[13px]">
                         {t.invoices.request} <ArrowRight className="size-3.5" />
                       </BankButton>
                     ) : inv.status === "financed" ? (
-                      <span className="text-[13px] text-bank-mint">{(Number(inv.advance_rate) * 100).toFixed(0)}% {t.invoices.advance.toLowerCase()}</span>
+                      <div className="text-right">
+                        <div className="text-[13px] text-bank-mint">{(Number(inv.advance_rate) * 100).toFixed(0)}% {t.invoices.advance.toLowerCase()}</div>
+                        <div className="text-[12px] text-bank-muted">{t.invoices.reservePending} · {usd(Math.max(0, Number(inv.amount) - Number(inv.financed_amount ?? Number(inv.amount) * Number(inv.advance_rate))))}</div>
+                      </div>
                     ) : <span className="text-[13px] text-bank-muted">—</span>}
                   </div>
                 </div>

@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { Bot, Building2, Landmark, LayoutDashboard, Plug, ShieldAlert, Workflow } from "lucide-react";
+import { Bot, Building2, Landmark, Layers, LayoutDashboard, Plug, ShieldAlert, Workflow } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useAuth } from "../auth/AuthContext";
 import { RailsProvider } from "./lib/rails";
@@ -9,6 +9,7 @@ import { Overview } from "./screens/Overview";
 import { Pipeline } from "./screens/Pipeline";
 import { RiskPortfolio } from "./screens/RiskPortfolio";
 import { CapitalVault } from "./screens/CapitalVault";
+import { Yield } from "./screens/Yield";
 import { Tenants } from "./screens/Tenants";
 import { TenantDetail } from "./screens/TenantDetail";
 import { BuyerDetail } from "./screens/BuyerDetail";
@@ -22,6 +23,7 @@ const MOBILE_NAV: { key: RouteName; label: string; icon: typeof LayoutDashboard 
   { key: "tenants", label: "Tenants", icon: Building2 },
   { key: "risk", label: "Risk", icon: ShieldAlert },
   { key: "capital", label: "Capital", icon: Landmark },
+  { key: "yield", label: "Yield", icon: Layers },
   { key: "integrations", label: "Apps", icon: Plug },
   { key: "agent", label: "Agent", icon: Bot },
 ];
@@ -100,6 +102,7 @@ export function AdminApp() {
               )}
               {route.name === "risk" && <RiskPortfolio />}
               {route.name === "capital" && <CapitalVault />}
+              {route.name === "yield" && <Yield />}
               {route.name === "integrations" && <Integrations />}
               {route.name === "agent" && <Agent />}
             </div>

@@ -45,6 +45,16 @@ export interface ApiInvoice {
   financed_at?: string | null;
   /** Stamped when status → settled. */
   settled_at?: string | null;
+  // --- fractional collateral (tokenized receivable shares pledged to the pool) ---
+  token_issuance_id?: string;
+  total_shares?: number | string | null;
+  pledged_shares?: number | string | null;
+  retained_shares?: number | string | null;
+  escrow_condition?: string | null;
+  collateral_status?: "none" | "pledged" | "released" | "claimed";
+  tokenize_tx_hash?: string;
+  pledge_tx_hash?: string;
+  collateral_tx_hash?: string;
 }
 
 async function req<T>(path: string, init?: RequestInit): Promise<T> {
@@ -613,4 +623,207 @@ export function signConfirmation(
     `/confirm/${token}/sign/`,
     { method: "POST", body: JSON.stringify({ signer_name, decision }) },
   );
+}
+
+// --- Zetlar Yield: the tranched receivables fund (apps/exporters) -------------
+// A structured product over the same on-chain advances: a protected senior
+// tranche (XLS-65 vault) and a first-loss junior tranche (XLS-66 cover + JUNIOR
+// MPT). All money fields are decimal STRINGS; APR / probability fields are
+// decimals where 0.10 = 10%.
+
+export interface TrancheLender {
+  name: string;
+  address: string;
+  deposited: string;
+}
+
+export interface JuniorLender {
+  id: number;
+  name: string;
+  address: string;
+  committed: string;
+  junior_tokens: string;
+  [k: string]: unknown;
+}
+
+export interface FundStack {
+  pool: {
+    id: number;
+    name: string;
+    junior_issuance_id: string;
+    target_leverage: string;
+    senior_coupon_apr: string;
+    gross_spread_apr: string;
+    advance_rate: string;
+    cycle_days: string | number;
+    [k: string]: unknown;
+  };
+  network: string;
+  onchain: {
+    vault_id: string;
+    loan_broker_id: string;
+    junior_issuance_id: string;
+    broker_address: string;
+    broker_explorer_url: string;
+  };
+  tranches: {
+    senior: {
+      label: string;
+      capital: string;
+      token: string;
+      coupon_apr: string;
+      realised_apr: string;
+      impairment_prob: string;
+      lenders: TrancheLender[];
+    };
+    junior: {
+      label: string;
+      capital: string;
+      token: string;
+      issuance_id: string;
+      target_apr: string;
+      compounded_apy: string;
+      var95: string;
+      cvar95: string;
+      wipeout_prob: string;
+      lenders: JuniorLender[];
+    };
+    exporter: {
+      label: string;
+      first_loss_pct: string;
+      advance_rate: string;
+    };
+  };
+  structure: {
+    book_size: string;
+    leverage: string;
+    target_leverage: string;
+    cover_ratio: string;
+    deployed_senior: string;
+    idle_senior: string;
+    carry_positive: boolean;
+  };
+  waterfall: {
+    gross_income: string;
+    mgmt_fee: string;
+    expected_loss: string;
+    senior_coupon: string;
+    junior_residual: string;
+    junior_roe_cycle: string;
+    cycle_days: string | number;
+  };
+  stress: {
+    stress_default_prob: string;
+    stress_loss: string;
+    junior_pnl: string;
+    junior_wiped: boolean;
+    senior_loss: string;
+  };
+  runs: EngineRunRecord[];
+}
+
+/** One on-chain loan originated in an engine run. */
+export interface OnchainLoan {
+  loan_id: string;
+  tx_hash: string;
+  principal: string;
+  borrower?: string;
+  explorer_url?: string;
+}
+
+export interface EngineRunRecord {
+  id: number;
+  label: string;
+  onchain_advances: number;
+  onchain_principal: string;
+  book_size: string;
+  leverage: string;
+  senior_apr: string;
+  junior_apr: string;
+  junior_apy: string;
+  junior_cvar95: string;
+  junior_wipeout_prob: string;
+  carry_positive: boolean;
+  created_at: string;
+  onchain_loans: OnchainLoan[];
+}
+
+/** GET /fund/ — seeded fund returns the full stack; otherwise a friendly detail. */
+export type FundStatus = ({ seeded: true } & FundStack) | { seeded: false; detail: string };
+
+export function getFund(): Promise<FundStatus> {
+  return req<FundStatus>("/fund/");
+}
+
+export interface DepositResult {
+  stack: FundStack & { seeded?: boolean };
+  explorer_url?: string;
+  cover_explorer_url?: string;
+  mint_explorer_url?: string;
+}
+
+export function depositSenior(name: string, amount: string): Promise<DepositResult> {
+  return req<DepositResult>("/fund/senior/deposit/", {
+    method: "POST",
+    body: JSON.stringify({ name, amount }),
+  });
+}
+
+export function depositJunior(name: string, amount: string): Promise<DepositResult> {
+  return req<DepositResult>("/fund/junior/deposit/", {
+    method: "POST",
+    body: JSON.stringify({ name, amount }),
+  });
+}
+
+export interface EngineRunResult {
+  stack: FundStack & { seeded?: boolean };
+  run: EngineRunRecord;
+}
+
+export function runEngine(advances: number): Promise<EngineRunResult> {
+  return req<EngineRunResult>("/fund/engine/run/", {
+    method: "POST",
+    body: JSON.stringify({ advances }),
+  });
+}
+
+export function getRuns(): Promise<EngineRunRecord[]> {
+  return req<EngineRunRecord[]>("/fund/runs/");
+}
+
+// --- Per-invoice fractional collateral (tokenize → pledge → claim/release) ----
+
+export interface CollateralProof {
+  invoice: ApiInvoice;
+  issuance_id?: string;
+  pledged_shares?: number | string;
+  retained_shares?: number | string;
+  tokenize_explorer_url?: string;
+  pledge_explorer_url?: string;
+  collateral_explorer_url?: string;
+}
+
+export interface TokenizeOptions {
+  shares?: number;
+  pledge_fraction?: number;
+  cancel_after_seconds?: number;
+}
+
+/** Mint the receivable into fractional shares and pledge a fraction as collateral. */
+export function tokenizeInvoice(id: number, opts: TokenizeOptions = {}): Promise<CollateralProof> {
+  return req<CollateralProof>(`/invoices/${id}/tokenize/`, {
+    method: "POST",
+    body: JSON.stringify(opts),
+  });
+}
+
+/** Claim the pledged collateral (invoice defaulted). */
+export function claimCollateral(id: number): Promise<CollateralProof> {
+  return req<CollateralProof>(`/invoices/${id}/collateral/claim/`, emptyPost);
+}
+
+/** Release the pledged collateral back to the exporter (invoice repaid). */
+export function releaseCollateral(id: number): Promise<CollateralProof> {
+  return req<CollateralProof>(`/invoices/${id}/collateral/release/`, emptyPost);
 }

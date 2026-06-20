@@ -1,13 +1,13 @@
 import { useEffect, useState } from "react";
-import { AlertCircle, Check, ChevronLeft, CircleCheck, Clock, ExternalLink, Layers, Loader2, Lock, Shield } from "lucide-react";
+import { AlertCircle, Check, ChevronLeft, CircleCheck, Clock, Coins, ExternalLink, Layers, Loader2, Lock, Shield } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { BankButton, BankCard } from "../components/bank";
 import { RailsReveal } from "../components/RailsReveal";
 import { getTenant } from "../../dashboard/data/mock";
-import { acceptContract, financeInvoice, listInvoices, underwrite, openConfirmation, getConfirmation, type ApiInvoice, type ConfirmationStatus, type ConfirmationMode, type FinanceResult, type UnderwriteResult } from "../../dashboard/data/api";
+import { acceptContract, financeInvoice, listInvoices, underwrite, openConfirmation, getConfirmation, tokenizeInvoice, claimCollateral, releaseCollateral, type ApiInvoice, type ConfirmationStatus, type ConfirmationMode, type FinanceResult, type UnderwriteResult } from "../../dashboard/data/api";
 import { mapStatus, STATUS_LABEL_EN, STATUS_LABEL_ES, type DisplayStatus } from "../../dashboard/data/clients";
 import { useAsync } from "../../dashboard/data/useApi";
-import { usd } from "../../dashboard/lib/format";
+import { EXPLORER, shortHash, usd } from "../../dashboard/lib/format";
 import { useLang } from "../i18n";
 import type { TenantRoute } from "../TenantApp";
 
@@ -47,6 +47,146 @@ function RailsBlock({ invoice }: { invoice: ApiInvoice }) {
       {!open && <p className="text-center text-[12px] text-bank-muted">{t.rails.caption}</p>}
       {open && <RailsReveal invoice={invoice} />}
     </div>
+  );
+}
+
+/**
+ * Compact collateral control: tokenize the receivable into fractional shares and
+ * pledge a slice to the pool as on-chain collateral, then release (repaid) or
+ * claim (defaulted). "Kept" is the exporter's retained interest in the invoice.
+ * Secondary by design — sits beneath the financing summary.
+ */
+function CollateralBlock({
+  invoice,
+  onUpdate,
+}: {
+  invoice: ApiInvoice;
+  onUpdate: (inv: ApiInvoice) => void;
+}) {
+  const [busy, setBusy] = useState<"tokenize" | "release" | "claim" | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const cs = invoice.collateral_status ?? "none";
+
+  const run = async (
+    action: "tokenize" | "release" | "claim",
+    fn: () => Promise<{ invoice: ApiInvoice }>,
+  ) => {
+    setBusy(action);
+    setError(null);
+    try {
+      const res = await fn();
+      onUpdate(res.invoice);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Collateral action failed");
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const pledged = Number(invoice.pledged_shares ?? 0);
+  const retained = Number(invoice.retained_shares ?? 0);
+  const total = Number(invoice.total_shares ?? 0) || pledged + retained;
+  const pledgedPct = total > 0 ? (pledged / total) * 100 : 0;
+
+  const terminalTx =
+    cs === "claimed" || cs === "released" ? invoice.collateral_tx_hash : undefined;
+
+  return (
+    <BankCard className="px-5 py-4">
+      <div className="flex items-start gap-2.5">
+        <Coins className="mt-0.5 size-4 shrink-0 text-bank-mint" />
+        <div className="flex-1 space-y-2.5">
+          <div className="flex items-center justify-between gap-2">
+            <div className="text-[13.5px] font-semibold text-bank-ink">Collateral</div>
+            {cs === "released" && (
+              <span className="inline-flex items-center gap-1 rounded-full bg-bank-mintbg px-2.5 py-1 text-[12px] font-medium text-bank-mint">
+                <Check className="size-3.5" /> Released
+              </span>
+            )}
+            {cs === "claimed" && (
+              <span className="inline-flex items-center gap-1 rounded-full bg-bank-dangerbg px-2.5 py-1 text-[12px] font-medium text-bank-danger">
+                <Check className="size-3.5" /> Claimed
+              </span>
+            )}
+          </div>
+
+          {cs === "none" && (
+            <>
+              <div className="text-[12.5px] text-bank-muted">
+                Mint this receivable into fractional shares and pledge a slice to the pool as
+                on-chain collateral.
+              </div>
+              {error && (
+                <div className="rounded-lg bg-bank-dangerbg px-3 py-2 text-[12.5px] text-bank-danger">{error}</div>
+              )}
+              <BankButton
+                className="w-full"
+                disabled={busy !== null}
+                onClick={() => run("tokenize", () => tokenizeInvoice(invoice.id))}
+              >
+                {busy === "tokenize" ? (
+                  <><Loader2 className="size-4 animate-spin" /> Pledging…</>
+                ) : (
+                  <>Tokenize &amp; pledge as collateral</>
+                )}
+              </BankButton>
+            </>
+          )}
+
+          {cs === "pledged" && (
+            <>
+              {/* Pledged / Kept split */}
+              <div className="flex h-2.5 w-full overflow-hidden rounded-full bg-bank-soft">
+                <div className="h-full bg-bank-mint" style={{ width: `${pledgedPct}%` }} />
+                <div className="h-full bg-bank-blue/40" style={{ width: `${100 - pledgedPct}%` }} />
+              </div>
+              <div className="flex justify-between font-mono text-[11px] text-bank-muted">
+                <span><span className="text-bank-mint">●</span> Pledged {pledged.toLocaleString()}</span>
+                <span><span className="text-bank-blue">●</span> Kept {retained.toLocaleString()} (your interest)</span>
+              </div>
+              {invoice.token_issuance_id && (
+                <div className="flex items-center justify-between gap-2 text-[11.5px] text-bank-muted">
+                  <span>Receivable token</span>
+                  <span className="font-mono">{shortHash(invoice.token_issuance_id)}</span>
+                </div>
+              )}
+              {error && (
+                <div className="rounded-lg bg-bank-dangerbg px-3 py-2 text-[12.5px] text-bank-danger">{error}</div>
+              )}
+              <div className="flex gap-2">
+                <BankButton
+                  variant="secondary"
+                  className="flex-1"
+                  disabled={busy !== null}
+                  onClick={() => run("release", () => releaseCollateral(invoice.id))}
+                >
+                  {busy === "release" ? <><Loader2 className="size-4 animate-spin" /> …</> : <>Release (repaid)</>}
+                </BankButton>
+                <BankButton
+                  variant="secondary"
+                  className="flex-1"
+                  disabled={busy !== null}
+                  onClick={() => run("claim", () => claimCollateral(invoice.id))}
+                >
+                  {busy === "claim" ? <><Loader2 className="size-4 animate-spin" /> …</> : <>Claim (defaulted)</>}
+                </BankButton>
+              </div>
+            </>
+          )}
+
+          {(cs === "released" || cs === "claimed") && terminalTx && (
+            <a
+              href={EXPLORER + terminalTx}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-1 font-mono text-[11px] text-bank-blue hover:underline"
+            >
+              tx {shortHash(terminalTx)} <ExternalLink className="size-3" />
+            </a>
+          )}
+        </div>
+      </div>
+    </BankCard>
   );
 }
 
@@ -368,6 +508,9 @@ export function InvoiceDetail({ tenantId, invoiceId, go }: Props) {
               </div>
             </div>
           </BankCard>
+
+          {/* Fractional collateral — tokenize the receivable + pledge to the pool. */}
+          <CollateralBlock invoice={invoice} onUpdate={setOverride} />
 
           {/* On-chain financing contract — the US buyer accepts it on-chain. */}
           {invoice.contract_tx_hash && (

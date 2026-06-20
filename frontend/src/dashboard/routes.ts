@@ -1,4 +1,4 @@
-export type RouteName = "overview" | "pipeline" | "risk" | "capital" | "tenants" | "integrations" | "agent" | "invoice" | "tenant" | "buyer";
+export type RouteName = "overview" | "pipeline" | "risk" | "capital" | "yield" | "tenants" | "integrations" | "agent" | "invoice" | "tenant" | "buyer";
 
 export interface Route {
   name: RouteName;
@@ -14,6 +14,7 @@ export const ROUTE_META: Record<RouteName, { title: string; sub: string }> = {
   pipeline: { title: "Pipeline", sub: "Every deal from submitted to repaid" },
   risk: { title: "Risk & Portfolio", sub: "Concentration, expected loss and insurance coverage" },
   capital: { title: "Capital & Vault", sub: "The lending track — facility, vault headroom and net spread" },
+  yield: { title: "Zetlar Yield", sub: "The structured product — senior/junior tranches, leverage and the engine" },
   tenants: { title: "Tenants", sub: "All exporter accounts — exposure, status and impersonation" },
   integrations: { title: "Integrations", sub: "The connected ecosystem — rails, verification, accounting, insurance" },
   agent: { title: "Agent", sub: "Autonomous underwriter — auto-funds eligible paper within your guardrails" },

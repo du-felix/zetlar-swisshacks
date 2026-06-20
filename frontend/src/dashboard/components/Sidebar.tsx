@@ -1,4 +1,4 @@
-import { Bot, Building2, Landmark, LayoutDashboard, LogOut, Plug, ShieldAlert, Workflow } from "lucide-react";
+import { Bot, Building2, Landmark, Layers, LayoutDashboard, LogOut, Plug, ShieldAlert, Workflow } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Wordmark } from "./Brand";
 import type { RouteName } from "../routes";
@@ -9,6 +9,7 @@ const NAV: { key: RouteName; label: string; icon: typeof LayoutDashboard; hint: 
   { key: "tenants", label: "Tenants", icon: Building2, hint: "Exporter accounts" },
   { key: "risk", label: "Risk & Portfolio", icon: ShieldAlert, hint: "Concentration" },
   { key: "capital", label: "Capital & Vault", icon: Landmark, hint: "Lending track" },
+  { key: "yield", label: "Zetlar Yield", icon: Layers, hint: "Structured product" },
   { key: "integrations", label: "Integrations", icon: Plug, hint: "Connected apps" },
   { key: "agent", label: "Agent", icon: Bot, hint: "Autonomous underwriter" },
 ];

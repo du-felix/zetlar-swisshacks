@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { ArrowDownLeft, ArrowUpRight, Repeat, Timer, TrendingUp } from "lucide-react";
 import { Eyebrow, Metric, Panel, Pill, ProgressBar } from "../components/primitives";
-import { AreaSpark, RecyclingLoop } from "../components/charts";
+import { AreaSpark } from "../components/charts";
 import { getOverview, getSettlementFeed } from "../data/mock";
 import { getPool } from "../data/api";
 import { useAsync } from "../data/useApi";
@@ -76,7 +76,7 @@ export function Overview() {
             </div>
 
             <div className="mt-5">
-              <AreaSpark values={o.deployedSeries.map((d) => d.value)} height={64} />
+              <AreaSpark values={o.deployedSeries.map((d) => d.value)} color="#9db8ff" height={64} />
               <div className="mt-1 flex justify-between font-mono text-[10px] text-white/35">
                 {o.deployedSeries.map((d) => (
                   <span key={d.label}>{d.label}</span>
@@ -99,8 +99,13 @@ export function Overview() {
           <Eyebrow className="self-start">
             <Repeat className="mr-1 inline size-3" /> Capital recycling
           </Eyebrow>
-          <div className="my-2">
-            <RecyclingLoop turns={o.recyclingPerYear} />
+          <div className="my-5 text-center">
+            <div className="tnum font-serif text-[56px] font-medium leading-none text-z-ink">
+              {o.recyclingPerYear.toFixed(1)}<span className="text-z-bronze">×</span>
+            </div>
+            <div className="mt-2 font-mono text-[10px] uppercase tracking-[0.2em] text-z-muted">
+              recycled / yr
+            </div>
           </div>
           <p className="text-[12.5px] text-z-muted">
             Each dollar finances <span className="text-z-ink">{o.recyclingPerYear.toFixed(1)} invoices a year</span> —

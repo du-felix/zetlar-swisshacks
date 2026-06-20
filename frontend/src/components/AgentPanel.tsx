@@ -41,6 +41,7 @@ import {
 import { Separator } from "@/components/ui/separator";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
+import { Input } from "@/components/ui/input";
 
 // --- helpers ----------------------------------------------------------------
 
@@ -121,6 +122,23 @@ function Guardrail({ label, value }: { label: string; value: React.ReactNode }) 
     <div className="flex items-center justify-between gap-3 rounded-md bg-muted/40 px-3 py-2 text-sm">
       <span className="text-muted-foreground">{label}</span>
       <span className="font-medium tabular-nums">{value}</span>
+    </div>
+  );
+}
+
+function EditField({
+  label, value, onChange, prefix, suffix, step,
+}: {
+  label: string; value: string; onChange: (v: string) => void; prefix?: string; suffix?: string; step?: string;
+}) {
+  return (
+    <div className="flex flex-col gap-1 rounded-md bg-muted/40 px-3 py-2">
+      <span className="text-xs text-muted-foreground">{label}</span>
+      <div className="flex items-center gap-1.5">
+        {prefix && <span className="text-sm text-muted-foreground">{prefix}</span>}
+        <Input type="number" step={step} value={value} onChange={(e) => onChange(e.target.value)} className="h-8 tabular-nums" />
+        {suffix && <span className="text-sm text-muted-foreground">{suffix}</span>}
+      </div>
     </div>
   );
 }
@@ -262,7 +280,51 @@ export function AgentPanel({
   );
   const [running, setRunning] = useState(false);
   const [toggling, setToggling] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const [savingPolicy, setSavingPolicy] = useState(false);
+  // Local editable copy of the guardrails (rates kept as % for the form).
+  const [draft, setDraft] = useState({
+    min_score: "", max_advance_per_invoice: "", max_advance_per_cycle: "",
+    pool_cost_apr: "", recovery_rate: "", require_kyc: true, require_spread: true,
+  });
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  function startEdit() {
+    if (!policy) return;
+    setDraft({
+      min_score: String(Number(policy.min_score)),
+      max_advance_per_invoice: String(Number(policy.max_advance_per_invoice)),
+      max_advance_per_cycle: String(Number(policy.max_advance_per_cycle)),
+      pool_cost_apr: (Number(policy.pool_cost_apr) * 100).toFixed(2),
+      recovery_rate: (Number(policy.recovery_rate) * 100).toFixed(2),
+      require_kyc: policy.require_kyc,
+      require_spread: policy.require_spread,
+    });
+    setEditing(true);
+  }
+
+  async function savePolicy() {
+    setSavingPolicy(true);
+    try {
+      const res = await updateAgentPolicy({
+        min_score: draft.min_score,
+        max_advance_per_invoice: draft.max_advance_per_invoice,
+        max_advance_per_cycle: draft.max_advance_per_cycle,
+        pool_cost_apr: String(Number(draft.pool_cost_apr) / 100),
+        recovery_rate: String(Number(draft.recovery_rate) / 100),
+        require_kyc: draft.require_kyc,
+        require_spread: draft.require_spread,
+      });
+      setPolicy(res.policy);
+      setEditing(false);
+      toast.success("Guardrails updated", { description: `Saved: ${res.changed.join(", ")}` });
+      await onRefresh();
+    } catch (e) {
+      toast.error("Could not save guardrails", { description: e instanceof Error ? e.message : String(e) });
+    } finally {
+      setSavingPolicy(false);
+    }
+  }
 
   // Mirror parent-provided status into local state.
   useEffect(() => {
@@ -428,46 +490,58 @@ export function AgentPanel({
             <Tile icon={ShieldAlert} label="Blocked" value={fmtNum(stats.blocked_count)} />
           </div>
 
-          {/* Guardrails */}
+          {/* Guardrails — editable */}
           <div className="flex flex-col gap-2">
-            <span className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
-              <ShieldCheck className="size-3.5" />
-              Guardrails
-            </span>
-            <div className="grid gap-2 sm:grid-cols-2">
-              <Guardrail label="Min risk score" value={Number(policy.min_score).toFixed(0)} />
-              <Guardrail
-                label="Cost-of-capital hurdle"
-                value={pct(policy.pool_cost_apr) ?? "—"}
-              />
-              <Guardrail
-                label="Per-invoice limit"
-                value={fmtUSD(policy.max_advance_per_invoice, 0)}
-              />
-              <Guardrail
-                label="Per-cycle cap"
-                value={fmtUSD(policy.max_advance_per_cycle, 0)}
-              />
-              <Guardrail
-                label="KYC required"
-                value={
-                  <Badge variant={policy.require_kyc ? "success" : "outline"} className="font-normal">
-                    {policy.require_kyc ? "Yes" : "No"}
-                  </Badge>
-                }
-              />
-              <Guardrail
-                label="Positive spread required"
-                value={
-                  <Badge
-                    variant={policy.require_spread ? "success" : "outline"}
-                    className="font-normal"
-                  >
-                    {policy.require_spread ? "Yes" : "No"}
-                  </Badge>
-                }
-              />
+            <div className="flex items-center justify-between">
+              <span className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
+                <ShieldCheck className="size-3.5" />
+                Guardrails
+              </span>
+              {editing ? (
+                <div className="flex items-center gap-2">
+                  <Button size="sm" variant="ghost" onClick={() => setEditing(false)} disabled={savingPolicy}>
+                    Cancel
+                  </Button>
+                  <Button size="sm" onClick={savePolicy} disabled={savingPolicy}>
+                    {savingPolicy && <Loader2 data-icon="inline-start" className="animate-spin" />}
+                    Save guardrails
+                  </Button>
+                </div>
+              ) : (
+                <Button size="sm" variant="outline" onClick={startEdit}>
+                  Edit
+                </Button>
+              )}
             </div>
+
+            {editing ? (
+              <div className="grid gap-2.5 sm:grid-cols-2">
+                <EditField label="Min risk score (auto-fund floor)" value={draft.min_score} suffix="/100" onChange={(v) => setDraft((d) => ({ ...d, min_score: v }))} />
+                <EditField label="Cost-of-capital hurdle" value={draft.pool_cost_apr} suffix="%" step="0.01" onChange={(v) => setDraft((d) => ({ ...d, pool_cost_apr: v }))} />
+                <EditField label="Per-invoice limit" value={draft.max_advance_per_invoice} prefix="$" onChange={(v) => setDraft((d) => ({ ...d, max_advance_per_invoice: v }))} />
+                <EditField label="Per-cycle cap" value={draft.max_advance_per_cycle} prefix="$" onChange={(v) => setDraft((d) => ({ ...d, max_advance_per_cycle: v }))} />
+                <EditField label="Assumed recovery on default" value={draft.recovery_rate} suffix="%" step="0.01" onChange={(v) => setDraft((d) => ({ ...d, recovery_rate: v }))} />
+                <div className="flex flex-col justify-center gap-2 rounded-md bg-muted/40 px-3 py-2">
+                  <label className="flex items-center justify-between text-sm">
+                    <span className="text-muted-foreground">KYC required</span>
+                    <Switch checked={draft.require_kyc} onCheckedChange={(v) => setDraft((d) => ({ ...d, require_kyc: v }))} />
+                  </label>
+                  <label className="flex items-center justify-between text-sm">
+                    <span className="text-muted-foreground">Positive spread required</span>
+                    <Switch checked={draft.require_spread} onCheckedChange={(v) => setDraft((d) => ({ ...d, require_spread: v }))} />
+                  </label>
+                </div>
+              </div>
+            ) : (
+              <div className="grid gap-2 sm:grid-cols-2">
+                <Guardrail label="Min risk score" value={Number(policy.min_score).toFixed(0)} />
+                <Guardrail label="Cost-of-capital hurdle" value={pct(policy.pool_cost_apr) ?? "—"} />
+                <Guardrail label="Per-invoice limit" value={fmtUSD(policy.max_advance_per_invoice, 0)} />
+                <Guardrail label="Per-cycle cap" value={fmtUSD(policy.max_advance_per_cycle, 0)} />
+                <Guardrail label="KYC required" value={<Badge variant={policy.require_kyc ? "success" : "outline"} className="font-normal">{policy.require_kyc ? "Yes" : "No"}</Badge>} />
+                <Guardrail label="Positive spread required" value={<Badge variant={policy.require_spread ? "success" : "outline"} className="font-normal">{policy.require_spread ? "Yes" : "No"}</Badge>} />
+              </div>
+            )}
           </div>
 
           <Separator />

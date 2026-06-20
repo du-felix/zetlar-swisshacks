@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   AlertCircle,
   BadgeCheck,
@@ -6,14 +6,22 @@ import {
   ExternalLink,
   FileText,
   Loader2,
+  Paperclip,
   ScanLine,
   ShieldCheck,
-  Upload,
+  Trash2,
   X,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Pill } from "./primitives";
-import { issueKyc, type KycIssueResult } from "../data/api";
+import {
+  deleteKycDocument,
+  issueKyc,
+  listKycDocuments,
+  uploadKycDocument,
+  type KycDocument,
+  type KycIssueResult,
+} from "../data/api";
 import { shortHash } from "../lib/format";
 
 // The KYC pipeline for a Mexican exporter. The document + screening steps are an
@@ -38,12 +46,12 @@ const CHECKS: Omit<Check, "status">[] = [
   { id: "bank", label: "Settlement account (CLABE)", source: "AMINA · virtual IBAN", pass: "CLABE validated · name match" },
 ];
 
-const DOCS = [
-  "Constancia de Situación Fiscal (SAT)",
-  "Acta Constitutiva (incorporation)",
-  "Legal representative INE / passport",
-  "Proof of address (≤ 3 months)",
-  "Bank statement / CLABE letter",
+const DOCS: { type: string; label: string }[] = [
+  { type: "constancia", label: "Constancia de Situación Fiscal (SAT)" },
+  { type: "acta", label: "Acta Constitutiva (incorporation)" },
+  { type: "rep_id", label: "Legal representative INE / passport" },
+  { type: "address", label: "Proof of address (≤ 3 months)" },
+  { type: "bank", label: "Bank statement / CLABE letter" },
 ];
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -66,10 +74,14 @@ export function KycDrawer({
   onVerified: (verified: boolean) => void;
 }) {
   const verified0 = initialVerified === true;
+  // Documents are keyed for storage by the exporter's wallet address, or the
+  // name when no wallet exists yet.
+  const subject = address || name;
   const [checks, setChecks] = useState<Check[]>(
     CHECKS.map((c) => ({ ...c, status: verified0 ? "pass" : "idle" })),
   );
-  const [docs, setDocs] = useState<boolean[]>(DOCS.map(() => verified0));
+  const [docsByType, setDocsByType] = useState<Record<string, KycDocument | null>>({});
+  const [uploadingType, setUploadingType] = useState<string | null>(null);
   const [running, setRunning] = useState(false);
   const [issuing, setIssuing] = useState(false);
   const [result, setResult] = useState<KycIssueResult | null>(
@@ -77,8 +89,53 @@ export function KycDrawer({
   );
   const [err, setErr] = useState<string | null>(null);
 
+  // Load any documents already uploaded for this exporter.
+  useEffect(() => {
+    let alive = true;
+    listKycDocuments(subject)
+      .then((list) => {
+        if (!alive) return;
+        const m: Record<string, KycDocument> = {};
+        for (const d of list) if (!m[d.doc_type]) m[d.doc_type] = d; // newest-first
+        setDocsByType(m);
+      })
+      .catch(() => {
+        /* storage offline / endpoint not deployed — leave empty */
+      });
+    return () => {
+      alive = false;
+    };
+  }, [subject]);
+
+  const onPick = async (docType: string, file?: File | null) => {
+    if (!file) return;
+    setUploadingType(docType);
+    setErr(null);
+    try {
+      const doc = await uploadKycDocument(subject, docType, file, name);
+      setDocsByType((m) => ({ ...m, [docType]: doc }));
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : "Upload failed");
+    } finally {
+      setUploadingType(null);
+    }
+  };
+
+  const onRemove = async (docType: string) => {
+    const doc = docsByType[docType];
+    setDocsByType((m) => ({ ...m, [docType]: null }));
+    if (doc) {
+      try {
+        await deleteKycDocument(subject, doc.id);
+      } catch {
+        /* best-effort */
+      }
+    }
+  };
+
   const allPass = checks.every((c) => c.status === "pass");
-  const allDocs = docs.every(Boolean);
+  const docCount = DOCS.filter((d) => docsByType[d.type]).length;
+  const allDocs = docCount === DOCS.length;
   const issued = result?.verified === true;
 
   const runChecks = async () => {
@@ -158,31 +215,53 @@ export function KycDrawer({
             </div>
           )}
 
-          {/* documents */}
+          {/* documents — uploaded to object storage (Supabase Storage in prod) */}
           <section>
             <div className="mb-2 flex items-center justify-between">
               <SectionTitle icon={FileText}>Documents</SectionTitle>
-              <button
-                onClick={() => setDocs(DOCS.map(() => true))}
-                className="text-[11.5px] font-medium text-z-blue hover:underline"
-              >
-                Mark all received
-              </button>
+              <span className="font-mono text-[10.5px] text-z-muted">{docCount}/{DOCS.length} uploaded</span>
             </div>
             <div className="space-y-1.5">
-              {DOCS.map((d, i) => (
-                <button
-                  key={d}
-                  onClick={() => setDocs((ds) => ds.map((v, j) => (j === i ? !v : v)))}
-                  className="flex w-full items-center gap-2.5 rounded-lg border border-z-line bg-z-panel px-3 py-2 text-left transition-colors hover:border-z-line2"
-                >
-                  <span className={cn("grid size-5 shrink-0 place-items-center rounded-md ring-1 ring-inset", docs[i] ? "bg-z-mint/15 text-z-mint ring-z-mint/30" : "bg-z-panel2 text-z-muted ring-z-line")}>
-                    {docs[i] ? <Check className="size-3.5" strokeWidth={3} /> : <Upload className="size-3" />}
-                  </span>
-                  <span className="flex-1 text-[12.5px] text-z-ink">{d}</span>
-                  <span className="font-mono text-[10.5px] text-z-muted">{docs[i] ? "received" : "required"}</span>
-                </button>
-              ))}
+              {DOCS.map((d) => {
+                const doc = docsByType[d.type];
+                const busy = uploadingType === d.type;
+                return (
+                  <div key={d.type} className="flex items-center gap-2.5 rounded-lg border border-z-line bg-z-panel px-3 py-2">
+                    <span className={cn("grid size-5 shrink-0 place-items-center rounded-md ring-1 ring-inset", doc ? "bg-z-mint/15 text-z-mint ring-z-mint/30" : "bg-z-panel2 text-z-muted ring-z-line")}>
+                      {busy ? <Loader2 className="size-3 animate-spin" /> : doc ? <Check className="size-3.5" strokeWidth={3} /> : <Paperclip className="size-3" />}
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <div className="truncate text-[12.5px] text-z-ink">{d.label}</div>
+                      {doc && (
+                        <div className="truncate font-mono text-[10.5px] text-z-muted">
+                          {doc.original_name}{doc.size ? ` · ${(doc.size / 1024).toFixed(0)} KB` : ""}
+                        </div>
+                      )}
+                    </div>
+                    {doc ? (
+                      <div className="flex shrink-0 items-center gap-2">
+                        {doc.url && (
+                          <a href={doc.url} target="_blank" rel="noreferrer" className="text-z-blue/80 hover:text-z-blue" title="View">
+                            <ExternalLink className="size-3.5" />
+                          </a>
+                        )}
+                        <button onClick={() => onRemove(d.type)} className="text-z-muted hover:text-z-coral" title="Remove">
+                          <Trash2 className="size-3.5" />
+                        </button>
+                      </div>
+                    ) : (
+                      <label className={cn("shrink-0 cursor-pointer rounded-lg border border-z-line bg-z-panel2 px-2.5 py-1 text-[11px] font-medium text-z-ink transition-colors hover:border-z-mint/40", busy && "pointer-events-none opacity-60")}>
+                        {busy ? "Uploading…" : "Upload"}
+                        <input
+                          type="file"
+                          className="hidden"
+                          onChange={(e) => onPick(d.type, e.target.files?.[0])}
+                        />
+                      </label>
+                    )}
+                  </div>
+                );
+              })}
             </div>
           </section>
 

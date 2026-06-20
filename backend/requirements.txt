@@ -16,3 +16,8 @@ xrpl-py>=2.5
 # Production server + static file serving
 gunicorn>=23.0
 whitenoise>=6.7
+
+# Object storage for uploaded KYC documents (Supabase Storage = S3-compatible).
+# Only used when AWS_* keys are set; otherwise files fall back to local disk.
+django-storages>=1.14
+boto3>=1.34

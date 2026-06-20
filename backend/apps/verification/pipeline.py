@@ -50,6 +50,10 @@ def _build_parties(invoice: Invoice) -> tuple[Buyer, Exporter]:
     """Assemble buyer/exporter from the (stubbed, deterministic) data feeds."""
     credit = connectors.fetch_buyer_credit(debtor_name=invoice.debtor_name)
     hist = connectors._stub_seller_history(invoice.reference, invoice.creditor_name)
+    # The exporter's OWN track record with us, read straight off the XRP Ledger.
+    platform = connectors.fetch_platform_history(
+        creditor_address=invoice.creditor_address, creditor_name=invoice.creditor_name
+    )
     buyer = Buyer(
         name=invoice.debtor_name,
         credit_score=credit["buyer_credit_score"],
@@ -62,6 +66,10 @@ def _build_parties(invoice: Invoice) -> tuple[Buyer, Exporter]:
         tenure_months=hist["seller_tenure_months"],
         exports_per_year=12,
         cfdi_history_depth=50,
+        prior_deals=platform.get("platform_prior_deals", 0),
+        prior_repaid=platform.get("platform_prior_repaid", 0),
+        prior_defaults=platform.get("platform_prior_defaults", 0),
+        defaulted_amount=platform.get("platform_defaulted_amount", 0.0),
     )
     return buyer, exporter
 

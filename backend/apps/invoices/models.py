@@ -20,6 +20,7 @@ class Invoice(models.Model):
         DRAFT = "draft", "Draft"
         FINANCED = "financed", "Financed"
         SETTLED = "settled", "Settled"
+        DEFAULTED = "defaulted", "Defaulted"
         CANCELLED = "cancelled", "Cancelled"
 
     class Currency(models.TextChoices):
@@ -69,8 +70,22 @@ class Invoice(models.Model):
     # "agent" when an autonomous agent originated the advance, "manual" otherwise.
     financed_by = models.CharField(max_length=16, blank=True)
 
+    # --- on-chain credit memory (encrypted attestations; see apps.xrpl_gateway) ---
+    # The invoice itself, anchored on the ledger: a public integrity hash + an
+    # encrypted copy only Float can read. Kills double-pledging on a shared ledger.
+    attestation_tx_hash = models.CharField(max_length=80, blank=True)
+    attestation_hash = models.CharField(max_length=80, blank=True)  # sha256 commitment
+    # The financing contract, offered to the US buyer as an on-chain credential…
+    contract_tx_hash = models.CharField(max_length=80, blank=True)
+    contract_hash = models.CharField(max_length=80, blank=True)
+    # …and the buyer's on-chain ACCEPTANCE of it (CredentialAccept).
+    contract_accepted = models.BooleanField(default=False)
+    contract_accept_tx_hash = models.CharField(max_length=80, blank=True)
+
     # --- set when settled (buyer repayment at maturity) ---
     settlement_tx_hash = models.CharField(max_length=80, blank=True)
+    # --- set when a financed invoice defaults (XLS-66 LoanManage) ---
+    default_tx_hash = models.CharField(max_length=80, blank=True)
 
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
@@ -112,10 +127,18 @@ class InvoiceConfirmation(models.Model):
         DECLINED = "declined", "Declined"
         EXPIRED = "expired", "Expired"
 
+    class Mode(models.TextChoices):
+        # The exporter chooses the tier when opening the envelope. Buyer-only is
+        # less hassle for the counterparties but advances less; buyer+bank adds
+        # the bank's attestation and unlocks a higher advance.
+        BUYER_ONLY = "buyer_only", "Buyer only"
+        BUYER_AND_BANK = "buyer_and_bank", "Buyer + bank"
+
     invoice = models.OneToOneField(
         Invoice, on_delete=models.CASCADE, related_name="confirmation"
     )
     status = models.CharField(max_length=20, choices=Status.choices, default=Status.PENDING)
+    mode = models.CharField(max_length=20, choices=Mode.choices, default=Mode.BUYER_AND_BANK)
     document_hash = models.CharField(max_length=64)  # sha256 hex of the signed document
 
     buyer_token = models.CharField(max_length=64, unique=True, db_index=True)
@@ -137,6 +160,17 @@ class InvoiceConfirmation(models.Model):
     @property
     def both_signed(self) -> bool:
         return bool(self.buyer_signed_at and self.bank_signed_at)
+
+    @property
+    def is_complete(self) -> bool:
+        """Whether the signatures required *for this mode* are all in."""
+        if self.mode == self.Mode.BUYER_ONLY:
+            return bool(self.buyer_signed_at)
+        return self.both_signed
+
+    @property
+    def bank_required(self) -> bool:
+        return self.mode == self.Mode.BUYER_AND_BANK
 
     def __str__(self) -> str:
         return f"Confirmation({self.invoice.reference}: {self.status})"

@@ -96,6 +96,81 @@ class ScorecardTests(TestCase):
         self.assertNotEqual(score_invoice(RiskInputs()).decision, "DECLINE")
 
 
+class TrackRecordTests(TestCase):
+    """The on-chain credit history must move the price the way underwriting expects."""
+
+    def test_prior_default_prices_worse_than_first_timer(self):
+        base = dict(buyer_credit_score=78, buyer_days_beyond_terms=4, term_days=60)
+        first = score_invoice(RiskInputs(**base))
+        defaulter = score_invoice(RiskInputs(
+            **base, platform_prior_deals=2, platform_prior_repaid=1, platform_prior_defaults=1,
+            platform_defaulted_amount=42000.0,
+        ))
+        self.assertLess(defaulter.score, first.score)
+        self.assertLess(defaulter.recommended_advance_rate, first.recommended_advance_rate)
+        # Worse rate == higher implied cost of the advance.
+        self.assertGreater(defaulter.implied_apr, first.implied_apr)
+        self.assertTrue(any("prior default" in r.lower() for r in defaulter.reasons))
+
+    def test_proven_repayer_prices_better_than_first_timer(self):
+        base = dict(buyer_credit_score=78, buyer_days_beyond_terms=4, term_days=60)
+        first = score_invoice(RiskInputs(**base))
+        proven = score_invoice(RiskInputs(**base, platform_prior_deals=4, platform_prior_repaid=4))
+        self.assertGreater(proven.score, first.score)
+        self.assertGreaterEqual(proven.recommended_advance_rate, first.recommended_advance_rate)
+
+    def test_history_connector_aggregates_ledger_events(self):
+        events = [
+            {"payload": {"event": "FINANCED", "amount": "100"}},
+            {"payload": {"event": "REPAID", "amount": "102"}},
+            {"payload": {"event": "FINANCED", "amount": "200"}},
+            {"payload": {"event": "DEFAULTED", "amount": "200"}},
+        ]
+        with mock.patch("apps.xrpl_gateway.services.read_credit_history", return_value=events):
+            out = connectors.fetch_platform_history(creditor_address="rExporter", creditor_name="C")
+        self.assertEqual(out["platform_prior_deals"], 2)
+        self.assertEqual(out["platform_prior_repaid"], 1)
+        self.assertEqual(out["platform_prior_defaults"], 1)
+        self.assertEqual(out["platform_defaulted_amount"], 200.0)
+        self.assertEqual(out["_source"], "live")
+
+    def test_history_connector_handles_no_address(self):
+        out = connectors.fetch_platform_history(creditor_address="", creditor_name="C")
+        self.assertEqual(out["platform_prior_defaults"], 0)
+        self.assertEqual(out["_source"], "none")
+
+
+class CreditCryptoTests(TestCase):
+    """The on-chain payload must be confidential (only our key) and tamper-evident."""
+
+    def test_encrypt_decrypt_roundtrip(self):
+        from apps.xrpl_gateway import crypto
+        payload = {"event": "DEFAULTED", "amount": "60000", "ref": "INV-9"}
+        self.assertEqual(crypto.decrypt(crypto.encrypt(payload)), payload)
+
+    def test_tampered_ciphertext_is_rejected(self):
+        from apps.xrpl_gateway import crypto
+        token = crypto.encrypt({"x": 1})
+        tampered = token[:-2] + ("AA" if token[-2:] != "AA" else "BB")
+        with self.assertRaises(crypto.DecryptionError):
+            crypto.decrypt(tampered)
+
+    def test_wrong_key_cannot_decrypt(self):
+        from django.test import override_settings
+        from apps.xrpl_gateway import crypto
+        token = crypto.encrypt({"secret": "value"})
+        with override_settings(PLATFORM_DATA_KEY="a-different-key"):
+            with self.assertRaises(crypto.DecryptionError):
+                crypto.decrypt(token)
+
+    def test_content_hash_is_stable_and_order_independent(self):
+        from apps.xrpl_gateway import crypto
+        self.assertEqual(
+            crypto.content_hash({"a": 1, "b": 2}),
+            crypto.content_hash({"b": 2, "a": 1}),
+        )
+
+
 class SatCfdiTests(TestCase):
     def test_build_expression(self):
         expr = sat_cfdi.build_expression("AAA010101AAA", "BBB020202BBB", "30000.00", "UUID-1")

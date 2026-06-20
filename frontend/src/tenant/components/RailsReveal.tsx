@@ -1,4 +1,4 @@
-import { ArrowLeftRight, Banknote, CheckCircle2, Coins, ExternalLink, type LucideIcon } from "lucide-react";
+import { ArrowLeftRight, Banknote, CheckCircle2, Coins, ExternalLink, FileCheck2, ShieldCheck, type LucideIcon } from "lucide-react";
 import type { ApiInvoice } from "../../dashboard/data/api";
 import { useLang } from "../i18n";
 
@@ -22,6 +22,28 @@ export function RailsReveal({ invoice }: { invoice: ApiInvoice }) {
   const r = t.rails;
 
   const steps: Step[] = [];
+  // The invoice itself, anchored on-chain: public integrity hash, encrypted body.
+  if (invoice.attestation_tx_hash) {
+    steps.push({
+      icon: ShieldCheck,
+      title: "Invoice anchored on-chain",
+      sub: "Encrypted invoice committed to a shared ledger — public hash, private contents. Kills double-pledging.",
+      hash: invoice.attestation_tx_hash,
+      meta: invoice.attestation_hash ? `sha256 ${invoice.attestation_hash.slice(0, 16)}…` : undefined,
+    });
+  }
+  // The financing contract, offered to the US buyer — and whether they accepted it on-chain.
+  if (invoice.contract_tx_hash) {
+    steps.push({
+      icon: FileCheck2,
+      title: invoice.contract_accepted ? "Contract accepted by buyer" : "Financing contract offered",
+      sub: invoice.contract_accepted
+        ? "The US buyer accepted the contract on-chain (XLS-70) — a trust-minimised agreement."
+        : "Offered to the US buyer as an on-chain credential — awaiting their acceptance.",
+      hash: invoice.contract_accepted ? invoice.contract_accept_tx_hash : invoice.contract_tx_hash,
+      meta: invoice.contract_hash ? `sha256 ${invoice.contract_hash.slice(0, 16)}…` : undefined,
+    });
+  }
   if (invoice.receivable_mint_tx_hash || invoice.receivable_mpt_id) {
     steps.push({ icon: Coins, title: r.mintTitle, sub: r.mintSub, hash: invoice.receivable_mint_tx_hash, meta: invoice.receivable_mpt_id });
   }

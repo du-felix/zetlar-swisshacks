@@ -117,6 +117,44 @@ export function UnderwritingReport({ r }: { r: UnderwriteResult }) {
         </div>
       </Section>
 
+      {/* on-chain track record */}
+      {b.track_record && (b.track_record.prior_deals > 0 || b.track_record.prior_defaults > 0) && (
+        <Section
+          title="On-chain track record"
+          hint="The exporter's own history with us, read off the XRP Ledger"
+        >
+          <Row k="Prior advances (financed)" v={String(b.track_record.prior_deals)} mono={false} />
+          <Row k="Repaid in full" v={String(b.track_record.prior_repaid)} mono={false} tone="text-z-mint" />
+          <Row
+            k="Defaults"
+            v={String(b.track_record.prior_defaults)}
+            mono={false}
+            tone={b.track_record.prior_defaults > 0 ? "text-z-coral" : "text-z-ink"}
+          />
+          {b.track_record.prior_defaults > 0 && (
+            <Row k="Defaulted amount" v={usd(b.track_record.defaulted_amount)} tone="text-z-coral" />
+          )}
+          <div className="my-1.5 border-t border-dashed border-z-line" />
+          <Row
+            k="PD penalty (on-chain)"
+            v={b.track_record.pd_add > 0 ? `+${pct(b.track_record.pd_add, 1)}` : "—"}
+            tone={b.track_record.pd_add > 0 ? "text-z-coral" : "text-z-ink"}
+          />
+          <Row
+            k="Advance adjustment"
+            v={
+              b.track_record.advance_adjustment === 0
+                ? "—"
+                : `${b.track_record.advance_adjustment > 0 ? "+" : ""}${pct(b.track_record.advance_adjustment, 1)}`
+            }
+            tone={b.track_record.advance_adjustment < 0 ? "text-z-coral" : "text-z-mint"}
+          />
+          <div className="pt-1.5 text-[11px] text-z-muted">
+            Permanent, tamper-evident on a shared ledger — a prior default reprices every future advance.
+          </div>
+        </Section>
+      )}
+
       {/* expected loss + pricing */}
       <Section title="Expected loss & pricing" hint="EL = PD × LGD × EAD; insurance collapses LGD">
         <Row k="Probability of default (PD)" v={pct(el.pd ?? b.pd, 2)} />

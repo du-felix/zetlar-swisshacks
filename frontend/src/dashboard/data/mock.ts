@@ -324,10 +324,10 @@ export function getCapital(): CapitalData {
 
 export function getSettlementFeed(): SettlementEvent[] {
   return [
-    { id: "s1", asset: "RLUSD", amount: 188180, from: "vault", to: "Aceros de Monterrey", kind: "advance", secondsAgo: 12, txHash: hash("feed1") },
-    { id: "s2", asset: "MXNB", amount: 3284500, from: "AMM", to: "Sensores Tijuana", kind: "fx", secondsAgo: 48, txHash: hash("feed2") },
-    { id: "s3", asset: "RLUSD", amount: 263400, from: "General Motors", to: "vault", kind: "repayment", secondsAgo: 96, txHash: hash("feed3") },
-    { id: "s4", asset: "RLUSD", amount: 138285, from: "vault", to: "Arneses del Bajío", kind: "advance", secondsAgo: 173, txHash: hash("feed4") },
-    { id: "s5", asset: "MXNB", amount: 1492000, from: "AMM", to: "Componentes Saltillo", kind: "fx", secondsAgo: 240, txHash: hash("feed5") },
+    { id: "s1", asset: "RLUSD", amount: 188180, from: "vault", to: "Aceros de Monterrey", kind: "advance", secondsAgo: 12, txHash: hash("feed1"), ledgerIndex: 4_512_877 },
+    { id: "s2", asset: "MXNB", amount: 3284500, from: "AMM", to: "Sensores Tijuana", kind: "fx", secondsAgo: 48, txHash: hash("feed2"), ledgerIndex: 4_512_868 },
+    { id: "s3", asset: "RLUSD", amount: 263400, from: "General Motors", to: "vault", kind: "repayment", secondsAgo: 96, txHash: hash("feed3"), ledgerIndex: 4_512_855 },
+    { id: "s4", asset: "RLUSD", amount: 138285, from: "vault", to: "Arneses del Bajío", kind: "advance", secondsAgo: 173, txHash: hash("feed4"), ledgerIndex: 4_512_834 },
+    { id: "s5", asset: "MXNB", amount: 1492000, from: "AMM", to: "Componentes Saltillo", kind: "fx", secondsAgo: 240, txHash: hash("feed5"), ledgerIndex: 4_512_816 },
   ];
 }

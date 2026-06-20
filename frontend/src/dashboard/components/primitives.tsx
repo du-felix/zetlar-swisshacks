@@ -1,7 +1,9 @@
 import type { ReactNode } from "react";
+import { ExternalLink } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useRails } from "../lib/rails";
-import { num, usd } from "../lib/format";
+import { num, usd, shortHash } from "../lib/format";
+import { txUrl, acctUrl, shortAddr } from "../lib/chain";
 import { useCountUp } from "../lib/hooks";
 
 export function Panel({
@@ -109,26 +111,93 @@ export function Money({
   );
 }
 
-/** Big animated metric readout. */
+/**
+ * Big animated metric readout. When `chain` is supplied it becomes rails-aware:
+ * with the toggle on, the same figure resolves into its on-chain token form
+ * (RLUSD/MXNB) and dissolves in — same number, machine language.
+ */
 export function Metric({
   value,
   format = "usd",
+  chain,
   className,
 }: {
   value: number;
   format?: "usd" | "num" | "usd-compact" | "x" | "pct";
+  /** Token the USD value maps to on-chain; enables the rails flip. */
+  chain?: "RLUSD" | "MXNB";
   className?: string;
 }) {
-  const v = useCountUp(value);
+  const { rails } = useRails();
+  const machine = rails && !!chain;
+  const target = machine && chain === "MXNB" ? value * 17.05 : value;
+  const v = useCountUp(target);
   let text: string;
-  switch (format) {
-    case "usd": text = usd(v); break;
-    case "usd-compact": text = usd(v, { compact: true }); break;
-    case "x": text = `${v.toFixed(1)}×`; break;
-    case "pct": text = `${v.toFixed(1)}%`; break;
-    default: text = num(Math.round(v));
+  if (machine) {
+    text = num(Math.round(v));
+  } else {
+    switch (format) {
+      case "usd": text = usd(v); break;
+      case "usd-compact": text = usd(v, { compact: true }); break;
+      case "x": text = `${v.toFixed(1)}×`; break;
+      case "pct": text = `${v.toFixed(1)}%`; break;
+      default: text = num(Math.round(v));
+    }
   }
-  return <span className={cn("tnum font-mono", className)}>{text}</span>;
+  return (
+    <span key={machine ? "m" : "h"} className={cn("tnum font-mono z-dissolve", machine && "text-z-blue", className)}>
+      {text}
+      {machine && <span className="ml-1.5 text-[0.5em] font-medium text-z-muted">{chain}</span>}
+    </span>
+  );
+}
+
+/**
+ * The core of the rails toggle: one fact, two languages. Renders `human` when the
+ * toggle is off and `chain` when it's on, dissolving between them in place.
+ */
+export function Dual({ human, chain, className }: { human: ReactNode; chain: ReactNode; className?: string }) {
+  const { rails } = useRails();
+  return (
+    <span key={rails ? "m" : "h"} className={cn("z-dissolve", className)}>
+      {rails ? chain : human}
+    </span>
+  );
+}
+
+/** Rails-only content — collapses to nothing when the toggle is off. */
+export function ChainOnly({ children, className }: { children: ReactNode; className?: string }) {
+  const { rails } = useRails();
+  if (!rails) return null;
+  return <span className={cn("z-dissolve", className)}>{children}</span>;
+}
+
+/** A mono explorer link to a transaction on XRPL Devnet. */
+export function HashLink({ hash, className }: { hash: string; className?: string }) {
+  return (
+    <a
+      href={txUrl(hash)}
+      target="_blank"
+      rel="noreferrer"
+      className={cn("inline-flex items-center gap-1 font-mono text-[11px] text-z-blue hover:underline", className)}
+    >
+      {shortHash(hash)} <ExternalLink className="size-2.5" />
+    </a>
+  );
+}
+
+/** A mono explorer link to an account on XRPL Devnet. */
+export function AddrLink({ addr, label, className }: { addr: string; label?: string; className?: string }) {
+  return (
+    <a
+      href={acctUrl(addr)}
+      target="_blank"
+      rel="noreferrer"
+      className={cn("inline-flex items-center gap-1 font-mono text-[11px] text-z-blue hover:underline", className)}
+    >
+      {label ? `${label} ` : ""}{shortAddr(addr)} <ExternalLink className="size-2.5" />
+    </a>
+  );
 }
 
 export function ProgressBar({

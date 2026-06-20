@@ -1,6 +1,6 @@
 import type { ApiInvoice } from "./data/api";
 
-export type RouteName = "overview" | "pipeline" | "risk" | "capital" | "flywheel" | "tenants" | "confirmations" | "integrations" | "agent" | "invoice" | "tenant" | "buyer";
+export type RouteName = "overview" | "pipeline" | "risk" | "capital" | "flywheel" | "yield" | "tenants" | "confirmations" | "integrations" | "agent" | "invoice" | "tenant" | "buyer";
 
 export interface Route {
   name: RouteName;
@@ -18,6 +18,7 @@ export const ROUTE_META: Record<RouteName, { title: string; sub: string }> = {
   risk: { title: "Risk & Portfolio", sub: "Concentration, expected loss and insurance coverage" },
   capital: { title: "Capital & Vault", sub: "The lending track — facility, vault headroom and net spread" },
   flywheel: { title: "Capital Flywheel", sub: "How capital cycles — vault, lending protocol and FX, end to end" },
+  yield: { title: "Zetlar Yield", sub: "The structured product — senior/junior tranches, leverage and the engine" },
   tenants: { title: "Tenants", sub: "All exporter accounts — exposure, status and impersonation" },
   confirmations: { title: "Confirmations", sub: "Outbox — signing requests sent to buyers and their banks" },
   integrations: { title: "Integrations", sub: "The connected ecosystem — rails, verification, accounting, insurance" },

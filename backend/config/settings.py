@@ -164,14 +164,23 @@ if RAILWAY_DOMAIN:
 SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 
 # --- XRPL ---------------------------------------------------------------------
-# Public Testnet endpoints by default. Never point at Mainnet with real funds
-# from a hackathon build. See docs/02-xrpl-primer.md and docs/07-security.md.
-XRPL_NETWORK = os.getenv("XRPL_NETWORK", "testnet")
-XRPL_JSON_RPC_URL = os.getenv("XRPL_JSON_RPC_URL", "https://s.altnet.rippletest.net:51234")
-XRPL_WS_URL = os.getenv("XRPL_WS_URL", "wss://s.altnet.rippletest.net:51233")
+# Default to DEVNET. The XLS-65 (Single-Asset Vault) and XLS-66 (Lending
+# Protocol) amendments this product is built on are live on Devnet — not yet on
+# Testnet/Mainnet. RLUSD is therefore simulated by a self-issued "USD" token.
+# Never point at Mainnet with real funds. See docs/02 and docs/07.
+XRPL_NETWORK = os.getenv("XRPL_NETWORK", "devnet")
+XRPL_JSON_RPC_URL = os.getenv("XRPL_JSON_RPC_URL", "https://s.devnet.rippletest.net:51234")
+XRPL_WS_URL = os.getenv("XRPL_WS_URL", "wss://s.devnet.rippletest.net:51233")
 
-# Demo stablecoin: a self-issued currency on Testnet standing in for RLUSD
-# (real RLUSD lives on Mainnet/Testnet; here we issue our own "USD" so invoices
-# are denominated in dollars, not XRP). 3-char code → no hex encoding needed.
+# Two self-issued demo tokens: USD (stand-in for RLUSD) and MXN (Mexican peso).
+# Both are 3-char codes → no 40-char hex encoding needed. FX between them is a
+# REAL on-chain AMM (see apps/xrpl_gateway/services.py). On Mainnet, USD maps to
+# RLUSD and MXN to a regulated MXN stablecoin.
 XRPL_STABLECOIN_CURRENCY = os.getenv("XRPL_STABLECOIN_CURRENCY", "USD")
-XRPL_EXPLORER_TX_BASE = os.getenv("XRPL_EXPLORER_TX_BASE", "https://testnet.xrpl.org/transactions/")
+XRPL_LOCAL_CURRENCY = os.getenv("XRPL_LOCAL_CURRENCY", "MXN")
+# Indicative USD→MXN rate used ONLY to seed the AMM pool (~market mid-2026).
+# The live rate the app shows is read back from the pool reserves on-chain.
+XRPL_FX_PEG = os.getenv("XRPL_FX_PEG", "18")
+
+XRPL_EXPLORER_TX_BASE = os.getenv("XRPL_EXPLORER_TX_BASE", "https://devnet.xrpl.org/transactions/")
+XRPL_EXPLORER_ACCOUNT_BASE = os.getenv("XRPL_EXPLORER_ACCOUNT_BASE", "https://devnet.xrpl.org/accounts/")

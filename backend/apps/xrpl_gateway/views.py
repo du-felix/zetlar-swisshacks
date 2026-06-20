@@ -12,13 +12,19 @@ caller. Seeds NEVER leave the server. Endpoints:
 """
 from decimal import Decimal, InvalidOperation
 
+from django.conf import settings
+from django.db.models import Sum
 from rest_framework import status
 from rest_framework.decorators import api_view
 from rest_framework.response import Response
 
+from apps.invoices.models import Invoice
+
 from . import services
-from .models import OnChainPayment, XrplWallet
+from .models import Lender, LendingPool, OnChainPayment, XrplWallet
 from .serializers import OnChainPaymentSerializer, XrplWalletSerializer
+
+BANK_FX_SPREAD = Decimal("0.03")  # typical all-in bank markup on a USD→MXN conversion
 
 
 @api_view(["GET"])
@@ -110,3 +116,178 @@ def send_payment(request):
         raw_result=result.raw,
     )
     return Response(OnChainPaymentSerializer(payment).data, status=status.HTTP_201_CREATED)
+
+
+# --- DeFi: liquidity pool + FX (read live from the ledger) ----------------------
+
+
+@api_view(["GET"])
+def pool_status(_request):
+    """Live state of the lender pool (XLS-65 vault), loan broker (XLS-66) and FX AMM."""
+    pool = LendingPool.current()
+    if not pool:
+        return Response({"seeded": False, "detail": "Run `python manage.py seed_demo`."})
+
+    usd = settings.XRPL_STABLECOIN_CURRENCY
+    mxn = settings.XRPL_LOCAL_CURRENCY
+    vault = services.vault_info(pool.vault_id) or {}
+    broker = services.loan_broker_info(pool.loan_broker_id) or {}
+    amm = services.amm_info(pool.issuer_address, usd, mxn) or {}
+
+    total = Decimal(vault.get("assets_total") or "0")
+    available = Decimal(vault.get("assets_available") or "0")
+    deployed = total - available
+    util = (deployed / total * 100).quantize(Decimal("0.1")) if total else Decimal("0")
+    cover = broker.get("CoverAvailable")
+    vault_account = (vault.get("raw") or {}).get("Account", "")
+
+    total_financed = Invoice.objects.filter(
+        status__in=[Invoice.Status.FINANCED, Invoice.Status.SETTLED]
+    ).aggregate(s=Sum("financed_amount"))["s"] or Decimal("0")
+    trading_fee = amm.get("trading_fee") or 0
+
+    return Response(
+        {
+            "seeded": True,
+            "network": settings.XRPL_NETWORK,
+            "asset_currency": usd,
+            "tvl": str(total),
+            "available": str(available),
+            "deployed": str(deployed),
+            "utilization_pct": str(util),
+            "cover_available": str(cover) if cover is not None else None,
+            "lenders": [
+                {"name": l.name, "address": l.address, "deposited": str(l.deposited)}
+                for l in Lender.objects.order_by("-deposited")
+            ],
+            "invoices_financed": Invoice.objects.filter(status=Invoice.Status.FINANCED).count(),
+            "invoices_settled": Invoice.objects.filter(status=Invoice.Status.SETTLED).count(),
+            "total_financed": str(total_financed),
+            "fx": {
+                "pair": f"{usd}/{mxn}",
+                "mid_price": amm.get("mid_price"),
+                "base_reserve": amm.get("base_reserve"),
+                "quote_reserve": amm.get("quote_reserve"),
+                "trading_fee_pct": str(Decimal(str(trading_fee)) / Decimal("1000")),
+            },
+            "ids": {
+                "vault_id": pool.vault_id,
+                "loan_broker_id": pool.loan_broker_id,
+                "issuer": pool.issuer_address,
+                "vault_account": vault_account,
+                "mm_account": pool.mm_address,
+            },
+            "explorer": {
+                "vault_account": f"{settings.XRPL_EXPLORER_ACCOUNT_BASE}{vault_account}",
+                "mm_account": f"{settings.XRPL_EXPLORER_ACCOUNT_BASE}{pool.mm_address}",
+            },
+        }
+    )
+
+
+@api_view(["GET"])
+def fx_quote(request):
+    """USD→MXN quote from the live AMM, contrasted with a typical bank rate."""
+    pool = LendingPool.current()
+    if not pool:
+        return Response({"detail": "Run `python manage.py seed_demo`."}, status=status.HTTP_503_SERVICE_UNAVAILABLE)
+
+    usd = settings.XRPL_STABLECOIN_CURRENCY
+    mxn = settings.XRPL_LOCAL_CURRENCY
+    amm = services.amm_info(pool.issuer_address, usd, mxn) or {}
+    mid = Decimal(amm.get("mid_price") or "0")
+    fee_pct = Decimal(str(amm.get("trading_fee") or 0)) / Decimal("100000")
+
+    try:
+        amount = Decimal(str(request.GET.get("usd", "10000")))
+    except (InvalidOperation, ValueError):
+        amount = Decimal("10000")
+
+    our_rate = (mid * (Decimal("1") - fee_pct)).quantize(Decimal("0.0001"))
+    bank_rate = (mid * (Decimal("1") - BANK_FX_SPREAD)).quantize(Decimal("0.0001"))
+    our_out = (amount * our_rate).quantize(Decimal("0.01"))
+    bank_out = (amount * bank_rate).quantize(Decimal("0.01"))
+    return Response(
+        {
+            "pair": f"{usd}/{mxn}",
+            "mid_price": str(mid),
+            "our_rate": str(our_rate),
+            "our_fee_pct": str((fee_pct * 100).quantize(Decimal("0.01"))),
+            "bank_rate": str(bank_rate),
+            "bank_spread_pct": str((BANK_FX_SPREAD * 100).quantize(Decimal("0.01"))),
+            "usd_in": str(amount),
+            "our_mxn_out": str(our_out),
+            "bank_mxn_out": str(bank_out),
+            "you_keep_extra_mxn": str((our_out - bank_out).quantize(Decimal("0.01"))),
+        }
+    )
+
+
+@api_view(["GET"])
+def credential_status(_request, address: str):
+    """
+    On-chain KYC check (XLS-70 Credentials): is `address` verified by the seeded
+    issuer? Returns {address, verified, type, issuer}. Read-only, no signing.
+    """
+    pool = LendingPool.current()
+    issuer_address = pool.issuer_address if pool else None
+    if not issuer_address:
+        try:
+            issuer_address = XrplWallet.objects.get(label="issuer").address
+        except XrplWallet.DoesNotExist:
+            return Response(
+                {"address": address, "verified": False, "type": "EXPORTER_KYC", "issuer": None},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+
+    result = services.has_credential(address, issuer_address)
+    return Response({"address": address, **result})
+
+
+@api_view(["POST"])
+def lender_deposit(request):
+    """
+    Add liquidity: faucet a new lender wallet, mint it USD, and deposit into the
+    vault (XLS-65). Demo-only convenience — real lenders bring their own RLUSD.
+    """
+    pool = LendingPool.current()
+    if not pool:
+        return Response({"detail": "Run `python manage.py seed_demo`."}, status=status.HTTP_503_SERVICE_UNAVAILABLE)
+
+    usd = settings.XRPL_STABLECOIN_CURRENCY
+    name = (request.data.get("name") or "New Lender").strip()[:120]
+    try:
+        amount = Decimal(str(request.data.get("amount", "50000")))
+    except (InvalidOperation, ValueError):
+        return Response({"detail": "amount must be numeric."}, status=status.HTTP_400_BAD_REQUEST)
+
+    try:
+        issuer = XrplWallet.objects.get(label="issuer")
+        funded = services.create_funded_wallet()
+        lender = XrplWallet.objects.create(
+            label=f"lender:{name}"[:100], address=funded.address, seed=funded.seed,
+            public_key=funded.public_key, network=settings.XRPL_NETWORK,
+        )
+        services.set_trust_line(lender.seed, usd, issuer.address)
+        services.send_iou(issuer.seed, lender.address, usd, issuer.address, str(amount))
+        dep = services.vault_deposit(lender.seed, pool.vault_id, usd, issuer.address, str(amount))
+        if not dep.validated or dep.engine_result != "tesSUCCESS":
+            return Response(
+                {"detail": f"Deposit not validated: {dep.engine_result}"},
+                status=status.HTTP_502_BAD_GATEWAY,
+            )
+        Lender.objects.create(name=name, address=lender.address, deposited=amount)
+        vault = services.vault_info(pool.vault_id) or {}
+    except Exception as exc:
+        return Response({"detail": f"Deposit failed: {exc}"}, status=status.HTTP_503_SERVICE_UNAVAILABLE)
+
+    return Response(
+        {
+            "name": name,
+            "deposited": str(amount),
+            "tx_hash": dep.tx_hash,
+            "explorer_url": f"{settings.XRPL_EXPLORER_TX_BASE}{dep.tx_hash}",
+            "tvl": vault.get("assets_total"),
+        },
+        status=status.HTTP_201_CREATED,
+    )

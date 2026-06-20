@@ -23,6 +23,46 @@ class XrplWallet(models.Model):
         return f"{self.label or 'wallet'} ({self.address[:8]}…)"
 
 
+class LendingPool(models.Model):
+    """
+    The demo's on-chain DeFi objects, created once at seed time:
+
+      * an XLS-65 Single-Asset Vault (the lender liquidity pool, holds USD)
+      * an XLS-66 Loan Broker attached to that vault (originates invoice advances)
+      * an AMM market-maker account providing USD/MXN FX liquidity
+
+    We persist their on-ledger ids/addresses so the API can read live state and
+    originate loans against them. One row = one protocol deployment.
+    """
+
+    vault_id = models.CharField(max_length=80)        # XLS-65 vault object id
+    loan_broker_id = models.CharField(max_length=80)  # XLS-66 loan-broker object id
+    asset_currency = models.CharField(max_length=20, default="USD")
+    issuer_address = models.CharField(max_length=64)  # the USD/MXN token issuer
+    broker_address = models.CharField(max_length=64)  # vault + loan-broker owner
+    mm_address = models.CharField(max_length=64, blank=True)  # AMM market maker
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    @classmethod
+    def current(cls):
+        return cls.objects.order_by("-created_at").first()
+
+    def __str__(self) -> str:
+        return f"LendingPool(vault={self.vault_id[:8]}…, broker={self.loan_broker_id[:8]}…)"
+
+
+class Lender(models.Model):
+    """A capital provider who has deposited the vault asset (USD) into the pool."""
+
+    name = models.CharField(max_length=120)
+    address = models.CharField(max_length=64)
+    deposited = models.DecimalField(max_digits=20, decimal_places=2, default=0)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self) -> str:
+        return f"{self.name} — {self.deposited} deposited"
+
+
 class OnChainPayment(models.Model):
     """A record of a Payment we submitted to the ledger (the settlement event)."""
 

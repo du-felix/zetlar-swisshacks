@@ -29,12 +29,22 @@ def env_list(key: str, default: str = "") -> list[str]:
 # --- Core ---------------------------------------------------------------------
 SECRET_KEY = os.getenv("DJANGO_SECRET_KEY", "dev-insecure-change-me")
 DEBUG = env_bool("DJANGO_DEBUG", True)
-ALLOWED_HOSTS = env_list("DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1,0.0.0.0")
+# Defaults trust local dev + our PaaS hosts (Django's leading-dot = subdomain
+# wildcard), so the API answers on Railway/Vercel/zetlar WITHOUT any env var.
+# `.railway.app` already matches `swisshacks-production.up.railway.app`.
+ALLOWED_HOSTS = env_list(
+    "DJANGO_ALLOWED_HOSTS",
+    "localhost,127.0.0.1,0.0.0.0,.railway.app,.zetlar.com,.vercel.app",
+)
 
 # Railway injects the service's public domain at runtime — trust it automatically.
 RAILWAY_DOMAIN = os.getenv("RAILWAY_PUBLIC_DOMAIN")
 if RAILWAY_DOMAIN:
     ALLOWED_HOSTS.append(RAILWAY_DOMAIN)
+
+# Nuclear escape hatch for fast iteration (Host-header checks off). Hackathon-safe.
+if env_bool("DJANGO_ALLOW_ALL_HOSTS", False):
+    ALLOWED_HOSTS = ["*"]
 
 INSTALLED_APPS = [
     "django.contrib.admin",
@@ -157,17 +167,27 @@ REST_FRAMEWORK = {
 }
 
 # --- CORS / CSRF / proxy ------------------------------------------------------
+# Defaults already cover local dev + our own zetlar domains, so the deployed app
+# works WITHOUT setting any env var. Override CORS_ALLOWED_ORIGINS to change them.
 CORS_ALLOWED_ORIGINS = env_list(
-    "CORS_ALLOWED_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173"
+    "CORS_ALLOWED_ORIGINS",
+    "http://localhost:5173,http://127.0.0.1:5173,"
+    "https://app.zetlar.com,https://zetlar.com,https://www.zetlar.com",
 )
-# Optional regex so every Vercel preview + prod URL is allowed without listing
-# each one, e.g. CORS_ALLOWED_ORIGIN_REGEX=^https://.*\.vercel\.app$
-_cors_regex = os.getenv("CORS_ALLOWED_ORIGIN_REGEX")
-if _cors_regex:
-    CORS_ALLOWED_ORIGIN_REGEXES = [_cors_regex]
+# Regex so every Vercel preview + prod URL is allowed without listing each one.
+# Defaults to *.vercel.app; override with CORS_ALLOWED_ORIGIN_REGEX.
+CORS_ALLOWED_ORIGIN_REGEXES = [
+    os.getenv("CORS_ALLOWED_ORIGIN_REGEX", r"^https://.*\.vercel\.app$")
+]
+# Escape hatch for fast iteration: CORS_ALLOW_ALL_ORIGINS=True allows any origin.
+# Safe here — the API uses no cookies/credentials (see frontend/src/lib/api.ts).
+CORS_ALLOW_ALL_ORIGINS = env_bool("CORS_ALLOW_ALL_ORIGINS", False)
 
-# Needed for the Django admin over HTTPS when DEBUG=False.
-CSRF_TRUSTED_ORIGINS = env_list("CSRF_TRUSTED_ORIGINS", "")
+# Trusted origins for unsafe methods over HTTPS (Django admin / any future cookies).
+CSRF_TRUSTED_ORIGINS = env_list(
+    "CSRF_TRUSTED_ORIGINS",
+    "https://app.zetlar.com,https://zetlar.com,https://www.zetlar.com",
+)
 if RAILWAY_DOMAIN:
     CSRF_TRUSTED_ORIGINS.append(f"https://{RAILWAY_DOMAIN}")
 

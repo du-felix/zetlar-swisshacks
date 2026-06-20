@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { agentStatus, type AgentStatus } from "@/dashboard/data/api";
 import { AgentPanel } from "@/components/AgentPanel";
+import { AgentPerformance } from "./AgentPerformance";
 
 /**
  * Operator-cockpit home for the autonomous underwriting agent.
@@ -28,16 +29,22 @@ export function Agent() {
     load();
   }, [load]);
 
+  const [perfKey, setPerfKey] = useState(0);
+
   return (
-    <AgentPanel
-      status={status}
-      loading={loading}
-      onRefresh={load}
-      onActed={() => {
-        // The agent funds invoices on-chain; refreshing status pulls the new
-        // decisions + stats. Pipeline/Overview re-fetch on next visit.
-        load();
-      }}
-    />
+    <div className="flex flex-col gap-6">
+      <AgentPanel
+        status={status}
+        loading={loading}
+        onRefresh={load}
+        onActed={() => {
+          // The agent funds invoices on-chain; refreshing status pulls the new
+          // decisions + stats, and re-mounts the performance view to reflect them.
+          load();
+          setPerfKey((k) => k + 1);
+        }}
+      />
+      <AgentPerformance key={perfKey} />
+    </div>
   );
 }

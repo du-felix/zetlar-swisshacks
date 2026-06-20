@@ -77,10 +77,26 @@ STRESS = BASE.copy(
     correlation=0.30,
 )
 
+# Realistic (research-calibrated, 2026): trade-credit insured (75% recovery on
+# covered loss), pricing power on no-alternative SMBs (5%/cycle spread, net of
+# dilution), low creditworthy-buyer default (0.6%) + dilution buffer, HONEST
+# single-corridor asset correlation (0.12 — concentrated MX->US shares one FX /
+# tariff regime), cheap senior funding, small holdback. Disciplined ~4x leverage.
+REALISTIC = BASE.copy(
+    recovery_rate=0.75,
+    spread_base=0.05,
+    default_prob=0.006,
+    correlation=0.12,
+    interest_rate=0.013,
+    advance_rate=0.97,
+    ltv=0.83,
+)
+
 PRESETS: Dict[str, TowerParams] = {
     "base": BASE,
     "conservative": CONSERVATIVE,
     "aggressive": AGGRESSIVE,
     "shrinking": SHRINKING,
     "stress": STRESS,
+    "realistic": REALISTIC,
 }

@@ -1,5 +1,6 @@
 # Deploy sync
 
-Marker file used to trigger a staging (Railway) redeploy.
+Marker used to trigger main (Vercel) and staging (Railway) deploys.
+Kept in sync across both branches.
 
-- last sync: 2026-06-20 (staging)
+- last sync: 2026-06-20 (reconciled)

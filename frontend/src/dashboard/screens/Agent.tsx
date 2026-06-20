@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { api, type AgentStatus } from "@/lib/api";
+import { agentStatus, type AgentStatus } from "@/dashboard/data/api";
 import { AgentPanel } from "@/components/AgentPanel";
 
 /**
@@ -16,7 +16,7 @@ export function Agent() {
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      setStatus(await api.agentStatus());
+      setStatus(await agentStatus());
     } catch {
       setStatus(null);
     } finally {

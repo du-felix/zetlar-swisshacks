@@ -6,6 +6,12 @@ import sys
 
 def main():
     os.environ.setdefault("DJANGO_SETTINGS_MODULE", "config.settings")
+    # Windows consoles default to cp1252, which crashes on the non-ASCII glyphs
+    # (→, ✓, …) our management commands print. Force UTF-8 so `seed_demo` et al.
+    # never die mid-run on a presenter's laptop.
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8")
     try:
         from django.core.management import execute_from_command_line
     except ImportError as exc:

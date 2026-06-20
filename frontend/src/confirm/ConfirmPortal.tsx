@@ -22,11 +22,12 @@ export function ConfirmPortal({ token }: { token: string }) {
     }
   }
 
-  if (error) return <div style={wrap}><h2>Confirmation</h2><p style={{ color: "#b3402f" }}>{error}</p></div>;
-  if (!doc) return <div style={wrap}>Loading…</div>;
+  if (error) return <div style={wrap}><ZetlarHeader /><h2>Confirmation</h2><p style={{ color: "#b3402f" }}>{error}</p></div>;
+  if (!doc) return <div style={wrap}><ZetlarHeader />Loading…</div>;
   if (done) {
     return (
       <div style={wrap}>
+        <ZetlarHeader />
         <h2>Thank you</h2>
         <p>Your response has been recorded ({done.replace(/_/g, " ")}).</p>
       </div>
@@ -37,6 +38,7 @@ export function ConfirmPortal({ token }: { token: string }) {
   const alreadySigned = doc.signed[doc.role];
   return (
     <div style={wrap}>
+      <ZetlarHeader />
       <h2>Receivable confirmation</h2>
       <p style={{ color: "#5b6478" }}>You are confirming as the <strong>{doc.role}</strong>.</p>
       <table style={{ width: "100%", borderCollapse: "collapse", margin: "16px 0" }}>
@@ -69,6 +71,25 @@ export function ConfirmPortal({ token }: { token: string }) {
           </div>
         </>
       )}
+    </div>
+  );
+}
+
+function ZetlarHeader() {
+  return (
+    <div style={{ display: "flex", alignItems: "center", gap: 9, marginBottom: 18 }}>
+      <svg width="28" height="28" viewBox="0 0 360 360" style={{ borderRadius: 7, display: "block" }} role="img" aria-label="Zetlar">
+        <rect x="6" y="6" width="348" height="348" rx="82" fill="#0C0E0B" stroke="#23271F" strokeWidth="2" />
+        <g transform="translate(32,98) scale(0.82)" fill="none" stroke="#F3F0E8" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M70 30 C52 30 54 48 54 64 C54 86 44 92 30 100 C44 108 54 114 54 136 C54 152 52 170 70 170" strokeWidth="12" />
+          <path d="M290 30 C308 30 306 48 306 64 C306 86 316 92 330 100 C316 108 306 114 306 136 C306 152 308 170 290 170" strokeWidth="12" />
+          <path d="M118 58 H238 L118 142 H238" strokeWidth="18" />
+        </g>
+        <path transform="translate(32,98) scale(0.82)" d="M112 100 H244" stroke="#0C0E0B" strokeWidth="13" fill="none" />
+      </svg>
+      <span style={{ fontSize: 17, fontWeight: 600, letterSpacing: "-0.01em", color: "#11140E" }}>
+        <span style={{ fontWeight: 700, color: "#0e9e7a" }}>{"{"}</span> zetlar <span style={{ fontWeight: 700, color: "#0e9e7a" }}>{"}"}</span>
+      </span>
     </div>
   );
 }

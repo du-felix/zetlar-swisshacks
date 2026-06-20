@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import hashlib
 import secrets
+from decimal import Decimal
 
 from django.db.models import Q
 from django.utils import timezone
@@ -21,14 +22,27 @@ from apps.xrpl_gateway.models import XrplWallet
 
 from .models import Invoice, InvoiceConfirmation
 
+# Tier pricing: a bank co-signature unlocks a higher advance. Buyer-only is less
+# hassle for the counterparties but advances less — the exporter trades effort
+# for cash when they choose the tier (see open_envelope's `mode`).
+BUYER_ONLY_ADVANCE_PENALTY = Decimal("0.10")  # buyer-only advances 10 pts less
+MIN_ADVANCE_RATE = Decimal("0.50")
+
 
 class ConfirmationError(Exception):
     """A confirmation precondition was not met (caller maps to 4xx)."""
 
 
-def build_document(invoice: Invoice) -> str:
+def build_document(
+    invoice: Invoice, mode: str = InvoiceConfirmation.Mode.BUYER_AND_BANK
+) -> str:
     """Canonical, fiat-only confirmation text. No blockchain references."""
     due = invoice.due_date.isoformat() if invoice.due_date else "on agreed terms"
+    bank_clause = (
+        " The buyer's bank co-signs to attest the payable is genuine."
+        if mode == InvoiceConfirmation.Mode.BUYER_AND_BANK
+        else ""
+    )
     return (
         "RECEIVABLE CONFIRMATION & NOTICE OF ASSIGNMENT\n"
         f"Invoice reference: {invoice.reference}\n"
@@ -39,29 +53,61 @@ def build_document(invoice: Invoice) -> str:
         "\n"
         "By signing, the buyer confirms this is a genuine payable they owe, and "
         "agrees that this receivable has been assigned to Float — so at maturity "
-        "the buyer will pay Float directly, not the seller. The buyer's bank "
-        "co-signs to attest the payable is genuine.\n"
+        "the buyer will pay Float directly, not the seller." + bank_clause + "\n"
     )
 
 
-def _document_hash(invoice: Invoice) -> str:
-    return hashlib.sha256(build_document(invoice).encode("utf-8")).hexdigest()
+def _document_hash(invoice: Invoice, mode: str) -> str:
+    return hashlib.sha256(build_document(invoice, mode).encode("utf-8")).hexdigest()
 
 
-def open_envelope(invoice: Invoice) -> InvoiceConfirmation:
+def effective_advance_rate(invoice: Invoice) -> Decimal:
     """
-    Create (or reuse) the confirmation envelope for an invoice. Idempotent: a
-    non-terminal envelope is returned as-is; a DECLINED/EXPIRED one is reset to
-    PENDING with fresh tokens so it can be re-sent.
+    The advance rate to actually fund, given the confirmation tier.
+
+    buyer+bank → the full underwritten rate; buyer-only → that minus a penalty
+    (floored), so adding the bank's signature visibly unlocks more cash. With no
+    confirmation yet, returns the underwritten rate unchanged.
     """
+    base = Decimal(str(invoice.advance_rate or 0))
+    conf = getattr(invoice, "confirmation", None)
+    if conf is not None and conf.mode == InvoiceConfirmation.Mode.BUYER_ONLY:
+        return max(MIN_ADVANCE_RATE, base - BUYER_ONLY_ADVANCE_PENALTY)
+    return base
+
+
+def open_envelope(
+    invoice: Invoice, mode: str = InvoiceConfirmation.Mode.BUYER_AND_BANK
+) -> InvoiceConfirmation:
+    """
+    Create (or reuse) the confirmation envelope for an invoice. The exporter
+    picks the ``mode`` (buyer-only vs buyer+bank). Idempotent: an in-progress
+    envelope is returned as-is; a still-PENDING one with no signatures can have
+    its mode switched; a DECLINED/EXPIRED one is reset to PENDING with fresh
+    tokens so it can be re-sent.
+    """
+    if mode not in InvoiceConfirmation.Mode.values:
+        raise ConfirmationError(f"Invalid confirmation mode: {mode}.")
+
     terminal = (InvoiceConfirmation.Status.DECLINED, InvoiceConfirmation.Status.EXPIRED)
     conf = getattr(invoice, "confirmation", None)
     if conf is not None and conf.status not in terminal:
+        # Allow switching the tier while still pending and unsigned.
+        if (
+            conf.status == InvoiceConfirmation.Status.PENDING
+            and not conf.buyer_signed_at
+            and not conf.bank_signed_at
+            and conf.mode != mode
+        ):
+            conf.mode = mode
+            conf.document_hash = _document_hash(invoice, mode)
+            conf.save(update_fields=["mode", "document_hash", "updated_at"])
         return conf
 
     fields = dict(
         status=InvoiceConfirmation.Status.PENDING,
-        document_hash=_document_hash(invoice),
+        mode=mode,
+        document_hash=_document_hash(invoice, mode),
         buyer_token=secrets.token_urlsafe(32),
         bank_token=secrets.token_urlsafe(32),
         credential_type=f"INVOICE_CONFIRMED_{invoice.reference}"[:64],
@@ -120,12 +166,13 @@ def sign(token: str, signer_name: str, decision: str = "sign") -> tuple["Invoice
 
     conf.status = (
         InvoiceConfirmation.Status.CONFIRMED
-        if conf.both_signed
+        if conf.is_complete
         else InvoiceConfirmation.Status.PARTIALLY_SIGNED
     )
     conf.save()
 
-    if conf.status == InvoiceConfirmation.Status.CONFIRMED:
+    # Only the buyer+bank tier carries a bank attestation worth anchoring on-chain.
+    if conf.status == InvoiceConfirmation.Status.CONFIRMED and conf.bank_required:
         _anchor_on_chain(conf)
     return conf, role
 

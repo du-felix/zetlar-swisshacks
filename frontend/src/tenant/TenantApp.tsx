@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { CreditCard, FileText, Home as HomeIcon, LogOut, Plug } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { BoltMark } from "../dashboard/components/Brand";
+import { BoltMark, Wordmark } from "../dashboard/components/Brand";
 import { getTenant } from "../dashboard/data/mock";
 import { LangProvider, useLang } from "./i18n";
 import { Home } from "./screens/Home";
@@ -104,9 +104,8 @@ function Shell({ tenantId, impersonating, onExitImpersonation, onLogout }: Props
         {/* main */}
         <div className="min-w-0 flex-1">
           <header className="sticky top-0 z-10 flex items-center gap-3 border-b border-bank-line bg-bank-bg/85 px-6 py-3.5 backdrop-blur">
-            <div className="flex items-center gap-2.5 md:hidden">
-              <BoltMark className="size-7" />
-              <span className="font-serif text-[17px] font-medium text-bank-ink">zetlar</span>
+            <div className="flex items-center md:hidden">
+              <Wordmark className="text-[19px]" />
             </div>
             <div className="hidden min-w-0 flex-1 md:block">
               <div className="truncate font-serif text-[17px] font-medium text-bank-ink">{tenant.name}</div>

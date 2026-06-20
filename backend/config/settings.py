@@ -155,6 +155,44 @@ STORAGES = {
     "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
     "staticfiles": {"BACKEND": "whitenoise.storage.CompressedStaticFilesStorage"},
 }
+
+# --- Uploaded document storage (Supabase Storage — S3-compatible) -------------
+# KYC documents upload here. The bucket is PUBLIC: uploads use the S3 keys, but
+# reads are plain public URLs (no signed-token expiry) — simplest path for the
+# demo. With no keys set (local dev) files fall back to disk under MEDIA_ROOT.
+MEDIA_URL = "/media/"
+MEDIA_ROOT = BASE_DIR / "media"
+
+AWS_S3_ENDPOINT_URL = os.getenv(
+    "AWS_S3_ENDPOINT_URL",
+    "https://oclvfwqhzvwsxvjybmni.storage.supabase.co/storage/v1/s3",
+)
+AWS_S3_REGION_NAME = os.getenv("AWS_S3_REGION_NAME", "eu-west-1")
+AWS_STORAGE_BUCKET_NAME = os.getenv("AWS_STORAGE_BUCKET_NAME", "zetlar")
+AWS_ACCESS_KEY_ID = os.getenv("AWS_ACCESS_KEY_ID", "")
+AWS_SECRET_ACCESS_KEY = os.getenv("AWS_SECRET_ACCESS_KEY", "")
+# Public read path: https://<project>.supabase.co/storage/v1/object/public/<bucket>/<key>
+AWS_S3_CUSTOM_DOMAIN = os.getenv(
+    "AWS_S3_CUSTOM_DOMAIN",
+    f"oclvfwqhzvwsxvjybmni.supabase.co/storage/v1/object/public/{AWS_STORAGE_BUCKET_NAME}",
+)
+
+if AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY:
+    STORAGES["default"] = {
+        "BACKEND": "storages.backends.s3.S3Storage",
+        "OPTIONS": {
+            "bucket_name": AWS_STORAGE_BUCKET_NAME,
+            "endpoint_url": AWS_S3_ENDPOINT_URL,
+            "region_name": AWS_S3_REGION_NAME,
+            "addressing_style": "path",       # Supabase requires path-style addressing
+            "signature_version": "s3v4",
+            "file_overwrite": False,
+            "default_acl": None,
+            "querystring_auth": False,        # public bucket → plain public URLs, no token
+            "custom_domain": AWS_S3_CUSTOM_DOMAIN,  # serve via Supabase public object path
+        },
+    }
+
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 # --- Django REST Framework ----------------------------------------------------
@@ -217,3 +255,11 @@ XRPL_FX_PEG = os.getenv("XRPL_FX_PEG", "18")
 
 XRPL_EXPLORER_TX_BASE = os.getenv("XRPL_EXPLORER_TX_BASE", "https://devnet.xrpl.org/transactions/")
 XRPL_EXPLORER_ACCOUNT_BASE = os.getenv("XRPL_EXPLORER_ACCOUNT_BASE", "https://devnet.xrpl.org/accounts/")
+
+# Symmetric key that encrypts the business records we anchor on-chain — an
+# exporter's credit history, the invoice, the financing contract. The ledger
+# entry is public and permanent (anyone can prove it exists and verify its
+# integrity hash); only holders of this key can decrypt the contents. The Devnet
+# default is fine for the demo — set a real secret in the environment for
+# anything shared, and hold it in a KMS/HSM on Mainnet. See apps/xrpl_gateway/crypto.py.
+PLATFORM_DATA_KEY = os.getenv("PLATFORM_DATA_KEY", "float-devnet-platform-key-change-me")

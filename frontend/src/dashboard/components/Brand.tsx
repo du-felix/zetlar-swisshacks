@@ -1,26 +1,30 @@
 import { cn } from "@/lib/utils";
 
 /**
- * The real zetlar mark — the bolt-Z glyph from the brand favicon, recolored to
- * the royal-blue accent so it blends into the JB palette. Single-color, flat.
+ * The Zetlar mark — the brace-flanked "Z" set in an ink app-icon tile.
+ * Self-contained (carries its own background) so it reads on light or dark.
+ * Use this where space is tight (collapsed rails, favicons, avatars).
  */
 export function BoltMark({ className }: { className?: string }) {
   return (
     <svg
-      viewBox="0 0 48 46"
-      className={cn("inline-block shrink-0 text-z-blue", className)}
-      fill="none"
+      viewBox="0 0 360 360"
+      className={cn("block", className)}
       role="img"
-      aria-label="zetlar"
+      aria-label="Zetlar"
     >
-      <path
-        fill="currentColor"
-        d="M25.946 44.938c-.664.845-2.021.375-2.021-.698V33.937a2.26 2.26 0 0 0-2.262-2.262H10.287c-.92 0-1.456-1.04-.92-1.788l7.48-10.471c1.07-1.497 0-3.578-1.842-3.578H1.237c-.92 0-1.456-1.04-.92-1.788L10.013.474c.214-.297.556-.474.92-.474h28.894c.92 0 1.456 1.04.92 1.788l-7.48 10.471c-1.07 1.498 0 3.579 1.842 3.579h11.377c.943 0 1.473 1.088.89 1.83L25.947 44.94z"
-      />
+      <rect x="6" y="6" width="348" height="348" rx="82" fill="#0C0E0B" stroke="#23271F" strokeWidth="2" />
+      <g transform="translate(32,98) scale(0.82)" fill="none" stroke="#F3F0E8" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M70 30 C52 30 54 48 54 64 C54 86 44 92 30 100 C44 108 54 114 54 136 C54 152 52 170 70 170" strokeWidth="12" />
+        <path d="M290 30 C308 30 306 48 306 64 C306 86 316 92 330 100 C316 108 306 114 306 136 C306 152 308 170 290 170" strokeWidth="12" />
+        <path d="M118 58 H238 L118 142 H238" strokeWidth="18" />
+      </g>
+      <path transform="translate(32,98) scale(0.82)" d="M112 100 H244" stroke="#0C0E0B" strokeWidth="13" fill="none" />
     </svg>
   );
 }
 
+/** The full brand wordmark — "{ zetlar }", no icon tile. Use where there's room. */
 export function Wordmark({
   className,
   tone = "ink",
@@ -29,16 +33,16 @@ export function Wordmark({
   tone?: "ink" | "light";
 }) {
   return (
-    <div className={cn("flex items-center gap-2.5", className)}>
-      <BoltMark className="size-7" />
-      <span
-        className={cn(
-          "font-serif text-[20px] font-medium tracking-tight",
-          tone === "light" ? "text-white" : "text-z-ink",
-        )}
-      >
-        zetlar
-      </span>
-    </div>
+    <span
+      className={cn(
+        "inline-flex items-baseline gap-1 text-[26px] font-bold lowercase tracking-tight",
+        tone === "light" ? "text-white" : "text-z-ink",
+        className,
+      )}
+    >
+      <span className="text-z-mint">{"{"}</span>
+      zetlar
+      <span className="text-z-mint">{"}"}</span>
+    </span>
   );
 }

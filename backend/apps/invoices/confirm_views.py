@@ -35,6 +35,8 @@ def confirm_detail(request, token):
     return Response({
         "role": _role(conf, token),
         "status": conf.status,
+        "mode": conf.mode,
+        "bank_required": conf.bank_required,
         "signed": _signed(conf),
         "document": {
             "reference": inv.reference,
@@ -43,7 +45,7 @@ def confirm_detail(request, token):
             "amount": str(inv.amount),
             "currency": inv.currency,
             "due_date": inv.due_date.isoformat() if inv.due_date else None,
-            "text": confirmation.build_document(inv),
+            "text": confirmation.build_document(inv, conf.mode),
         },
     })
 

@@ -1,6 +1,6 @@
 import { Bot, Building2, Landmark, LayoutDashboard, LogOut, Plug, ShieldAlert, Workflow } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { BoltMark } from "./Brand";
+import { BoltMark, Wordmark } from "./Brand";
 import type { RouteName } from "../routes";
 
 const NAV: { key: RouteName; label: string; icon: typeof LayoutDashboard; hint: string }[] = [
@@ -25,16 +25,17 @@ export function Sidebar({
   return (
     <aside className="group/sb sticky top-0 z-40 hidden h-screen w-[68px] shrink-0 lg:block">
       <div className="absolute inset-y-0 left-0 flex w-[68px] flex-col overflow-hidden border-r border-white/5 bg-z-navy py-6 text-white transition-[width] duration-200 ease-out group-hover/sb:w-[238px] group-hover/sb:shadow-2xl">
-        <div className="flex items-center gap-3 pl-[19px] pr-3">
-          <BoltMark className="size-[30px] shrink-0" />
-          <span className="whitespace-nowrap font-serif text-[19px] font-medium tracking-tight text-white opacity-0 transition-opacity duration-150 group-hover/sb:opacity-100">
-            zetlar
-          </span>
+        {/* one logo per state: { Z } mark collapsed, { zetlar } wordmark expanded */}
+        <div className="flex items-center pl-[18px] pr-3">
+          <BoltMark className="size-8 shrink-0 group-hover/sb:hidden" />
+          <Wordmark tone="light" className="hidden whitespace-nowrap text-[20px] group-hover/sb:inline-flex" />
         </div>
 
         <nav className="mt-8 flex flex-1 flex-col gap-1 px-3">
           {NAV.map((item) => {
-            const isActive = active === item.key || (active === "invoice" && item.key === "pipeline");
+            const isActive =
+              active === item.key ||
+              (active === "invoice" && item.key === "pipeline");
             const Icon = item.icon;
             return (
               <button

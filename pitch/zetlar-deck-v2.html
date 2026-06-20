@@ -1,0 +1,527 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>Zetlar — Pitch (visual)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#fcfcfd; --bg2:#f5f7fb; --ink:#0c1322; --ink2:#586173; --ink3:#9aa2b1;
+  --line:#e6e8ee; --card:#ffffff;
+  --brand:#2f54eb; --brand-s:#eaeefe; --brand-b:#cdd9fb; --cash:#0fb981; --cash-s:#e3f7f0; --cash-b:#bfe9d8;
+  --gap:#f0476b; --gap-s:#fde7ec; --amber:#e8920c; --amber-s:#fdf1dc; --amber-b:#f6d79a; --violet:#7c5cfc; --violet-b:#d8cdfd;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{background:#0a0a0a;display:flex;align-items:center;justify-content:center;min-height:100vh;overflow:hidden;
+  font-family:'Inter',system-ui,sans-serif;color:var(--ink)}
+#stage{position:relative;width:1280px;height:720px;border-radius:8px;overflow:hidden;
+  box-shadow:0 30px 90px rgba(0,0,0,.5);transform-origin:center}
+.slide{position:absolute;inset:0;padding:60px 72px;display:none;flex-direction:column;background:var(--bg)}
+.slide.active{display:flex}
+.slide.warm{background:var(--bg2)}
+.slide.tint{background:radial-gradient(120% 120% at 100% -10%, #eef2ff 0%, #fcfcfd 52%)}
+
+.eyebrow{font-family:'JetBrains Mono',monospace;font-size:13px;letter-spacing:.22em;text-transform:uppercase;
+  color:var(--brand);font-weight:600;display:flex;align-items:center;gap:10px}
+.eyebrow .num{color:var(--ink3)}
+h1{font-family:'Space Grotesk',sans-serif;font-weight:700;letter-spacing:-.02em;line-height:1.04;font-size:44px;margin-top:12px}
+h1 .hl{color:var(--brand)} h1 .cash{color:var(--cash)} h1 .gap{color:var(--gap)}
+.lead{font-size:18.5px;line-height:1.45;color:var(--ink2);max-width:900px;margin-top:11px;font-weight:400}
+.body-area{flex:1;display:flex;flex-direction:column;justify-content:center;min-height:0}
+
+.foot{position:absolute;left:72px;right:72px;bottom:24px;display:flex;justify-content:space-between;align-items:center;
+  font-family:'JetBrains Mono',monospace;font-size:12px;letter-spacing:.06em;color:var(--ink3)}
+.foot .b{color:var(--ink);font-weight:700}
+.brandmark{display:inline-flex;align-items:center;gap:8px;font-family:'Space Grotesk';font-weight:700}
+.logo{width:22px;height:22px;border-radius:6px;background:var(--brand);color:#fff;display:inline-flex;align-items:center;justify-content:center;font-size:14px;font-weight:700;position:relative}
+.logo::after{content:"";position:absolute;left:5px;bottom:5px;width:8px;height:2px;background:var(--amber);border-radius:2px;transform:rotate(-15deg)}
+
+.tag{display:inline-flex;align-items:center;gap:7px;border-radius:999px;padding:6px 13px;font-family:'JetBrains Mono';font-size:12px;letter-spacing:.04em;font-weight:500;border:1px solid var(--line);background:var(--card);color:var(--ink2)}
+.tag .dot{width:7px;height:7px;border-radius:50%}
+.dot.cash{background:var(--cash)} .dot.brand{background:var(--brand)} .dot.amber{background:var(--amber)}
+.legend{display:flex;gap:18px;font-family:'JetBrains Mono';font-size:12.5px;color:var(--ink2);flex-wrap:wrap}
+.legend span{display:inline-flex;align-items:center;gap:7px}
+.swatch{width:11px;height:11px;border-radius:3px}
+svg{display:block;overflow:visible} .mono{font-family:'JetBrains Mono',monospace}
+
+.title-top{display:flex;justify-content:space-between;align-items:center}
+.title-top .brandmark{font-size:24px}.title-top .logo{width:38px;height:38px;font-size:22px;border-radius:10px}
+.kick{font-family:'JetBrains Mono';font-size:13px;letter-spacing:.1em;color:var(--ink3)}
+h1.hero{font-size:68px;line-height:1.0;margin-top:0}
+
+.two{display:grid;grid-template-columns:1.15fr .85fr;gap:40px;align-items:center;height:100%}
+.pillars{display:flex;flex-direction:column;gap:14px}
+.pillar{display:flex;gap:14px;align-items:flex-start}
+.pillar .pic{width:38px;height:38px;border-radius:10px;flex:none;display:flex;align-items:center;justify-content:center;background:var(--brand-s)}
+.pillar h4{font-family:'Space Grotesk';font-weight:600;font-size:17px}
+.pillar p{font-size:14px;color:var(--ink2);margin-top:3px;line-height:1.4}
+
+.acards{display:grid;grid-template-columns:1fr 1fr 1fr;gap:18px}
+.acard{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:24px}
+.acard.accent{background:var(--brand-s);border-color:var(--brand-b)}
+.acard h4{font-family:'Space Grotesk';font-weight:700;font-size:20px}
+.acard.accent h4{color:var(--brand)}
+.acard .l{font-family:'JetBrains Mono';font-size:12px;color:var(--ink3);letter-spacing:.05em;margin-top:2px}
+.acard.accent .l{color:var(--brand)}
+.acard p{font-size:14px;color:var(--ink2);margin-top:12px;line-height:1.5}
+.note{font-size:17px;line-height:1.4;font-weight:500} .note .g{color:#0a8f63} .note .b{color:var(--brand)} .note .r{color:var(--gap)}
+.aic{width:42px;height:42px;border-radius:11px;display:flex;align-items:center;justify-content:center;background:var(--brand-s);margin-bottom:14px}
+.reciprocity{margin-top:24px;background:var(--cash-s);border:1px solid var(--cash-b);border-radius:14px;padding:18px 24px;font-size:17px;line-height:1.45;color:var(--ink)}
+.reciprocity b{color:#0a8f63}
+.photo{width:820px;max-width:100%;height:298px;border-radius:20px;overflow:hidden;position:relative;border:1px solid var(--line);margin:0 auto}
+.photo img{width:100%;height:100%;object-fit:cover;display:block}
+.photo-ph{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;color:var(--ink3);border:2px dashed var(--brand-b);border-radius:20px;font-family:'JetBrains Mono';font-size:14px;background:repeating-linear-gradient(45deg,#fbfbfd,#fbfbfd 12px,#f3f5fb 12px,#f3f5fb 24px)}
+.photo-ph b{color:var(--brand)}
+.namechips{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:18px}
+.namechip{font-family:'JetBrains Mono';font-size:13px;color:var(--ink2);border:1px solid var(--line);background:#fff;border-radius:999px;padding:7px 16px}
+
+.bignum{font-family:'Space Grotesk';font-weight:700;letter-spacing:-.02em;line-height:1}
+.statblock .lab{font-family:'JetBrains Mono';font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--ink2)}
+.statblock .cap{font-size:14.5px;color:var(--ink2);line-height:1.5;margin-top:12px}
+
+.rtbl{width:100%;border-collapse:collapse}
+.rtbl th{font-family:'JetBrains Mono';font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--ink3);font-weight:500;text-align:right;padding:8px 10px}
+.rtbl th.lbl,.rtbl td.lbl{text-align:left}
+.rtbl td{padding:15px 10px;border-top:1px solid var(--line);text-align:right;font-family:'Space Grotesk';font-weight:700;font-size:23px}
+.rtbl td.lbl{font-family:'Inter';font-size:15px;font-weight:700;color:var(--ink)}
+.rtbl td.lbl span{display:block;font-family:'JetBrains Mono';font-size:12px;font-weight:500;color:var(--ink3)}
+.rtbl .pos{color:#0a8f63} .rtbl .neg{color:var(--gap)} .rtbl .mut{color:var(--ink3);font-family:'JetBrains Mono';font-size:15px;font-weight:500}
+
+.figwrap{flex:1;display:flex;align-items:center;justify-content:center;min-height:0;margin-top:6px}
+.figwrap img{max-width:100%;max-height:430px;object-fit:contain;display:block}
+.figcap{font-size:14.5px;color:var(--ink2);line-height:1.45;margin-top:10px;max-width:1040px} .figcap b{color:var(--ink)}
+
+#hud{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);z-index:50;display:flex;gap:12px;align-items:center;font-family:'JetBrains Mono';font-size:12px;color:#8b96ab;background:rgba(10,15,31,.85);border:1px solid #222c44;border-radius:999px;padding:7px 14px}
+#hud button{background:none;border:none;color:#cdd5e3;cursor:pointer;font-size:15px}#hud button:hover,.mode:hover{color:#7e9bff}.mode{cursor:pointer}
+.hint{position:fixed;top:14px;left:50%;transform:translateX(-50%);z-index:50;font-family:'JetBrains Mono';font-size:11px;color:#566}
+
+@media print{
+  @page{size:1280px 720px;margin:0}
+  html,body{height:auto;display:block;background:#fff;overflow:visible}
+  #hud,.hint{display:none}
+  #stage{width:1280px;height:auto;overflow:visible;box-shadow:none;border-radius:0;transform:none!important}
+  .slide{display:flex!important;position:relative;inset:auto;width:1280px;height:720px;overflow:hidden;page-break-after:always;break-after:page;outline:18px solid var(--bg)}
+  .slide.warm{outline-color:var(--bg2)} .slide.tint{outline-color:#fcfcfd}
+  .slide:last-child{page-break-after:auto}
+}
+</style>
+</head>
+<body>
+<div class="hint">← →  navigate  ·  P = print/all view</div>
+<div id="stage">
+
+<!-- 1 · TITLE -->
+<section class="slide tint active" data-n="title">
+  <div class="title-top">
+    <div class="brandmark"><span class="logo">z</span>zetlar</div>
+    <div class="kick">SwissHacks 2026 · Ripple Challenge</div>
+  </div>
+  <div class="body-area" style="justify-content:center">
+    <div class="eyebrow">On-chain structured private credit</div>
+    <h1 class="hero" style="margin-top:18px">Mexican invoices,<br>structured into <span class="hl">institutional yield</span>.</h1>
+    <p class="lead" style="font-size:21px;margin-top:20px">We originate trade receivables from Mexican exporters, then leverage them into a tranched credit product on XRPL — priced by risk data only an originator can see.</p>
+    <div style="display:flex;gap:12px;margin-top:28px;flex-wrap:wrap">
+      <span class="tag"><span class="dot cash"></span>Originate the asset</span>
+      <span class="tag"><span class="dot brand"></span>Leverage on XRPL</span>
+      <span class="tag"><span class="dot amber"></span>Price the risk</span>
+    </div>
+  </div>
+</section>
+
+<!-- 2 · OPPORTUNITY -->
+<section class="slide" data-n="opportunity">
+  <div class="eyebrow"><span class="num">01</span> The opportunity</div>
+  <h1>A real yield, <span class="gap">locked away</span></h1>
+  <p class="lead">Mexican exporters ship to creditworthy US buyers, then wait 90 days to be paid. Financing that gap is a high-return, short-duration asset — but institutions can't touch it. They can't originate it, and can't price the default risk of a thin-file Mexican supplier.</p>
+  <div class="body-area">
+    <div class="two" style="grid-template-columns:1fr 1fr;gap:56px">
+      <div class="statblock">
+        <div class="lab" style="color:#0a8f63">The asset</div>
+        <div class="bignum" style="font-size:64px;margin-top:14px">~3%<span style="font-size:22px;color:var(--ink2);font-weight:500"> / 90-day cycle</span></div>
+        <p class="cap">Gross spread on a self-liquidating receivable — a short-duration claim on a US buyer, government-verified via CFDI. Low-teens unlevered, before any leverage.</p>
+      </div>
+      <div class="statblock">
+        <div class="lab">Why it stays cheap</div>
+        <div style="display:flex;align-items:center;gap:22px;margin-top:14px">
+          <div id="dotgrid" style="display:grid;grid-template-columns:repeat(10,1fr);gap:5px;width:170px;flex:none"></div>
+          <div><div class="bignum gap" style="font-size:40px;color:var(--gap)">4.4%</div><div class="mono" style="font-size:12px;color:var(--ink3);margin-top:4px">of MX SMBs get bank credit</div></div>
+        </div>
+        <p class="cap">Banks won't originate it; institutions can't price it. The supply is enormous and underbanked — and whoever can underwrite it owns the spread.</p>
+      </div>
+    </div>
+  </div>
+  <div class="foot"><span class="b">zetlar</span><span>SwissHacks 2026 · Ripple Challenge</span><span class="mono">02 / 17</span></div>
+</section>
+
+<!-- 3 · WHY NOW -->
+<section class="slide" data-n="whynow">
+  <div class="eyebrow"><span class="num">02</span> Why now</div>
+  <h1>Two tailwinds just collided</h1>
+  <p class="lead">Nearshoring is flooding the corridor with receivables — and the on-chain rail to tranche and finance them just shipped.</p>
+  <div class="body-area">
+    <div class="two" style="grid-template-columns:1.25fr .75fr;gap:48px">
+      <div>
+        <svg viewBox="0 0 600 300" width="100%" height="300">
+          <g stroke="#e6e8ee" stroke-width="1"><line x1="60" y1="30" x2="540" y2="30"/><line x1="60" y1="110" x2="540" y2="110"/><line x1="60" y1="190" x2="540" y2="190"/><line x1="60" y1="270" x2="540" y2="270"/></g>
+          <text x="52" y="34" text-anchor="end" fill="#9aa2b1" class="mono" font-size="11">$900B</text>
+          <text x="52" y="274" text-anchor="end" fill="#9aa2b1" class="mono" font-size="11">$0</text>
+          <text x="60" y="292" fill="#9aa2b1" class="mono" font-size="11">2018</text>
+          <text x="540" y="292" text-anchor="end" fill="#9aa2b1" class="mono" font-size="11">2025</text>
+          <line x1="402.9" y1="40" x2="402.9" y2="270" stroke="#0fb981" stroke-width="1.5" stroke-dasharray="3 3" opacity=".6"/>
+          <text x="402.9" y="34" text-anchor="middle" fill="#0a8f63" class="mono" font-size="11" font-weight="700">#1 since 2023</text>
+          <polyline fill="none" stroke="#c3c9d4" stroke-width="2.5" points="60,94.3 128.6,121.2 197.1,120.7 265.7,94.8 334.3,85.7 402.9,116.7 471.4,114.8 540,159.3"/>
+          <text x="546" y="163" fill="#9aa2b1" class="mono" font-size="12">China</text>
+          <polyline fill="none" stroke="#a9b0bd" stroke-width="2.5" points="60,105.5 128.6,106.5 197.1,130 265.7,93 334.3,58.5 402.9,63.6 471.4,66.8 540,79.9"/>
+          <text x="546" y="84" fill="#9aa2b1" class="mono" font-size="12">Canada</text>
+          <polyline fill="none" stroke="#2f54eb" stroke-width="3.5" points="60,106.8 128.6,106 197.1,126.5 265.7,93.7 334.3,62.3 402.9,57.2 471.4,46 540,37.5"/>
+          <circle cx="540" cy="37.5" r="5" fill="#2f54eb"/>
+          <text x="538" y="28" text-anchor="end" fill="#2f54eb" class="mono" font-size="13" font-weight="700">Mexico · $872B</text>
+        </svg>
+        <p style="font-size:13px;color:var(--ink3);font-family:'JetBrains Mono';margin-top:2px">US two-way goods trade · US Census Bureau</p>
+      </div>
+      <div class="acard accent" style="height:100%;display:flex;flex-direction:column;justify-content:center">
+        <div class="tag" style="align-self:flex-start;background:#fff;border-color:var(--brand-b);color:var(--brand)"><span class="dot brand"></span>Jun 11, 2026</div>
+        <p style="font-size:18px;line-height:1.45;margin-top:16px;color:var(--ink)">Ripple + Bitso put <b>RLUSD</b> and <b>MXNB</b> on the XRPL Permissioned DEX — with a vault, a lending protocol and an AMM.</p>
+        <p style="font-size:14.5px;color:var(--ink2);margin-top:8px">The exact DeFi primitives to <b>tranche and lever</b> credit on-chain. No other chain has them for this corridor.</p>
+      </div>
+    </div>
+  </div>
+  <div class="foot"><span class="b">zetlar</span><span>SwissHacks 2026 · Ripple Challenge</span><span class="mono">03 / 17</span></div>
+</section>
+
+<!-- 4 · THE PRODUCT -->
+<section class="slide" data-n="product">
+  <div class="eyebrow"><span class="num">03</span> The product</div>
+  <h1>One slice of equity, a <span class="hl">tower</span> of receivables</h1>
+  <p class="lead">Buy a discounted invoice. Re-pledge it, borrow, and buy the next. A thin equity base controls a tall stack of receivables and the spreads compound — then we tranche it for institutions.</p>
+  <div class="body-area">
+    <div class="two" style="grid-template-columns:1fr 1.05fr;gap:44px">
+      <svg viewBox="0 0 460 330" width="100%" height="330">
+        <path d="M44,52 q-8,0 -8,8 v110 q0,8 -8,8 q8,0 8,8 v110 q0,8 8,8" fill="none" stroke="#9aa2b1" stroke-width="1.5"/>
+        <text x="18" y="190" fill="#586173" class="mono" font-size="12" font-weight="700" transform="rotate(-90 18 190)" text-anchor="middle">the book ≈ 6×</text>
+        <g font-family="JetBrains Mono" font-size="12">
+          <rect x="70" y="52" width="220" height="36" rx="8" fill="#fff" stroke="#cdd9fb" stroke-width="1.5"/><text x="180" y="75" text-anchor="middle" fill="#586173">receivable · rung 5</text>
+          <rect x="70" y="98" width="220" height="36" rx="8" fill="#fff" stroke="#cdd9fb" stroke-width="1.5"/><text x="180" y="121" text-anchor="middle" fill="#586173">receivable · rung 4</text>
+          <rect x="70" y="144" width="220" height="36" rx="8" fill="#fff" stroke="#cdd9fb" stroke-width="1.5"/><text x="180" y="167" text-anchor="middle" fill="#586173">receivable · rung 3</text>
+          <rect x="70" y="190" width="220" height="36" rx="8" fill="#fff" stroke="#cdd9fb" stroke-width="1.5"/><text x="180" y="213" text-anchor="middle" fill="#586173">receivable · rung 2</text>
+          <rect x="70" y="236" width="220" height="36" rx="8" fill="#fff" stroke="#cdd9fb" stroke-width="1.5"/><text x="180" y="259" text-anchor="middle" fill="#586173">receivable · rung 1</text>
+        </g>
+        <rect x="96" y="286" width="168" height="28" rx="7" fill="#0fb981"/><text x="180" y="305" text-anchor="middle" fill="#fff" class="mono" font-size="12" font-weight="700">your equity · 1×</text>
+        <g stroke="#2f54eb" stroke-width="1.6" fill="none">
+          <path d="M300,254 C326,254 326,208 302,208" marker-end="url(#au)"/>
+          <path d="M300,208 C326,208 326,162 302,162" marker-end="url(#au)"/>
+          <path d="M300,162 C326,162 326,116 302,116" marker-end="url(#au)"/>
+          <path d="M300,116 C326,116 326,70 302,70" marker-end="url(#au)"/>
+        </g>
+        <defs><marker id="au" markerWidth="8" markerHeight="8" refX="4" refY="3" orient="auto"><path d="M0,0 L5,3 L0,6Z" fill="#2f54eb"/></marker></defs>
+        <text x="340" y="168" fill="#2f54eb" class="mono" font-size="11" transform="rotate(90 340 168)" text-anchor="middle">each loan buys the next</text>
+      </svg>
+      <div>
+        <div style="display:flex;gap:22px;align-items:stretch">
+          <svg viewBox="0 0 90 280" width="74" height="252" style="flex:none">
+            <rect x="20" y="8" width="66" height="200" rx="6" fill="#2f54eb"/>
+            <rect x="20" y="208" width="66" height="64" rx="6" fill="#e8920c"/>
+            <text x="53" y="112" text-anchor="middle" fill="#fff" class="mono" font-size="12" font-weight="700" transform="rotate(-90 53 112)">SENIOR · 84%</text>
+            <text x="53" y="244" text-anchor="middle" fill="#fff" class="mono" font-size="11" font-weight="700">15.6%</text>
+          </svg>
+          <div style="display:flex;flex-direction:column;justify-content:center;gap:18px">
+            <div><h4 style="font-family:'Space Grotesk';font-weight:700;font-size:19px;color:var(--brand)">Senior tranche</h4><p style="font-size:14.5px;color:var(--ink2);line-height:1.45;margin-top:4px"><b>Institutions buy this.</b> Steady, protected — earns the funding rate, shielded by our equity below it.</p></div>
+            <div><h4 style="font-family:'Space Grotesk';font-weight:700;font-size:19px;color:var(--amber)">Equity tranche</h4><p style="font-size:14.5px;color:var(--ink2);line-height:1.45;margin-top:4px"><b>We hold this.</b> First-loss, levered upside — the 17–42% return, and the buffer that makes the senior safe.</p></div>
+          </div>
+        </div>
+        <p class="note" style="margin-top:22px;font-size:15px"><span style="color:var(--ink2)">At ~6.4× leverage, equity is 15.6% of the book.</span> <span class="b">Aligned: we lose first.</span></p>
+      </div>
+    </div>
+  </div>
+  <div class="foot"><span class="b">zetlar</span><span>SwissHacks 2026 · Ripple Challenge</span><span class="mono">04 / 17</span></div>
+</section>
+
+<!-- 5 · THE ENGINE ON XRPL -->
+<section class="slide" data-n="engine">
+  <div class="eyebrow"><span class="num">04</span> The engine · on XRPL</div>
+  <h1>Every rung is a real <span class="hl">on-ledger loan</span></h1>
+  <p class="lead">The re-hypothecation loop runs on XRPL's DeFi primitives — a vault for the senior capital, a lending protocol for the leverage, the tokenized invoice as collateral. Transparent and auditable, rung by rung.</p>
+  <div class="body-area">
+    <div class="two" style="grid-template-columns:1.25fr .75fr;gap:40px">
+      <svg viewBox="0 0 600 360" width="100%" height="340" font-family="Space Grotesk">
+        <defs><marker id="lp" markerWidth="9" markerHeight="9" refX="6" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6Z" fill="#2f54eb"/></marker></defs>
+        <circle cx="300" cy="180" r="62" fill="#eaeefe" stroke="#cdd9fb"/>
+        <text x="300" y="172" text-anchor="middle" fill="#2f54eb" font-size="22" font-weight="700">≈6×</text>
+        <text x="300" y="194" text-anchor="middle" fill="#586173" class="mono" font-size="11">leverage</text>
+        <text x="300" y="210" text-anchor="middle" fill="#9aa2b1" class="mono" font-size="10">1 loop = 1 rung</text>
+        <g>
+          <rect x="218" y="26" width="164" height="62" rx="12" fill="#fff" stroke="#0fb981" stroke-width="1.6"/>
+          <text x="300" y="52" text-anchor="middle" fill="#0c1322" font-size="15" font-weight="700">① Senior vault</text>
+          <text x="300" y="72" text-anchor="middle" fill="#0a8f63" class="mono" font-size="11">XLS-65 · institutional</text>
+          <rect x="430" y="148" width="164" height="64" rx="12" fill="#fff" stroke="#cdd9fb" stroke-width="1.6"/>
+          <text x="512" y="174" text-anchor="middle" fill="#0c1322" font-size="15" font-weight="700">② Buy receivable</text>
+          <text x="512" y="194" text-anchor="middle" fill="#586173" class="mono" font-size="11">CFDI-verified · tokenized</text>
+          <rect x="218" y="272" width="164" height="62" rx="12" fill="#fff" stroke="#7c5cfc" stroke-width="1.6"/>
+          <text x="300" y="298" text-anchor="middle" fill="#0c1322" font-size="15" font-weight="700">③ Pledge collateral</text>
+          <text x="300" y="318" text-anchor="middle" fill="#7c5cfc" class="mono" font-size="11">MPToken + escrow</text>
+          <rect x="6" y="148" width="164" height="64" rx="12" fill="#fff" stroke="#2f54eb" stroke-width="1.6"/>
+          <text x="88" y="174" text-anchor="middle" fill="#0c1322" font-size="15" font-weight="700">④ Borrow</text>
+          <text x="88" y="194" text-anchor="middle" fill="#2f54eb" class="mono" font-size="11">XLS-66 → buy the next</text>
+        </g>
+        <g stroke="#2f54eb" stroke-width="2.2" fill="none">
+          <path d="M384,66 C460,80 500,110 506,144" marker-end="url(#lp)"/>
+          <path d="M500,214 C470,268 410,292 386,298" marker-end="url(#lp)"/>
+          <path d="M216,300 C150,290 96,262 90,216" marker-end="url(#lp)"/>
+          <path d="M92,146 C100,108 150,76 216,64" marker-end="url(#lp)"/>
+        </g>
+      </svg>
+      <div class="pillars">
+        <div class="pillar"><div class="pic" style="background:var(--brand-s)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#2f54eb" stroke-width="2"><path d="M3 7h18v13H3zM3 7l9-4 9 4"/></svg></div><div><h4>Vault = senior tranche</h4><p>Institutional capital sits in the XLS-65 vault, earning the funding rate.</p></div></div>
+        <div class="pillar"><div class="pic" style="background:var(--brand-s)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#2f54eb" stroke-width="2"><path d="M21 12a9 9 0 1 1-3-6.7M21 4v5h-5"/></svg></div><div><h4>XLS-66 = the leverage</h4><p>Each invoice is re-pledged and re-lent — the tower, on-chain.</p></div></div>
+        <div class="pillar"><div class="pic" style="background:var(--brand-s)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#2f54eb" stroke-width="2"><path d="M9 11l3 3 8-8M21 12a9 9 0 1 1-5-8"/></svg></div><div><h4>Every position auditable</h4><p>Collateral, loans and the AMM peso-leg — all on one ledger.</p></div></div>
+      </div>
+    </div>
+  </div>
+  <div class="foot"><span class="b">zetlar</span><span>SwissHacks 2026 · Ripple Challenge</span><span class="mono">05 / 17</span></div>
+</section>
+
+<!-- 6 · THE PROOF -->
+<section class="slide" data-n="proof">
+  <div class="eyebrow"><span class="num">05</span> The proof · Monte Carlo</div>
+  <h1>300k paths: an <span class="hl">equity return</span>, mapped tail</h1>
+  <p class="lead">We didn't guess. A from-scratch engine — 300,000+ paths, 26 validated invariants — says this is an equity-like return with a fat left tail, and shows us exactly where the cliff is.</p>
+  <div class="body-area">
+    <div class="two" style="grid-template-columns:1.05fr .95fr;gap:40px">
+      <table class="rtbl">
+        <tr><th class="lbl"></th><th>typical yr</th><th>avg yr</th><th>bad yr</th><th>down yrs</th></tr>
+        <tr><td class="lbl">Prudent<span>~2.7× leverage</span></td><td class="pos">+17.5%</td><td class="pos">+8.9%</td><td class="neg">−45%</td><td class="mut">1 in 6</td></tr>
+        <tr><td class="lbl">Moderate<span>~6.4× leverage</span></td><td class="pos">+42%</td><td class="pos">+22.8%</td><td class="neg">−63%</td><td class="mut">1 in 4</td></tr>
+      </table>
+      <div>
+        <p class="mono" style="font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--ink2);margin-bottom:6px">Ruin has a cliff — we stay below the knee</p>
+        <svg viewBox="0 0 560 300" width="100%" height="270">
+          <rect x="378" y="40" width="142" height="220" fill="#fde7ec" opacity=".55"/>
+          <line x1="378" y1="40" x2="378" y2="260" stroke="#f0476b" stroke-width="1.4" stroke-dasharray="4 3"/>
+          <text x="378" y="34" text-anchor="middle" fill="#f0476b" class="mono" font-size="11" font-weight="700">the knee</text>
+          <line x1="60" y1="260" x2="520" y2="260" stroke="#e6e8ee"/>
+          <polyline fill="none" stroke="#2f54eb" stroke-width="3" points="60,209.7 201.5,194 272.3,175.1 343.1,140.6 364.3,118.6 385.5,109.1 413.8,79.3 484.6,47.9"/>
+          <polyline fill="none" stroke="#f0476b" stroke-width="3" points="60,260 343.1,257.8 364.3,259 378.5,251.2 385.5,132.4 413.8,88.4 484.6,88.4"/>
+          <text x="60" y="278" fill="#9aa2b1" class="mono" font-size="11">0.6×</text>
+          <text x="484" y="278" fill="#9aa2b1" class="mono" font-size="11">leverage →</text>
+          <text x="120" y="200" fill="#2f54eb" class="mono" font-size="11" font-weight="700">mean ROE ↑</text>
+          <text x="430" y="120" fill="#f0476b" class="mono" font-size="11" font-weight="700">P(ruin) ↑</text>
+        </svg>
+      </div>
+    </div>
+    <p class="note" style="margin-top:14px;font-size:16px"><b class="b">An equity return, not a "safe 8%."</b> <span style="color:var(--ink2)">The leverage that hands you the upside is the same dial that manufactures the wipeout — so we size it deliberately, below the knee.</span></p>
+  </div>
+  <div class="foot"><span class="b">zetlar</span><span>SwissHacks 2026 · Ripple Challenge</span><span class="mono">06 / 17</span></div>
+</section>
+
+<!-- 7 · THE MOAT -->
+<section class="slide" data-n="moat">
+  <div class="eyebrow"><span class="num">06</span> The moat</div>
+  <h1>You can't safely lever <span class="gap">what you can't price</span></h1>
+  <p class="lead">Our model proves it: correlation — defaults moving together — barely touches the average but multiplies the chance of ruin ~10×. Pricing that is the whole game. We can, because we originate.</p>
+  <div class="body-area">
+    <div class="two" style="grid-template-columns:1.05fr .95fr;gap:44px">
+      <svg viewBox="0 0 460 340" width="100%" height="320" font-family="Space Grotesk">
+        <defs><marker id="fw" markerWidth="9" markerHeight="9" refX="6" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6Z" fill="#0a8f63"/></marker></defs>
+        <circle cx="230" cy="170" r="120" fill="none" stroke="#bfe9d8" stroke-width="2" stroke-dasharray="2 7"/>
+        <text x="230" y="166" text-anchor="middle" fill="#0a8f63" font-size="16" font-weight="700">the data</text>
+        <text x="230" y="186" text-anchor="middle" fill="#0a8f63" font-size="16" font-weight="700">flywheel</text>
+        <g font-size="12.5" font-weight="600" text-anchor="middle">
+          <g><circle cx="230" cy="40" r="6" fill="#0fb981"/><text x="230" y="24" fill="#0c1322">① Originate factoring</text></g>
+          <g><circle cx="394" cy="128" r="6" fill="#0fb981"/><text x="420" y="124" fill="#0c1322" text-anchor="end">② Proprietary</text><text x="420" y="140" fill="#586173" text-anchor="end" font-size="11">default data</text></g>
+          <g><circle cx="330" cy="296" r="6" fill="#0fb981"/><text x="356" y="312" fill="#0c1322">③ Price &amp; cap leverage</text></g>
+          <g><circle cx="130" cy="296" r="6" fill="#0fb981"/><text x="104" y="312" fill="#0c1322" text-anchor="middle">④ Survive the tail</text></g>
+          <g><circle cx="66" cy="128" r="6" fill="#0fb981"/><text x="40" y="124" fill="#0c1322" text-anchor="start">⑤ Attract</text><text x="40" y="140" fill="#586173" text-anchor="start" font-size="11">cheaper capital</text></g>
+        </g>
+        <g stroke="#0a8f63" stroke-width="2" fill="none" opacity=".85">
+          <path d="M286,58 C340,74 372,96 388,118" marker-end="url(#fw)"/>
+          <path d="M392,150 C384,212 360,260 342,282" marker-end="url(#fw)"/>
+          <path d="M300,300 C270,308 196,308 162,300" marker-end="url(#fw)"/>
+          <path d="M104,278 C82,248 70,196 66,154" marker-end="url(#fw)"/>
+          <path d="M74,104 C92,78 150,56 196,46" marker-end="url(#fw)"/>
+        </g>
+      </svg>
+      <div>
+        <div class="bignum" style="font-size:84px;color:var(--gap)">×10</div>
+        <div class="mono" style="font-size:13px;color:var(--ink3);letter-spacing:.04em;margin-top:2px">probability of ruin, as correlation rises 0 → 0.5</div>
+        <p style="font-size:16px;color:var(--ink2);line-height:1.55;margin-top:22px">Outside capital sees a spreadsheet. <b style="color:var(--ink)">We see which Mexican SMBs and US buyers actually default, and when</b> — CFDI-verified, loan by loan. That data sets our leverage covenant and our diversification.</p>
+        <p class="note" style="margin-top:16px;font-size:17px"><span class="g">It's the difference between a credit fund and a blow-up.</span></p>
+      </div>
+    </div>
+  </div>
+  <div class="foot"><span class="b">zetlar</span><span>SwissHacks 2026 · Ripple Challenge</span><span class="mono">07 / 17</span></div>
+</section>
+
+<!-- 8 · DISCIPLINE -->
+<section class="slide warm" data-n="discipline">
+  <div class="eyebrow"><span class="num">07</span> Why we don't blow up</div>
+  <h1>Discipline is the moat — <span class="hl">not size</span></h1>
+  <p class="lead">The same leverage that hands you the upside manufactures the wipeout. Our model is honest about that, so we engineer against it — four controls, by design.</p>
+  <div class="body-area">
+    <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:16px">
+      <div class="acard"><div class="l" style="color:var(--gap)">Control 01</div><h4 style="font-size:18px;margin-top:6px">Leverage covenant</h4><p>A hard max-leverage cap set <b>below the knee</b> where ruin goes vertical. The single most important control.</p></div>
+      <div class="acard"><div class="l" style="color:var(--brand)">Control 02</div><h4 style="font-size:18px;margin-top:6px">First-loss equity</h4><p>Our equity absorbs losses before a dollar of senior (institutional) capital is touched.</p></div>
+      <div class="acard"><div class="l" style="color:var(--amber)">Control 03</div><h4 style="font-size:18px;margin-top:6px">Skin in the game</h4><p>Issuer holdback absorbs the first slice of every default — and lowers the default rate itself.</p></div>
+      <div class="acard"><div class="l" style="color:#0a8f63">Control 04</div><h4 style="font-size:18px;margin-top:6px">Carry guardrail</h4><p>We never chase volume into thin spreads. If spread can't beat funding cost, we don't write it.</p></div>
+    </div>
+    <p class="note" style="margin-top:26px;font-size:16px"><span style="color:var(--ink2)">At $500M the danger isn't size — it's the carry knife-edge.</span> <b class="b">Discipline keeps spread &gt; funding. That's the moat.</b></p>
+  </div>
+  <div class="foot"><span class="b">zetlar</span><span>SwissHacks 2026 · Ripple Challenge</span><span class="mono">08 / 17</span></div>
+</section>
+
+<!-- 9 · THE ASK -->
+<section class="slide" data-n="ask">
+  <div class="eyebrow"><span class="num">08</span> The ask</div>
+  <h1>We're building this — <span class="hl">with Ripple</span></h1>
+  <p class="lead">From a validated model to a live, funded credit vehicle on the corridor. Three things from you get us there.</p>
+  <div class="body-area">
+    <div class="acards">
+      <div class="acard">
+        <div class="aic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#2f54eb" stroke-width="1.8"><path d="M12 3 2 8l10 5 10-5-10-5zM2 16l10 5 10-5M2 12l10 5 10-5"/></svg></div>
+        <h4>Rails &amp; standards</h4><div class="l">production access</div>
+        <p>RLUSD + MXNB liquidity, and the XLS-65 / XLS-66 standards as they reach mainnet — the rail this product runs on.</p>
+      </div>
+      <div class="acard">
+        <div class="aic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#2f54eb" stroke-width="1.8"><ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v6c0 1.7 3.6 3 8 3s8-1.3 8-3M4 12v6c0 1.7 3.6 3 8 3s8-1.3 8-3"/></svg></div>
+        <h4>An XRPL Grant</h4><div class="l">non-dilutive capital</div>
+        <p>Funds the Devnet→pilot bridge: the first originated tower and our first senior LPs.</p>
+      </div>
+      <div class="acard accent">
+        <div class="aic" style="background:#fff"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#2f54eb" stroke-width="1.8"><circle cx="6" cy="7" r="2.5"/><circle cx="18" cy="7" r="2.5"/><circle cx="12" cy="17" r="2.5"/><path d="M8 8l3 7M16 8l-3 7"/></svg></div>
+        <h4>Senior capital &amp; intros</h4><div class="l">anchor the tranche</div>
+        <p>Ripple Prime / a DFI to anchor the senior tranche; Bitso + AMINA as rail and custody partners.</p>
+      </div>
+    </div>
+    <div class="reciprocity"><b>In return</b> — real structured-credit volume on RLUSD + MXNB, and the first institutional credit product native to XRPL. <b>We win when Ripple wins.</b></div>
+  </div>
+  <div class="foot"><span class="b">zetlar</span><span>SwissHacks 2026 · Ripple Challenge</span><span class="mono">09 / 17</span></div>
+</section>
+
+<!-- 10 · TEAM -->
+<section class="slide tint" data-n="team">
+  <div class="eyebrow"><span class="num">09</span> Team</div>
+  <div class="body-area" style="justify-content:center;align-items:center;text-align:center">
+    <div class="photo">
+      <img src="team.jpg" alt="Team Unicorn" style="display:none" onload="this.style.display='block';this.nextElementSibling.style.display='none'">
+      <div class="photo-ph"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#9aa2b1" stroke-width="1.6"><path d="M3 8h4l2-2h6l2 2h4v12H3z"/><circle cx="12" cy="13" r="3.5"/></svg><div>Add your team photo — drop <b>team.jpg</b> into /pitch</div></div>
+    </div>
+    <h1 style="font-size:54px;margin-top:30px">We are <span class="hl">team unicorn</span> 🦄</h1>
+    <div class="namechips">
+      <span class="namechip">Name</span><span class="namechip">Name</span><span class="namechip">Name</span><span class="namechip">Name</span><span class="namechip">Name</span>
+    </div>
+  </div>
+  <div class="foot"><span class="b">zetlar</span><span>SwissHacks 2026 · Ripple Challenge</span><span class="mono">10 / 17</span></div>
+</section>
+
+<!-- 11 · APPENDIX · THE MATH -->
+<section class="slide" data-n="math">
+  <div class="eyebrow"><span class="num">A1</span> Appendix · the math</div>
+  <h1>One equation behind every result</h1>
+  <p class="lead">The headline conclusion — return and risk amplify together — is structural, derived from the cash flows, not assumed.</p>
+  <div class="body-area">
+    <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:24px;text-align:center;margin-bottom:30px">
+      <div><div class="bignum" style="font-size:46px">300k+</div><div class="mono" style="font-size:13px;color:var(--ink3);margin-top:6px">paths per scenario</div></div>
+      <div><div class="bignum" style="font-size:46px;color:#0a8f63">26/26</div><div class="mono" style="font-size:13px;color:var(--ink3);margin-top:6px">invariants verified</div></div>
+      <div><div class="bignum" style="font-size:46px">0.06s</div><div class="mono" style="font-size:13px;color:var(--ink3);margin-top:6px">to run 300k × 8-rung paths</div></div>
+    </div>
+    <div class="acard accent" style="text-align:center;padding:30px">
+      <div style="font-family:'Space Grotesk';font-weight:700;font-size:34px;color:var(--ink)">profit&nbsp; =&nbsp; Σ(payoff − price)&nbsp; −&nbsp; r · Σ loans</div>
+      <p style="font-size:15px;color:var(--ink2);margin-top:14px">Leverage doesn't change the sum of invoice outcomes — it only adds interest cost and shrinks the equity base. <b style="color:var(--brand)">Carry is everything:</b> it only pays when spread &gt; funding cost.</p>
+    </div>
+  </div>
+  <div class="foot"><span class="b">zetlar</span><span>SwissHacks 2026 · Ripple Challenge</span><span class="mono">11 / 17</span></div>
+</section>
+
+<!-- 12 · APPENDIX · DISTRIBUTION -->
+<section class="slide" data-n="dist">
+  <div class="eyebrow"><span class="num">A2</span> Appendix · the tail</div>
+  <h1>Standard metrics lie; <span class="gap">Expected Shortfall doesn't</span></h1>
+  <div class="body-area">
+    <div class="figwrap"><img src="fig/dist.png" alt="ROE distribution"></div>
+    <p class="figcap"><b>VaR 95 is +7.7% — positive</b>, because losses are rare. A VaR-only report would call this tail-heavy book "safe." The truth is in the tail: <b>CVaR 95 is −40%</b>. We price risk with Expected Shortfall, never VaR alone.</p>
+  </div>
+  <div class="foot"><span class="b">zetlar</span><span>SwissHacks 2026 · Ripple Challenge</span><span class="mono">12 / 17</span></div>
+</section>
+
+<!-- 13 · APPENDIX · LEVERAGE SWEEP -->
+<section class="slide" data-n="sweep">
+  <div class="eyebrow"><span class="num">A3</span> Appendix · leverage</div>
+  <h1>Leverage amplifies both ways — ruin has a <span class="gap">cliff</span></h1>
+  <div class="body-area">
+    <div class="figwrap"><img src="fig/ltv_sweep.png" alt="Leverage sweep"></div>
+    <p class="figcap">Mean ROE rises smoothly with leverage, while ruin stays near zero — <b>until the equity base thins, then it jumps off a cliff.</b> The best risk-adjusted leverage sits right at that knee, and our covenant caps us below it.</p>
+  </div>
+  <div class="foot"><span class="b">zetlar</span><span>SwissHacks 2026 · Ripple Challenge</span><span class="mono">13 / 17</span></div>
+</section>
+
+<!-- 14 · APPENDIX · CORRELATION -->
+<section class="slide" data-n="correlation">
+  <div class="eyebrow"><span class="num">A4</span> Appendix · correlation</div>
+  <h1>Correlation is the silent killer</h1>
+  <div class="body-area">
+    <div class="figwrap"><img src="fig/correlation.png" alt="Correlation effect"></div>
+    <p class="figcap">Hold the marginal default rates fixed and raise co-movement: <b>the mean barely moves, but the ruin probability multiplies ~10×.</b> Concentration in one corridor is the danger — and origination data is exactly what lets us measure and diversify it.</p>
+  </div>
+  <div class="foot"><span class="b">zetlar</span><span>SwissHacks 2026 · Ripple Challenge</span><span class="mono">14 / 17</span></div>
+</section>
+
+<!-- 15 · APPENDIX · FRONTIER -->
+<section class="slide" data-n="frontier">
+  <div class="eyebrow"><span class="num">A5</span> Appendix · risk–return</div>
+  <h1>The best leverage is the <span class="hl">knee</span>, not the max</h1>
+  <div class="body-area">
+    <div class="figwrap"><img src="fig/frontier.png" alt="Risk-return frontier"></div>
+    <p class="figcap">Every leverage level plotted in tail-risk vs return space. Return keeps climbing past the knee — but tail risk climbs faster. <b>The best return-per-unit-of-tail-risk sits at the knee</b>, which is where we operate, not at the seductive top-right.</p>
+  </div>
+  <div class="foot"><span class="b">zetlar</span><span>SwissHacks 2026 · Ripple Challenge</span><span class="mono">15 / 17</span></div>
+</section>
+
+<!-- 16 · APPENDIX · HEATMAP -->
+<section class="slide" data-n="heatmap">
+  <div class="eyebrow"><span class="num">A6</span> Appendix · the danger map</div>
+  <h1>Where it blows up: leverage × correlation</h1>
+  <div class="body-area">
+    <div class="figwrap"><img src="fig/heatmap_ruin.png" alt="P(ruin) heatmap"></div>
+    <p class="figcap">P(ruin) across the whole leverage × correlation plane. Ruin is governed mainly by <b>leverage</b> — the dark right edge — and <b>deepened by correlation</b>. We operate in the pale region: leverage capped below the knee, where ruin stays near zero across every correlation regime.</p>
+  </div>
+  <div class="foot"><span class="b">zetlar</span><span>SwissHacks 2026 · Ripple Challenge</span><span class="mono">16 / 17</span></div>
+</section>
+
+<!-- 17 · APPENDIX · STRUCTURE -->
+<section class="slide" data-n="structure">
+  <div class="eyebrow"><span class="num">A7</span> Appendix · structure</div>
+  <h1>We don't become a bank</h1>
+  <p class="lead">A tranched SPV on regulated rails — origination &amp; underwriting are ours; the licence, custody and senior capital are partners'.</p>
+  <div class="body-area">
+    <div class="acards">
+      <div class="acard"><h4>AMINA</h4><div class="l">licensed banking</div><p>FINMA bank: client fiat, virtual IBANs, KYC/AML, RLUSD custody — the fiat ramp.</p></div>
+      <div class="acard"><h4>Senior LPs · vault</h4><div class="l">XLS-65 · the senior tranche</div><p>Institutions / a DFI fund the protected senior tranche via the on-chain vault.</p></div>
+      <div class="acard accent"><h4>zetlar</h4><div class="l">originator · equity · GP</div><p>Sourcing, SAT/RUG underwriting, the risk model, and the first-loss equity tranche.</p></div>
+    </div>
+    <p class="note" style="margin-top:24px"><span style="color:var(--ink2)">The SPV holds the receivables; the senior tranche is a facility, not deposits —</span> <span class="b">no banking licence of our own.</span></p>
+  </div>
+  <div class="foot"><span class="b">zetlar</span><span>SwissHacks 2026 · Ripple Challenge</span><span class="mono">17 / 17</span></div>
+</section>
+
+</div>
+
+<div id="hud"><button id="prev">‹</button><span id="count">01 / 17</span><button id="next">›</button><span class="mode" id="modeBtn">▦ all</span></div>
+<script>
+(function(){var g=document.getElementById('dotgrid');if(g){for(var k=0;k<100;k++){var d=document.createElement('div');d.style.cssText='width:12px;height:12px;border-radius:50%;background:'+(k<4?'#2f54eb':'#e6e8ee');g.appendChild(d);}}})();
+var slides=[].slice.call(document.querySelectorAll('.slide')),i=0;
+function fit(){var s=document.getElementById('stage');if(document.body.classList.contains('pm')){s.style.transform='none';return;}s.style.transform='scale('+Math.min(innerWidth/1280,innerHeight/720)+')';}
+function show(n){i=Math.max(0,Math.min(slides.length-1,n));slides.forEach(function(s,k){s.classList.toggle('active',k===i);});document.getElementById('count').textContent=('0'+(i+1)).slice(-2)+' / '+('0'+slides.length).slice(-2);}
+document.getElementById('next').onclick=function(){show(i+1)};document.getElementById('prev').onclick=function(){show(i-1)};
+function tp(){document.body.classList.toggle('pm');var on=document.body.classList.contains('pm');document.body.style.cssText=on?'display:block;overflow:auto;background:#0a0a0a':'';
+  if(on){slides.forEach(function(s){s.style.cssText='display:flex;position:relative;width:1280px;height:720px;margin:18px auto;border-radius:6px';});document.getElementById('stage').style.cssText='position:static;width:auto;height:auto;box-shadow:none;transform:none';}
+  else{slides.forEach(function(s){s.style.cssText='';});document.getElementById('stage').style.cssText='';show(i);fit();}document.getElementById('modeBtn').textContent=on?'▱ single':'▦ all';}
+document.getElementById('modeBtn').onclick=tp;
+addEventListener('keydown',function(e){var k=e.key.toLowerCase();if(e.key==='ArrowRight'||e.key===' '){show(i+1);e.preventDefault();}else if(e.key==='ArrowLeft'){show(i-1);}else if(k==='p'){tp();}else if(k==='f'){document.documentElement.requestFullscreen&&document.documentElement.requestFullscreen();}});
+document.getElementById('stage').addEventListener('click',function(e){if(document.body.classList.contains('pm'))return;var r=e.currentTarget.getBoundingClientRect();(e.clientX-r.left)/r.width>0.35?show(i+1):show(i-1);});
+addEventListener('resize',fit);fit();show(0);
+</script>
+</body>
+</html>

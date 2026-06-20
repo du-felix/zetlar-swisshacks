@@ -494,6 +494,18 @@ export function getConfirmation(invoiceId: number) {
   );
 }
 
+export interface OpenConfirmationRow {
+  invoice: ApiInvoice;
+  confirmation: ConfirmationStatus;
+  buyer_link: string;
+  bank_link: string;
+}
+
+/** All open confirmation envelopes (pending / partially signed) for the operator. */
+export function listOpenConfirmations(): Promise<OpenConfirmationRow[]> {
+  return req<OpenConfirmationRow[]>("/invoices/confirmations/");
+}
+
 export function getConfirmDoc(token: string) {
   return req<ConfirmDocument>(`/confirm/${token}/`);
 }

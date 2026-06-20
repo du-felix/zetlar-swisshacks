@@ -23,15 +23,13 @@ export function BoltMark({ className }: { className?: string }) {
   );
 }
 
+/** The single brand mark — the full "{ zetlar }" name, no icon tile. */
 export function Wordmark({ className }: { className?: string }) {
   return (
-    <div className={cn("flex items-center gap-2.5", className)}>
-      <BoltMark className="size-7 rounded-[7px]" />
-      <span className="flex items-baseline gap-1 text-[19px] font-semibold lowercase tracking-tight text-z-ink">
-        <span className="font-bold text-z-mint">{"{"}</span>
-        zetlar
-        <span className="font-bold text-z-mint">{"}"}</span>
-      </span>
-    </div>
+    <span className={cn("inline-flex items-baseline gap-1 text-[26px] font-bold lowercase tracking-tight text-z-ink", className)}>
+      <span className="text-z-mint">{"{"}</span>
+      zetlar
+      <span className="text-z-mint">{"}"}</span>
+    </span>
   );
 }

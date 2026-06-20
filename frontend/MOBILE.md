@@ -10,6 +10,62 @@ Android shell (the `android/` folder) around the built web assets.
 
 ---
 
+## From zero to APK (no prior setup) — start here
+
+If you've never built a mobile app before, follow these five steps in order.
+Steps 1–2 are one-time installs.
+
+### 1. Install the two tools you need
+
+- **Node.js (LTS)** — https://nodejs.org → download the "LTS" installer, run it.
+  Verify in a terminal: `node -v` (should print v18 or higher).
+- **Android Studio** — https://developer.android.com/studio → install with the
+  default options. On first launch it downloads the **Android SDK** for you and
+  asks you to accept the SDK licenses — say yes. (This is exactly the piece the
+  cloud session couldn't download.) Android Studio also bundles a compatible JDK,
+  so you don't need to install Java separately.
+
+### 2. Get the code onto your machine
+
+Open a terminal and run (replace the URL only if you use SSH):
+
+```bash
+git clone https://github.com/du-felix/swisshacks.git
+cd swisshacks
+git checkout feat/mobile-app      # the branch with the mobile app
+```
+
+### 3. Build the web app
+
+```bash
+cd frontend
+npm install
+npm run build
+npx cap sync android
+```
+
+### 4. Open in Android Studio and build the APK
+
+```bash
+npx cap open android              # opens the android/ project in Android Studio
+```
+
+Wait for Android Studio to finish "Gradle sync" (bottom status bar). Then in the
+top menu: **Build ▸ Build Bundle(s) / APK(s) ▸ Build APK(s)**. A notification
+appears when it's done — click **locate** to reveal `app-debug.apk`.
+
+The file is at:
+`frontend/android/app/build/outputs/apk/debug/app-debug.apk`
+
+### 5. Put it on your phone
+
+See [Install on a phone](#install-on-a-phone) below. In short: copy the `.apk`
+to the phone, allow "install unknown apps", tap it.
+
+That's the whole journey. The rest of this document is reference detail.
+
+---
+
 ## How it fits together
 
 ```

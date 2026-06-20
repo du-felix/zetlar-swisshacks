@@ -554,6 +554,56 @@ export function issueKyc(address: string): Promise<KycIssueResult> {
   return req<KycIssueResult>(`/xrpl/credentials/${address}/issue/`, { method: "POST" });
 }
 
+// --- KYC documents (uploaded to object storage; Supabase Storage in prod) -----
+
+export interface KycDocument {
+  id: number;
+  subject: string;
+  exporter_name: string;
+  doc_type: string;
+  original_name: string;
+  content_type: string;
+  size: number;
+  uploaded_at: string;
+  url: string | null; // short-lived signed download URL
+}
+
+/** List uploaded KYC documents for an exporter (keyed by wallet address or name). */
+export function listKycDocuments(subject: string): Promise<KycDocument[]> {
+  return req<KycDocument[]>(`/kyc/${encodeURIComponent(subject)}/documents/`);
+}
+
+/** Upload one KYC document (multipart → object storage). */
+export async function uploadKycDocument(
+  subject: string,
+  docType: string,
+  file: File,
+  exporterName?: string,
+): Promise<KycDocument> {
+  const fd = new FormData();
+  fd.append("file", file);
+  fd.append("doc_type", docType);
+  if (exporterName) fd.append("exporter_name", exporterName);
+  // Note: no Content-Type header — the browser sets the multipart boundary.
+  const res = await fetch(`${BASE}/kyc/${encodeURIComponent(subject)}/documents/`, {
+    method: "POST",
+    body: fd,
+  });
+  if (!res.ok) {
+    let detail = `${res.status} ${res.statusText}`;
+    try {
+      const b = await res.json();
+      detail = b.detail || detail;
+    } catch { /* ignore */ }
+    throw new Error(detail);
+  }
+  return (await res.json()) as KycDocument;
+}
+
+export function deleteKycDocument(subject: string, id: number): Promise<void> {
+  return req<void>(`/kyc/${encodeURIComponent(subject)}/documents/${id}/`, { method: "DELETE" });
+}
+
 export function signConfirmation(
   token: string,
   signer_name: string,

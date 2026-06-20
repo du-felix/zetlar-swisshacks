@@ -106,6 +106,36 @@ class Invoice(models.Model):
         return f"{self.reference} — {self.amount} {self.currency} ({self.status})"
 
 
+def kyc_document_path(instance, filename: str) -> str:
+    """Object key for an uploaded KYC document: kyc/<subject>/<doc_type>/<file>."""
+    safe = filename.replace("/", "_").replace("\\", "_")
+    return f"kyc/{instance.subject}/{instance.doc_type}/{safe}"
+
+
+class KycDocument(models.Model):
+    """
+    A KYC document uploaded for a Mexican exporter. `subject` is the exporter's
+    XRPL wallet address (or a name key when no wallet exists). The blob lives in
+    object storage — Supabase Storage in prod, local disk in dev — while Postgres
+    holds the metadata + storage key. Served back via short-lived signed URLs.
+    """
+
+    subject = models.CharField(max_length=128, db_index=True)
+    exporter_name = models.CharField(max_length=200, blank=True)
+    doc_type = models.CharField(max_length=64)  # constancia | acta | rep_id | address | bank
+    file = models.FileField(upload_to=kyc_document_path)
+    original_name = models.CharField(max_length=255, blank=True)
+    content_type = models.CharField(max_length=120, blank=True)
+    size = models.PositiveIntegerField(default=0)
+    uploaded_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-uploaded_at"]
+
+    def __str__(self) -> str:
+        return f"{self.subject} · {self.doc_type} · {self.original_name}"
+
+
 class InvoiceConfirmation(models.Model):
     """
     A DocuSign-style two-signer confirmation envelope for one invoice.

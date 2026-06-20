@@ -213,6 +213,41 @@ export function importBelvoInvoices(
   });
 }
 
+// --- banking core: balance + payouts to bank (CLABE) -------------------------
+export interface Balance {
+  available: string;
+  in_transit: string;
+  received: string;
+  paid_out: string;
+  currency: string;
+}
+export interface Payout {
+  id: number;
+  amount: string;
+  currency: string;
+  clabe: string;
+  institution: string;
+  status: string;
+  spei_ref: string;
+  value_date: string | null;
+  created_at: string;
+}
+export function getBalance(creditor: string): Promise<Balance> {
+  return req<Balance>(`/balance/?creditor=${encodeURIComponent(creditor)}`);
+}
+export function getPayouts(creditor: string): Promise<{ payouts: Payout[] }> {
+  return req(`/payouts/?creditor=${encodeURIComponent(creditor)}`);
+}
+export function createPayout(input: {
+  creditor_name: string;
+  amount: string;
+  clabe?: string;
+  institution?: string;
+  currency?: string;
+}): Promise<{ payout: Payout; balance: Balance }> {
+  return req("/payouts/", { method: "POST", body: JSON.stringify(input) });
+}
+
 /** Run the real underwriting pipeline (verify → buyer-anchored assess). */
 export interface SatSignal { estado?: string | null; efos_flagged?: boolean; es_cancelable?: string | null; estatus_cancelacion?: string | null; source?: string; error?: string | null }
 export interface RugSignal { pledged?: boolean; holder?: string | null; garantia_folio?: string | null; source?: string }

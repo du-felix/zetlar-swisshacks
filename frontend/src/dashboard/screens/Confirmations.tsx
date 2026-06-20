@@ -81,7 +81,7 @@ export function Confirmations() {
     <div className="space-y-4">
       <div className="flex items-center justify-between">
         <div className="text-[13px] text-z-muted">
-          {rows ? `${rows.length} awaiting buyer & bank sign-off` : "—"}
+          {rows ? `${rows.length} awaiting sign-off` : "—"}
         </div>
         <button
           onClick={load}
@@ -127,19 +127,21 @@ export function Confirmations() {
                 {STATUS_LABEL[r.confirmation.status] ?? r.confirmation.status}
               </Pill>
             </div>
-            <div className="grid gap-3 sm:grid-cols-2">
+            <div className={`grid gap-3 ${r.confirmation.bank_required ? "sm:grid-cols-2" : ""}`}>
               <SignerBlock
                 role="Buyer"
                 name={r.confirmation.buyer_signer_name}
                 signedAt={r.confirmation.buyer_signed_at}
                 link={r.buyer_link}
               />
-              <SignerBlock
-                role="Bank"
-                name={r.confirmation.bank_signer_name}
-                signedAt={r.confirmation.bank_signed_at}
-                link={r.bank_link}
-              />
+              {r.confirmation.bank_required && (
+                <SignerBlock
+                  role="Bank"
+                  name={r.confirmation.bank_signer_name}
+                  signedAt={r.confirmation.bank_signed_at}
+                  link={r.bank_link}
+                />
+              )}
             </div>
           </Panel>
         ))}

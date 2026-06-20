@@ -9,7 +9,7 @@ from apps.xrpl_gateway.models import XrplWallet
 
 from . import confirmation, financing
 from .financing import FinancingError
-from .models import Invoice
+from .models import Invoice, InvoiceConfirmation
 from .pagination import InvoicePagination
 from .serializers import InvoiceConfirmationSerializer, InvoiceSerializer
 
@@ -145,8 +145,6 @@ class InvoiceViewSet(viewsets.ModelViewSet):
     @action(detail=False, url_path="confirmations")
     def confirmations(self, request):
         """All open confirmation envelopes (pending / partially signed), newest first."""
-        from .models import InvoiceConfirmation
-
         open_states = [
             InvoiceConfirmation.Status.PENDING,
             InvoiceConfirmation.Status.PARTIALLY_SIGNED,

@@ -97,6 +97,32 @@ class SignTest(TestCase):
             C.sign(self.conf.buyer_token, "   ")
 
 
+from apps.invoices import confirmation as C2
+from apps.invoices.financing import FinancingError, _ensure_confirmed
+
+
+class GateTest(TestCase):
+    def test_no_confirmation_raises(self):
+        inv = make_invoice(reference="INV-GATE-1")
+        with self.assertRaises(FinancingError):
+            _ensure_confirmed(inv)
+
+    def test_pending_confirmation_raises(self):
+        inv = make_invoice(reference="INV-GATE-2")
+        C2.open_envelope(inv)
+        inv.refresh_from_db()
+        with self.assertRaises(FinancingError):
+            _ensure_confirmed(inv)
+
+    def test_confirmed_passes(self):
+        inv = make_invoice(reference="INV-GATE-3")
+        conf = C2.open_envelope(inv)
+        conf.status = InvoiceConfirmation.Status.CONFIRMED
+        conf.save()
+        inv.refresh_from_db()
+        self.assertIsNone(_ensure_confirmed(inv))  # does not raise
+
+
 class AnchorTest(TestCase):
     def test_anchor_is_best_effort_when_wallets_missing(self):
         # No XrplWallet rows exist → anchor must swallow and not raise.

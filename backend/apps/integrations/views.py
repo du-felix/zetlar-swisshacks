@@ -19,9 +19,122 @@ from rest_framework import status
 from rest_framework.decorators import api_view
 from rest_framework.response import Response
 
+from django.conf import settings
+
 from . import registry
 from .base import ConnectorConfig
 from .pipeline import ingest_invoice
+from .models import Connection
+from .connectors.belvo import BelvoClient, BelvoConnector, BelvoError
+
+
+# The connection cards the client onboarding hub shows. Belvo serves two of
+# them (bank + SAT); accounting is a separate provider (Facturama et al).
+CONNECTION_CARDS = [
+    {"connector_key": "belvo_bank", "provider": "belvo", "category": "bank",
+     "name": "Bank account", "blurb": "Link your bank to receive advances over SPEI (CLABE).",
+     "unlocks": "payouts"},
+    {"connector_key": "belvo_sat", "provider": "belvo", "category": "sat",
+     "name": "SAT · CFDI", "blurb": "Authorize SAT to import your issued invoices (CFDIs) automatically.",
+     "unlocks": "invoices"},
+    {"connector_key": "facturama", "provider": "facturama", "category": "accounting",
+     "name": "Accounting / e-invoicing", "blurb": "Connect your PAC or accounting tool as an invoice source.",
+     "unlocks": "invoices"},
+]
+
+
+def _belvo_creds() -> dict:
+    return {
+        "secret_id": getattr(settings, "BELVO_SECRET_ID", ""),
+        "secret_password": getattr(settings, "BELVO_SECRET_PASSWORD", ""),
+        "env": getattr(settings, "BELVO_ENV", "sandbox"),
+    }
+
+
+def _belvo_live() -> bool:
+    c = _belvo_creds()
+    return bool(c["secret_id"] and c["secret_password"])
+
+
+@api_view(["GET"])
+def connections_list(request):
+    """The onboarding hub: every connection card + this tenant's status for it."""
+    tenant = request.query_params.get("tenant", "demo")
+    existing = {c.connector_key: c for c in Connection.objects.filter(tenant_id=tenant)}
+    cards = []
+    for card in CONNECTION_CARDS:
+        c = existing.get(card["connector_key"])
+        cards.append({
+            **card,
+            "status": c.status if c else "disconnected",
+            "label": c.label if c else "",
+            "metadata": c.metadata if c else {},
+        })
+    return Response({"tenant": tenant, "belvo_live": _belvo_live(), "connections": cards})
+
+
+@api_view(["POST"])
+def connect(request):
+    """Mark a connection connected (after a Belvo link, or a stub connect)."""
+    d = request.data or {}
+    key = d.get("connector_key")
+    if not key:
+        return Response({"detail": "connector_key required"}, status=status.HTTP_400_BAD_REQUEST)
+    obj, _ = Connection.objects.update_or_create(
+        tenant_id=d.get("tenant", "demo"),
+        connector_key=key,
+        defaults={
+            "status": "connected",
+            "link_id": d.get("link_id", ""),
+            "label": d.get("label", ""),
+            "metadata": d.get("metadata", {}) or {},
+        },
+    )
+    return Response(obj.as_dict())
+
+
+@api_view(["POST"])
+def disconnect(request):
+    d = request.data or {}
+    Connection.objects.filter(
+        tenant_id=d.get("tenant", "demo"), connector_key=d.get("connector_key", "")
+    ).delete()
+    return Response({"status": "disconnected", "connector_key": d.get("connector_key", "")})
+
+
+@api_view(["POST"])
+def belvo_widget_token(request):
+    """
+    A short-lived access token for the Belvo Connect Widget. With no credentials
+    we return mode=stub so the client runs the believable mock connect flow.
+    """
+    if not _belvo_live():
+        return Response({"mode": "stub", "access": ""})
+    c = _belvo_creds()
+    scopes = "read_institutions,write_links,read_links"
+    if request.data and request.data.get("category") == "sat":
+        scopes = "read_institutions,write_links,read_links,read_fiscal"
+    try:
+        token = BelvoClient(c["secret_id"], c["secret_password"], env=c["env"]).create_widget_token(scopes)
+        return Response({"mode": "live", "access": token.get("access", "")})
+    except BelvoError as exc:
+        return Response({"mode": "error", "detail": str(exc)}, status=status.HTTP_502_BAD_GATEWAY)
+
+
+@api_view(["GET"])
+def belvo_accounts(request):
+    """Normalized payout accounts (CLABE) for the tenant's linked bank."""
+    tenant = request.query_params.get("tenant", "demo")
+    bank = Connection.objects.filter(tenant_id=tenant, connector_key="belvo_bank").first()
+    live = _belvo_live() and bool(bank and bank.link_id)
+    creds = {**_belvo_creds(), "link_id": (bank.link_id if bank else "")}
+    conn = BelvoConnector(ConnectorConfig(tenant_id=tenant, credentials=creds, live=live))
+    try:
+        accts = conn.list_bank_accounts()
+    except BelvoError as exc:
+        return Response({"detail": str(exc)}, status=status.HTTP_502_BAD_GATEWAY)
+    out = [{k: (str(v) if k == "balance_current" else v) for k, v in a.items() if k != "raw"} for a in accts]
+    return Response({"accounts": out, "live": live})
 
 
 @api_view(["GET"])
@@ -31,7 +144,18 @@ def connectors(request):
 
 
 def _build(key: str, *, live: bool):
-    cfg = ConnectorConfig(tenant_id=str("demo"), live=live)
+    creds: dict = {}
+    if key == "belvo":
+        # Org credentials + the tenant's consented link id, from the environment.
+        # Absent/blank → the connector stays in stub mode (live pull will 0-auth).
+        from django.conf import settings
+        creds = {
+            "secret_id": getattr(settings, "BELVO_SECRET_ID", ""),
+            "secret_password": getattr(settings, "BELVO_SECRET_PASSWORD", ""),
+            "env": getattr(settings, "BELVO_ENV", "sandbox"),
+            "link_id": getattr(settings, "BELVO_LINK_ID", ""),
+        }
+    cfg = ConnectorConfig(tenant_id="demo", credentials=creds, live=live)
     return registry.build(key, cfg)
 
 

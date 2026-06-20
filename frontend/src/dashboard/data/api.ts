@@ -146,6 +146,63 @@ export function deleteInvoice(id: number): Promise<void> {
   return req<void>(`/invoices/${id}/`, { method: "DELETE" });
 }
 
+// --- connections (Belvo bank/SAT + accounting) -------------------------------
+export interface ConnectionCard {
+  connector_key: string;
+  provider: string;
+  category: "bank" | "sat" | "accounting";
+  name: string;
+  blurb: string;
+  unlocks: string;
+  status: "disconnected" | "connected" | "error";
+  label: string;
+  metadata: Record<string, unknown>;
+}
+export interface ConnectionsResp {
+  tenant: string;
+  belvo_live: boolean;
+  connections: ConnectionCard[];
+}
+export interface BankAccount {
+  id: string;
+  institution: string;
+  name: string;
+  category: string;
+  currency: string;
+  clabe: string;
+  identifier_kind: string;
+  balance_current: string;
+}
+
+export function getConnections(tenant: string): Promise<ConnectionsResp> {
+  return req<ConnectionsResp>(`/integrations/connections/?tenant=${encodeURIComponent(tenant)}`);
+}
+export function connectConnection(
+  tenant: string,
+  connectorKey: string,
+  opts?: { link_id?: string; label?: string; metadata?: Record<string, unknown> },
+): Promise<ConnectionCard> {
+  return req<ConnectionCard>("/integrations/connections/connect/", {
+    method: "POST",
+    body: JSON.stringify({ tenant, connector_key: connectorKey, ...opts }),
+  });
+}
+export function disconnectConnection(tenant: string, connectorKey: string): Promise<void> {
+  return req<void>("/integrations/connections/disconnect/", {
+    method: "POST",
+    body: JSON.stringify({ tenant, connector_key: connectorKey }),
+  });
+}
+export function getBelvoWidgetToken(category: string): Promise<{ mode: string; access: string; detail?: string }> {
+  return req("/integrations/belvo/widget-token/", {
+    method: "POST",
+    body: JSON.stringify({ category }),
+  });
+}
+export function getBankAccounts(tenant: string): Promise<{ accounts: BankAccount[]; live: boolean }> {
+  return req(`/integrations/belvo/accounts/?tenant=${encodeURIComponent(tenant)}`);
+}
+
 /** Run the real underwriting pipeline (verify → buyer-anchored assess). */
 export interface SatSignal { estado?: string | null; efos_flagged?: boolean; es_cancelable?: string | null; estatus_cancelacion?: string | null; source?: string; error?: string | null }
 export interface RugSignal { pledged?: boolean; holder?: string | null; garantia_folio?: string | null; source?: string }

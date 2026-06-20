@@ -74,6 +74,11 @@ VERIFICATION_USE_LIVE_SAT = env_bool("VERIFICATION_USE_LIVE_SAT", False)
 RUG_SEARCH_ENDPOINT = os.environ.get("RUG_SEARCH_ENDPOINT", "")        # CONFIG, never hardcode
 RUG_SEARCH_API_KEY = os.environ.get("RUG_SEARCH_API_KEY", "")          # CONFIG
 COMPLEMENTO_FEED_ENDPOINT = os.environ.get("COMPLEMENTO_FEED_ENDPOINT", "")  # CONFIG (PAC/aggregator)
+# Belvo (Open Finance + SAT/CFDI aggregator) — blank → connector stays in stub mode.
+BELVO_SECRET_ID = os.environ.get("BELVO_SECRET_ID", "")
+BELVO_SECRET_PASSWORD = os.environ.get("BELVO_SECRET_PASSWORD", "")
+BELVO_ENV = os.environ.get("BELVO_ENV", "sandbox")
+BELVO_LINK_ID = os.environ.get("BELVO_LINK_ID", "")  # exporter's consented link (demo: single)
 
 MIDDLEWARE = [
     "corsheaders.middleware.CorsMiddleware",

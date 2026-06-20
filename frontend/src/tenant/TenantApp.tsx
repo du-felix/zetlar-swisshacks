@@ -67,13 +67,10 @@ function Shell({ tenantId, impersonating, onExitImpersonation, onLogout }: Props
       )}
 
       <div className="mx-auto flex max-w-[1200px]">
-        {/* sidebar */}
-        <aside className="sticky top-0 hidden h-screen w-60 shrink-0 flex-col border-r border-bank-line bg-bank-surface px-3.5 py-5 md:flex">
-          <div className="flex items-center gap-2.5 px-2">
-            <BoltMark className="size-7" />
-            <span className="text-[18px] font-semibold tracking-tight text-bank-ink">zetlar</span>
-          </div>
-          <nav className="mt-7 flex flex-1 flex-col gap-1">
+        {/* icon rail — navy, private-bank, no labels (tooltips on hover) */}
+        <aside className="sticky top-0 hidden h-screen w-[68px] shrink-0 flex-col items-center border-r border-bank-line bg-bank-navy py-5 md:flex">
+          <BoltMark className="size-9" />
+          <nav className="mt-8 flex flex-1 flex-col items-center gap-1.5">
             {NAV.map((n) => {
               const active = route === n.key;
               const Icon = n.icon;
@@ -81,31 +78,39 @@ function Shell({ tenantId, impersonating, onExitImpersonation, onLogout }: Props
                 <button
                   key={n.key}
                   onClick={() => go(n.key)}
+                  aria-label={n.label}
                   className={cn(
-                    "flex items-center gap-3 rounded-xl px-3 py-2.5 text-[14px] font-medium transition-colors",
-                    active ? "bg-bank-mintbg text-bank-mint" : "text-bank-ink2 hover:bg-bank-soft",
+                    "group relative grid size-11 place-items-center rounded-lg transition-colors",
+                    active ? "bg-white/[0.1] text-white" : "text-white/55 hover:bg-white/[0.06] hover:text-white",
                   )}
                 >
-                  <Icon className="size-[18px]" /> {n.label}
+                  {active && <span className="absolute left-0 top-1/2 h-5 w-[2.5px] -translate-y-1/2 rounded-r-full bg-bank-bronze" />}
+                  <Icon className="size-[19px]" strokeWidth={1.8} />
+                  <span className="pointer-events-none absolute left-[118%] z-30 whitespace-nowrap rounded-md bg-bank-navy px-2 py-1 text-[12px] font-medium text-white opacity-0 shadow-lg ring-1 ring-white/10 transition-opacity group-hover:opacity-100">
+                    {n.label}
+                  </span>
                 </button>
               );
             })}
           </nav>
-          <button onClick={onLogout} className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-[14px] font-medium text-bank-muted transition-colors hover:bg-bank-soft hover:text-bank-danger">
-            <LogOut className="size-[18px]" /> {t.common.logout}
+          <button onClick={onLogout} aria-label={t.common.logout} className="group relative grid size-11 place-items-center rounded-lg text-white/55 transition-colors hover:bg-white/[0.06] hover:text-white">
+            <LogOut className="size-[19px]" />
+            <span className="pointer-events-none absolute left-[118%] z-30 whitespace-nowrap rounded-md bg-bank-navy px-2 py-1 text-[12px] font-medium text-white opacity-0 shadow-lg ring-1 ring-white/10 transition-opacity group-hover:opacity-100">
+              {t.common.logout}
+            </span>
           </button>
         </aside>
 
         {/* main */}
         <div className="min-w-0 flex-1">
-          <header className="sticky top-0 z-10 flex items-center gap-3 border-b border-bank-line bg-bank-surface/90 px-5 py-3 backdrop-blur">
+          <header className="sticky top-0 z-10 flex items-center gap-3 border-b border-bank-line bg-bank-bg/85 px-6 py-3.5 backdrop-blur">
             <div className="flex items-center gap-2.5 md:hidden">
-              <BoltMark className="size-6" />
-              <span className="font-semibold text-bank-ink">zetlar</span>
+              <BoltMark className="size-7" />
+              <span className="font-serif text-[17px] font-medium text-bank-ink">zetlar</span>
             </div>
             <div className="hidden min-w-0 flex-1 md:block">
-              <div className="truncate text-[14px] font-semibold text-bank-ink">{tenant.name}</div>
-              <div className="text-[12px] text-bank-muted">{t.status[tenant.status]} · {tenant.city}</div>
+              <div className="truncate font-serif text-[17px] font-medium text-bank-ink">{tenant.name}</div>
+              <div className="text-[12px] text-bank-muted">{t.status[tenant.status]} · {tenant.city} · RFC {tenant.rfc}</div>
             </div>
             <div className="flex flex-1 items-center justify-end gap-2">
               <LangToggle />
@@ -119,11 +124,11 @@ function Shell({ tenantId, impersonating, onExitImpersonation, onLogout }: Props
           </header>
 
           {/* mobile nav */}
-          <nav className="flex gap-1 overflow-x-auto border-b border-bank-line bg-bank-surface px-3 py-2 md:hidden">
+          <nav className="flex gap-1 overflow-x-auto border-b border-white/60 bg-white/55 px-3 py-2 backdrop-blur-xl md:hidden">
             {NAV.map((n) => {
               const active = route === n.key;
               return (
-                <button key={n.key} onClick={() => go(n.key)} className={cn("shrink-0 rounded-lg px-3 py-1.5 text-[13px] font-medium", active ? "bg-bank-mintbg text-bank-mint" : "text-bank-muted")}>
+                <button key={n.key} onClick={() => go(n.key)} className={cn("shrink-0 rounded-lg px-3 py-1.5 text-[13px] font-medium", active ? "bg-z-onyx text-white" : "text-bank-muted")}>
                   {n.label}
                 </button>
               );

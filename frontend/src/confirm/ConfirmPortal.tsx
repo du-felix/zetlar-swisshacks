@@ -38,7 +38,7 @@ export function ConfirmPortal({ token }: { token: string }) {
   return (
     <div style={wrap}>
       <h2>Receivable confirmation</h2>
-      <p style={{ color: "#475569" }}>You are confirming as the <strong>{doc.role}</strong>.</p>
+      <p style={{ color: "#6b6f76" }}>You are confirming as the <strong>{doc.role}</strong>.</p>
       <table style={{ width: "100%", borderCollapse: "collapse", margin: "16px 0" }}>
         <tbody>
           <Row k="Invoice" v={d.reference} />
@@ -48,18 +48,18 @@ export function ConfirmPortal({ token }: { token: string }) {
           <Row k="Due date" v={d.due_date ?? "On agreed terms"} />
         </tbody>
       </table>
-      <pre style={{ whiteSpace: "pre-wrap", background: "#f8fafc", padding: 12, borderRadius: 8, fontSize: 13 }}>
+      <pre style={{ whiteSpace: "pre-wrap", background: "#f5f4f0", padding: 12, borderRadius: 10, fontSize: 13, border: "1px solid #e7e4db" }}>
         {d.text}
       </pre>
       {alreadySigned ? (
-        <p style={{ color: "#16a34a" }}>You have already signed this confirmation.</p>
+        <p style={{ color: "#0e9e72" }}>You have already signed this confirmation.</p>
       ) : (
         <>
           <input
             placeholder="Your full name"
             value={name}
             onChange={(e) => setName(e.target.value)}
-            style={{ width: "100%", padding: 10, margin: "8px 0", borderRadius: 8, border: "1px solid #cbd5e1" }}
+            style={{ width: "100%", padding: 10, margin: "8px 0", borderRadius: 10, border: "1px solid #e7e4db" }}
           />
           <div style={{ display: "flex", gap: 8 }}>
             <button onClick={() => act("sign")} disabled={!name.trim()} style={btnPrimary}>
@@ -76,19 +76,23 @@ export function ConfirmPortal({ token }: { token: string }) {
 function Row({ k, v }: { k: string; v: string }) {
   return (
     <tr>
-      <td style={{ padding: "6px 8px", color: "#64748b" }}>{k}</td>
-      <td style={{ padding: "6px 8px", fontWeight: 600 }}>{v}</td>
+      <td style={{ padding: "7px 8px", color: "#6b6f76", borderTop: "1px solid #efece4" }}>{k}</td>
+      <td style={{ padding: "7px 8px", fontWeight: 600, borderTop: "1px solid #efece4", textAlign: "right" }}>{v}</td>
     </tr>
   );
 }
 
 const wrap: React.CSSProperties = {
-  maxWidth: 560, margin: "48px auto", padding: 24, background: "#fff",
-  borderRadius: 12, boxShadow: "0 1px 3px rgba(0,0,0,0.1)", fontFamily: "system-ui, sans-serif",
+  maxWidth: 560, margin: "56px auto", padding: 28, background: "#fff",
+  borderRadius: 18, boxShadow: "0 1px 2px rgba(20,22,30,0.05), 0 22px 52px -28px rgba(20,22,30,0.35)",
+  border: "1px solid #ece9e0", color: "#14151a",
+  fontFamily: "'Geist Variable', system-ui, sans-serif",
 };
 const btnPrimary: React.CSSProperties = {
-  padding: "10px 16px", background: "#1d4ed8", color: "#fff", border: 0, borderRadius: 8, cursor: "pointer",
+  padding: "11px 18px", background: "#2f6bff", color: "#fff", border: 0, borderRadius: 10, cursor: "pointer",
+  fontWeight: 600, fontSize: 14, boxShadow: "0 10px 22px -10px rgba(47,107,255,0.7)",
 };
 const btnGhost: React.CSSProperties = {
-  padding: "10px 16px", background: "#f1f5f9", color: "#334155", border: 0, borderRadius: 8, cursor: "pointer",
+  padding: "11px 18px", background: "#f5f4f0", color: "#33384a", border: "1px solid #e7e4db", borderRadius: 10, cursor: "pointer",
+  fontWeight: 500, fontSize: 14,
 };

@@ -44,9 +44,9 @@ export function RailsReveal({ invoice }: { invoice: ApiInvoice }) {
   }
 
   return (
-    <div className="z-dissolve rounded-xl border border-white/10 bg-[#0c1322] p-4 text-left">
+    <div className="glass-dark z-dissolve rounded-2xl p-4 text-left">
       <div className="mb-3 flex items-center gap-2 text-[11px] font-medium uppercase tracking-wide text-white/45">
-        <span className="z-live-dot inline-block size-1.5 rounded-full bg-[#34d399]" /> {r.title}
+        <span className="z-live-dot inline-block size-1.5 rounded-full bg-[#18c08f]" /> {r.title}
       </div>
       <ol>
         {steps.map((s, i) => {
@@ -55,7 +55,7 @@ export function RailsReveal({ invoice }: { invoice: ApiInvoice }) {
           return (
             <li key={i} className="relative flex gap-3 pb-4 last:pb-0">
               {!last && <span className="absolute left-[15px] top-9 h-[calc(100%-2.25rem)] w-px bg-white/12" />}
-              <span className="grid size-8 shrink-0 place-items-center rounded-full bg-[#34d399]/15 text-[#34d399] ring-1 ring-inset ring-[#34d399]/30">
+              <span className="grid size-8 shrink-0 place-items-center rounded-full bg-[#18c08f]/15 text-[#18c08f] ring-1 ring-inset ring-[#18c08f]/30">
                 <Icon className="size-4" />
               </span>
               <div className="min-w-0 flex-1">

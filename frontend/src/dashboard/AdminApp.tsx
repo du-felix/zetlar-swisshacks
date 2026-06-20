@@ -32,13 +32,13 @@ export function AdminApp() {
 
   return (
     <RailsProvider>
-      <div className="flex min-h-screen bg-z-base text-z-ink">
+      <div className="onyx-canvas flex min-h-screen text-z-ink">
         <Sidebar active={route.name} onSelect={go} onLogout={logout} />
 
         <div className="flex min-w-0 flex-1 flex-col">
           <Topbar title={meta.title} sub={meta.sub} />
 
-          <nav className="flex gap-1 overflow-x-auto border-b border-z-line/60 bg-z-surface/70 px-3 py-2 lg:hidden">
+          <nav className="flex gap-1 overflow-x-auto border-b border-z-line/70 bg-white/60 px-3 py-2 backdrop-blur-xl lg:hidden">
             {MOBILE_NAV.map((item) => {
               const isActive = route.name === item.key || (route.name === "invoice" && item.key === "pipeline");
               const Icon = item.icon;
@@ -48,7 +48,7 @@ export function AdminApp() {
                   onClick={() => go(item.key)}
                   className={cn(
                     "flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-1.5 text-[12.5px] font-medium transition-colors",
-                    isActive ? "bg-z-panel text-z-mint z-ring" : "text-z-muted",
+                    isActive ? "bg-z-onyx text-white" : "text-z-muted",
                   )}
                 >
                   <Icon className="size-3.5" /> {item.label}

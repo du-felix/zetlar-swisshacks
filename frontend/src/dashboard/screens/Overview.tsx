@@ -53,30 +53,31 @@ export function Overview() {
     <div className="space-y-5">
       {/* hero row */}
       <div className="grid gap-5 lg:grid-cols-3">
-        <Panel className="relative overflow-hidden lg:col-span-2">
-          <div className="z-mesh pointer-events-none absolute inset-0 opacity-70" />
+        <div className="glass-dark relative overflow-hidden rounded-xl p-6 lg:col-span-2">
+          {/* soft royal-blue aura on the deep-blue slab */}
+          <div className="pointer-events-none absolute -top-12 left-[28%] h-44 w-72 rounded-full bg-[#2f6bff]/30 blur-3xl" />
           <div className="relative">
             <div className="flex items-start justify-between">
               <div>
-                <Eyebrow>Capital deployed</Eyebrow>
+                <Eyebrow className="text-white/40">Capital deployed</Eyebrow>
                 <div className="mt-2 flex items-end gap-3">
-                  <Metric value={capitalDeployed} format="usd" className="text-[44px] font-semibold leading-none text-z-ink" />
+                  <Metric value={capitalDeployed} format="usd" className="font-serif text-[46px] font-medium leading-none text-white" />
                   {live ? (
                     <Pill tone="mint" dot className="mb-1">on-chain · Devnet</Pill>
                   ) : (
                     <Pill tone="mint" className="mb-1"><TrendingUp className="size-3" /> +18.4% MoM</Pill>
                   )}
                 </div>
-                <p className="mt-2 max-w-md text-[13px] text-z-muted">
+                <p className="mt-2 max-w-md text-[13px] text-white/55">
                   Across {liveAdvances} live advances. Facility {usd(facility, { compact: true })} ·{" "}
-                  <span className="text-z-ink">{usd(vaultHeadroom, { compact: true })}</span> headroom available.
+                  <span className="text-white">{usd(vaultHeadroom, { compact: true })}</span> headroom available.
                 </p>
               </div>
             </div>
 
             <div className="mt-5">
               <AreaSpark values={o.deployedSeries.map((d) => d.value)} height={64} />
-              <div className="mt-1 flex justify-between font-mono text-[10px] text-z-muted">
+              <div className="mt-1 flex justify-between font-mono text-[10px] text-white/35">
                 {o.deployedSeries.map((d) => (
                   <span key={d.label}>{d.label}</span>
                 ))}
@@ -84,14 +85,14 @@ export function Overview() {
             </div>
 
             <div className="mt-5 flex items-center gap-3">
-              <span className="font-mono text-[11px] text-z-muted">Facility utilization</span>
+              <span className="font-mono text-[11px] text-white/45">Facility utilization</span>
               <div className="flex-1">
-                <ProgressBar value={util} tone="blue" />
+                <ProgressBar value={util} tone="blue" className="bg-white/10" />
               </div>
-              <span className="tnum font-mono text-[12px] text-z-blue">{(util * 100).toFixed(0)}%</span>
+              <span className="tnum font-mono text-[12px] text-white">{(util * 100).toFixed(0)}%</span>
             </div>
           </div>
-        </Panel>
+        </div>
 
         {/* recycling */}
         <Panel className="flex flex-col items-center justify-center text-center">

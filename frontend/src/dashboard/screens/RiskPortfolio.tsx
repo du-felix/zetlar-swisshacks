@@ -45,7 +45,7 @@ export function RiskPortfolio() {
       {/* top stats + insured split */}
       <div className="grid gap-5 lg:grid-cols-3">
         <Panel className="flex items-center gap-5 lg:col-span-1">
-          <Donut value={p.insuredPct} color="#2563eb">
+          <Donut value={p.insuredPct} color="#2f6bff">
             <div className="text-center">
               <div className="tnum font-mono text-[22px] font-semibold text-z-ink">{(p.insuredPct * 100).toFixed(0)}%</div>
               <div className="text-[10px] text-z-muted">insured</div>

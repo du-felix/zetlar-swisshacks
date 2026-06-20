@@ -63,7 +63,7 @@ export function Login() {
                   className="w-full rounded-xl border border-z-line/70 bg-white/60 px-3.5 py-2.5 text-[14px] text-z-ink placeholder:text-z-muted/70 outline-none transition-colors focus:border-z-bronze/70"
                 />
               </label>
-              <button type="submit" className="flex w-full items-center justify-center gap-2 rounded-md bg-z-navy py-2.5 text-[14px] font-semibold text-white shadow-sm transition-colors hover:bg-[#0f1a45]">
+              <button type="submit" className="flex w-full items-center justify-center gap-2 rounded-md bg-z-navy py-2.5 text-[14px] font-semibold text-white shadow-sm transition-colors hover:bg-[#0e1437]">
                 Sign in <ArrowRight className="size-4" />
               </button>
             </form>

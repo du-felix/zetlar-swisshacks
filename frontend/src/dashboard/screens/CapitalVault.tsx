@@ -78,7 +78,7 @@ export function CapitalVault() {
 
             <div className="mt-5">
               <div className="mb-1 text-[11px] text-z-muted">Utilization · last 7 weeks</div>
-              <AreaSpark values={c.utilization.map((u) => u.value)} color="#2f6bff" height={52} />
+              <AreaSpark values={c.utilization.map((u) => u.value)} color="#3a53e0" height={52} />
             </div>
           </div>
         </Panel>

@@ -57,7 +57,7 @@ export function Overview() {
       <div className="grid gap-5 lg:grid-cols-3">
         <div className="glass-dark relative overflow-hidden rounded-xl p-6 lg:col-span-2">
           {/* soft royal-blue aura on the deep-blue slab */}
-          <div className="pointer-events-none absolute -top-12 left-[28%] h-44 w-72 rounded-full bg-[#2f6bff]/30 blur-3xl" />
+          <div className="pointer-events-none absolute -top-12 left-[28%] h-44 w-72 rounded-full bg-[#3a53e0]/30 blur-3xl" />
           <div className="relative">
             <div className="flex items-start justify-between">
               <div>
@@ -96,7 +96,7 @@ export function Overview() {
             </div>
 
             <div className="mt-5">
-              <AreaSpark values={o.deployedSeries.map((d) => d.value)} color="#9db8ff" height={64} />
+              <AreaSpark values={o.deployedSeries.map((d) => d.value)} color="#8e9df5" height={64} />
               <div className="mt-1 flex justify-between font-mono text-[10px] text-white/35">
                 {o.deployedSeries.map((d) => (
                   <span key={d.label}>{d.label}</span>

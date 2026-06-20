@@ -4,6 +4,7 @@
 @import "@fontsource-variable/geist";
 @import "@fontsource-variable/geist-mono";
 @import "@fontsource-variable/newsreader";
+@import "@fontsource-variable/archivo";
 
 @custom-variant dark (&:is(.dark *));
 
@@ -62,7 +63,7 @@
     --card-foreground: oklch(0.21 0.02 265);
     --popover: oklch(1 0 0);
     --popover-foreground: oklch(0.21 0.02 265);
-    --primary: oklch(0.3 0.08 266);
+    --primary: oklch(0.24 0.09 272);
     --primary-foreground: oklch(0.99 0.003 255);
     --success: oklch(0.52 0.09 156);
     --success-foreground: oklch(0.99 0.003 255);
@@ -75,21 +76,21 @@
     --destructive: oklch(0.52 0.16 30);
     --border: oklch(0.915 0.01 255);
     --input: oklch(0.915 0.01 255);
-    --ring: oklch(0.58 0.2 262);
-    --chart-1: oklch(0.3 0.08 266);
-    --chart-2: oklch(0.58 0.2 262);
+    --ring: oklch(0.52 0.22 268);
+    --chart-1: oklch(0.24 0.09 272);
+    --chart-2: oklch(0.52 0.22 268);
     --chart-3: oklch(0.52 0.09 156);
     --chart-4: oklch(0.45 0.015 262);
     --chart-5: oklch(0.3 0.015 262);
     --radius: 0.4rem;
-    --sidebar: oklch(0.27 0.07 267);
+    --sidebar: oklch(0.24 0.09 272);
     --sidebar-foreground: oklch(0.99 0 0);
-    --sidebar-primary: oklch(0.58 0.2 262);
+    --sidebar-primary: oklch(0.52 0.22 268);
     --sidebar-primary-foreground: oklch(0.99 0 0);
     --sidebar-accent: oklch(1 0 0 / 8%);
     --sidebar-accent-foreground: oklch(0.99 0 0);
     --sidebar-border: oklch(1 0 0 / 8%);
-    --sidebar-ring: oklch(0.58 0.2 262);
+    --sidebar-ring: oklch(0.52 0.22 268);
 }
 
 .dark {
@@ -152,15 +153,15 @@
   --color-z-panel2: #eef2f8;
   --color-z-line: #e4e9f2;       /* cool hairline */
   --color-z-line2: #d6deeb;
-  --color-z-navy: #16245c;       /* deep Julius Bär blue — furniture / sidebar */
-  --color-z-bronze: #2f6bff;     /* the accent (vivid royal blue) — actions, active, key figures */
+  --color-z-navy: #161e45;       /* brand navy — furniture / sidebar */
+  --color-z-bronze: #3a53e0;     /* the accent (brand indigo) — actions, active, key figures */
   --color-z-mint: #2f7d5d;       /* muted positive money / success */
-  --color-z-blue: #2f6bff;       /* on-chain signal */
+  --color-z-blue: #3a53e0;       /* on-chain signal */
   --color-z-coral: #b3402f;      /* muted negative money / loss */
   --color-z-amber: #9a6b15;
   --color-z-ink: #131726;        /* cool near-black ink */
-  --color-z-muted: #5b6478;      /* cool grey */
-  --color-z-onyx: #16245c;       /* (legacy name) → JB-blue furniture */
+  --color-z-muted: #5b6486;      /* cool grey (brand) */
+  --color-z-onyx: #161e45;       /* (legacy name) → brand navy furniture */
   --font-mono: "Geist Mono Variable", "Geist Mono", ui-monospace, SFMono-Regular, monospace;
 }
 
@@ -194,9 +195,9 @@ body {
 }
 /* Deep JB-blue feature slab — for hero metrics, hairline royal-blue edge. */
 .glass-dark {
-  background: linear-gradient(160deg, #1e2e66, #121d44);
+  background: linear-gradient(160deg, #1d2752, #10173a);
   color: #fff;
-  border: 1px solid rgba(47, 107, 255, 0.25);
+  border: 1px solid rgba(58, 83, 224, 0.28);
   box-shadow: 0 18px 44px -26px rgba(15, 25, 60, 0.55);
 }
 
@@ -209,7 +210,7 @@ body {
   border: 1px solid #e4e9f2;
   box-shadow: 0 1px 2px rgba(22, 36, 92, 0.05);
 }
-.z-glow-mint { box-shadow: 0 0 0 1px rgba(47, 107, 255, 0.4); }
+.z-glow-mint { box-shadow: 0 0 0 1px rgba(58, 83, 224, 0.4); }
 .z-ring { box-shadow: inset 0 0 0 1px rgba(22, 36, 92, 0.08); }
 
 /* signal pass-through pulse */
@@ -261,14 +262,14 @@ body {
   --color-bank-ink: #131726;
   --color-bank-ink2: #3a4256;
   --color-bank-muted: #5b6478;
-  --color-bank-navy: #16245c;      /* deep JB blue — rail / primary */
-  --color-bank-navybg: #e9edf6;
-  --color-bank-bronze: #2f6bff;    /* accent (vivid royal blue) / active / highlights */
-  --color-bank-bronzebg: #e9efff;
+  --color-bank-navy: #161e45;      /* brand navy — rail / primary */
+  --color-bank-navybg: #e8eaf4;
+  --color-bank-bronze: #3a53e0;    /* accent (brand indigo) / active / highlights */
+  --color-bank-bronzebg: #e8eafc;
   --color-bank-mint: #2f7d5d;      /* money in / positive */
   --color-bank-mintbg: #e7efe8;
-  --color-bank-blue: #2f6bff;      /* on-chain */
-  --color-bank-bluebg: #e9efff;
+  --color-bank-blue: #3a53e0;      /* on-chain */
+  --color-bank-bluebg: #e8eafc;
   --color-bank-amber: #9a6b15;
   --color-bank-amberbg: #f6edd9;
   --color-bank-danger: #b3402f;    /* money out / negative */

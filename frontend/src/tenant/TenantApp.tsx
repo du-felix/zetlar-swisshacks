@@ -69,7 +69,7 @@ function Shell({ tenantId, impersonating, onExitImpersonation, onLogout }: Props
       <div className="mx-auto flex max-w-[1200px]">
         {/* icon rail — navy, private-bank, no labels (tooltips on hover) */}
         <aside className="sticky top-0 hidden h-screen w-[68px] shrink-0 flex-col items-center border-r border-bank-line bg-bank-navy py-5 md:flex">
-          <BoltMark className="size-9" />
+          <BoltMark variant="blue" className="size-9" />
           <nav className="mt-8 flex flex-1 flex-col items-center gap-1.5">
             {NAV.map((n) => {
               const active = route === n.key;

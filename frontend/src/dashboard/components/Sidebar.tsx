@@ -27,7 +27,7 @@ export function Sidebar({
       <div className="absolute inset-y-0 left-0 flex w-[68px] flex-col overflow-hidden border-r border-white/5 bg-z-navy py-6 text-white transition-[width] duration-200 ease-out group-hover/sb:w-[238px] group-hover/sb:shadow-2xl">
         {/* one logo per state: { Z } mark collapsed, { zetlar } wordmark expanded */}
         <div className="flex items-center pl-[18px] pr-3">
-          <BoltMark className="size-8 shrink-0 group-hover/sb:hidden" />
+          <BoltMark variant="blue" className="size-8 shrink-0 group-hover/sb:hidden" />
           <Wordmark tone="light" className="hidden whitespace-nowrap text-[20px] group-hover/sb:inline-flex" />
         </div>
 

@@ -21,13 +21,22 @@ from django.conf import settings
 from apps.xrpl_gateway import services
 from apps.xrpl_gateway.models import LendingPool, XrplWallet
 
-from .models import Invoice
+from .models import Invoice, InvoiceConfirmation
 
 BANK_FX_SPREAD = Decimal("0.03")  # typical all-in bank markup on USD→MXN
 
 
 class FinancingError(Exception):
     """A precondition for financing/settlement was not met (caller maps to 4xx/5xx)."""
+
+
+def _ensure_confirmed(invoice: Invoice) -> None:
+    """Refuse to finance an invoice the buyer + bank have not co-confirmed."""
+    conf = getattr(invoice, "confirmation", None)
+    if conf is None or conf.status != InvoiceConfirmation.Status.CONFIRMED:
+        raise FinancingError(
+            "Invoice is not buyer/bank-confirmed — cannot finance."
+        )
 
 
 def _hex(text: str) -> str:
@@ -111,6 +120,7 @@ def finance_invoice(invoice: Invoice, *, financed_by: str = "manual") -> dict:
         raise FinancingError(f"Invoice is not awaiting financing (status: {invoice.status}).")
     if not invoice.creditor_address:
         raise FinancingError("Invoice has no creditor_address to pay.")
+    _ensure_confirmed(invoice)
 
     pool = LendingPool.current()
     if not pool:

@@ -6,11 +6,11 @@ from rest_framework.response import Response
 
 from apps.xrpl_gateway.models import XrplWallet
 
-from . import financing
+from . import confirmation, financing
 from .financing import FinancingError
 from .models import Invoice
 from .pagination import InvoicePagination
-from .serializers import InvoiceSerializer
+from .serializers import InvoiceConfirmationSerializer, InvoiceSerializer
 
 # Lifecycle states an operator (or the agent) might still act on. Terminal states
 # (settled / cancelled) are excluded from the default "open" working set.
@@ -104,6 +104,26 @@ class InvoiceViewSet(viewsets.ModelViewSet):
             if exporter:
                 extra["creditor_address"] = exporter.address
         serializer.save(**extra)
+
+    @action(detail=True, methods=["get", "post"], url_path="confirmation")
+    def confirmation_envelope(self, request, pk=None):
+        """GET current confirmation status, or POST to open/refresh the envelope."""
+        invoice = self.get_object()
+        if request.method == "POST":
+            conf = confirmation.open_envelope(invoice)
+            base = request.build_absolute_uri("/").rstrip("/")
+            return Response(
+                {
+                    "confirmation": InvoiceConfirmationSerializer(conf).data,
+                    "buyer_link": f"{base}/confirm/{conf.buyer_token}",
+                    "bank_link": f"{base}/confirm/{conf.bank_token}",
+                },
+                status=status.HTTP_201_CREATED,
+            )
+        conf = getattr(invoice, "confirmation", None)
+        if conf is None:
+            return Response({"detail": "No confirmation opened."}, status=status.HTTP_404_NOT_FOUND)
+        return Response({"confirmation": InvoiceConfirmationSerializer(conf).data})
 
     @action(detail=True, methods=["post"])
     def finance(self, request, pk=None):

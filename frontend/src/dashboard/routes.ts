@@ -1,8 +1,11 @@
+import type { ApiInvoice } from "./data/api";
+
 export type RouteName = "overview" | "pipeline" | "risk" | "capital" | "flywheel" | "tenants" | "confirmations" | "integrations" | "agent" | "invoice" | "tenant" | "buyer";
 
 export interface Route {
   name: RouteName;
-  invoiceId?: string;
+  /** The deal being inspected on the invoice detail page. */
+  invoice?: ApiInvoice;
   /** Exporter (creditor) name — for the tenant 360 page. */
   tenantName?: string;
   /** US buyer (debtor) name — for the buyer 360 page. */

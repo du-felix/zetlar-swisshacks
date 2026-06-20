@@ -7,6 +7,7 @@ import { Sidebar } from "./components/Sidebar";
 import { Topbar } from "./components/Topbar";
 import { Overview } from "./screens/Overview";
 import { Pipeline } from "./screens/Pipeline";
+import { InvoiceDetail } from "./screens/InvoiceDetail";
 import { RiskPortfolio } from "./screens/RiskPortfolio";
 import { CapitalVault } from "./screens/CapitalVault";
 import { CapitalFlywheel } from "./screens/CapitalFlywheel";
@@ -78,9 +79,12 @@ export function AdminApp() {
           </nav>
 
           <main className="w-full flex-1 px-5 py-6 sm:px-8 2xl:px-10">
-            <div key={route.name + (route.invoiceId ?? route.tenantName ?? route.buyerName ?? "")} className="z-rise">
+            <div key={route.name + (route.invoice?.id ?? route.tenantName ?? route.buyerName ?? "")} className="z-rise">
               {route.name === "overview" && <Overview />}
-              {route.name === "pipeline" && <Pipeline />}
+              {route.name === "pipeline" && <Pipeline onOpen={(inv) => navigate({ name: "invoice", invoice: inv })} />}
+              {route.name === "invoice" && route.invoice && (
+                <InvoiceDetail invoice={route.invoice} onBack={back} />
+              )}
               {route.name === "tenants" && (
                 <Tenants
                   onViewAs={viewAs}

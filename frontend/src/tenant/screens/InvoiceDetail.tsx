@@ -125,7 +125,15 @@ export function InvoiceDetail({ tenantId, invoiceId, go }: Props) {
 
   const refreshConfirmation = async () => {
     if (!fetched) return;
-    try { const r = await getConfirmation(fetched.id); setConf(r.confirmation); } catch { /* none yet */ }
+    setConfBusy(true); setFinanceError(null);
+    try {
+      const r = await getConfirmation(fetched.id);
+      setConf(r.confirmation);
+    } catch (e) {
+      setFinanceError(e instanceof Error ? e.message : "Could not refresh confirmation");
+    } finally {
+      setConfBusy(false);
+    }
   };
 
   const confirmed = conf?.status === "confirmed";
@@ -335,7 +343,9 @@ export function InvoiceDetail({ tenantId, invoiceId, go }: Props) {
                         {conf.bank_required && <a className="text-bank-blue hover:underline" href={confLinks.bank} target="_blank" rel="noreferrer">Bank signing link</a>}
                       </div>
                     )}
-                    <BankButton variant="secondary" className="w-full" onClick={refreshConfirmation}>Refresh status</BankButton>
+                    <BankButton variant="secondary" className="w-full" onClick={refreshConfirmation} disabled={confBusy}>
+                      {confBusy ? <><Loader2 className="size-4 animate-spin" /> Refreshing…</> : <>Refresh status</>}
+                    </BankButton>
                   </div>
                 )}
               </BankCard>

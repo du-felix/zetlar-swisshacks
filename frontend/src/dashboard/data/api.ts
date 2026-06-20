@@ -487,7 +487,11 @@ export function openConfirmation(invoiceId: number, mode?: ConfirmationMode) {
 }
 
 export function getConfirmation(invoiceId: number) {
-  return req<{ confirmation: ConfirmationStatus }>(`/invoices/${invoiceId}/confirmation/`);
+  // no-store: this is polled for live signing status — never serve a cached copy.
+  return req<{ confirmation: ConfirmationStatus }>(
+    `/invoices/${invoiceId}/confirmation/`,
+    { cache: "no-store" },
+  );
 }
 
 export function getConfirmDoc(token: string) {

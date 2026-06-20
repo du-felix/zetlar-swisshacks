@@ -20,9 +20,17 @@ function nodePos(i: number, total: number) {
   return { x: CX + R * Math.cos(a), y: CY + R * Math.sin(a) };
 }
 
+// SVG arc command tracing the (short, clockwise) ring segment from one node to the next.
+function arcPath(from: number, to: number, total: number) {
+  const a = nodePos(from, total);
+  const b = nodePos(to, total);
+  return `M ${a.x.toFixed(2)} ${a.y.toFixed(2)} A ${R} ${R} 0 0 1 ${b.x.toFixed(2)} ${b.y.toFixed(2)}`;
+}
+
 export function Flywheel({ stages, activeKey, onSelect, centerTop, centerBottom }: FlywheelProps) {
   const total = stages.length;
   const gid = useId();
+  const activeIdx = activeKey ? stages.findIndex((s) => s.key === activeKey) : -1;
 
   return (
     <svg viewBox="0 0 400 400" className="mx-auto w-full max-w-[460px]" role="img" aria-label="Capital cycle">
@@ -48,6 +56,16 @@ export function Flywheel({ stages, activeKey, onSelect, centerTop, centerBottom 
         style={{ fontSize: 19, fontWeight: 700 }}>{centerTop}</text>
       <text x={CX} y={CY + 16} textAnchor="middle" className="fill-[var(--color-z-muted)]"
         style={{ fontSize: 12.5 }}>{centerBottom}</text>
+
+      {/* Traveling money token — glides along the ring into the active stage during Play.
+          Keyed by activeKey so the <animateMotion> remounts and replays on each step. */}
+      {activeIdx > 0 && (
+        <g key={`token-${activeKey}`}>
+          <animateMotion dur="0.6s" fill="freeze" path={arcPath(activeIdx - 1, activeIdx, total)} />
+          <circle r={11} fill="var(--color-z-mint)" opacity={0.18} />
+          <circle r={5.5} fill="var(--color-z-mint)" stroke="var(--color-z-surface)" strokeWidth={1.5} />
+        </g>
+      )}
 
       {/* Nodes */}
       {stages.map((s, i) => {

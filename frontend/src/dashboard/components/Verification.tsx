@@ -51,7 +51,7 @@ export function TrustMeter({ signals }: { signals: VerificationSignal[] }) {
           <div className="font-mono text-[11px] uppercase tracking-[0.2em] text-z-muted">Trust meter</div>
           <div className={cn("mt-1 text-2xl font-semibold", toneText)}>{label}</div>
         </div>
-        <div className="tnum font-mono text-3xl font-semibold text-white">
+        <div className="tnum font-mono text-3xl font-semibold text-z-ink">
           {passed}
           <span className="text-z-muted">/{signals.length}</span>
         </div>
@@ -64,7 +64,7 @@ export function TrustMeter({ signals }: { signals: VerificationSignal[] }) {
             key={s.key}
             className={cn(
               "h-1.5 rounded-full transition-all duration-500",
-              s.status === "pass" ? toneBg : s.status === "fail" ? "bg-z-coral" : "bg-white/8",
+              s.status === "pass" ? toneBg : s.status === "fail" ? "bg-z-coral" : "bg-black/[0.06]",
             )}
             style={{ transitionDelay: `${i * 90}ms` }}
           />

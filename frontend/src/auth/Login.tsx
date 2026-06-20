@@ -16,7 +16,7 @@ export function Login() {
         {/* left — pitch */}
         <div className="hidden lg:block">
           <Wordmark />
-          <h1 className="mt-10 max-w-md text-[34px] font-semibold leading-[1.1] tracking-tight text-white">
+          <h1 className="mt-10 max-w-md text-[34px] font-semibold leading-[1.1] tracking-tight text-z-ink">
             The receivables ledger for the{" "}
             <span className="text-z-mint">Mexico → US</span> corridor.
           </h1>
@@ -40,7 +40,7 @@ export function Login() {
               <Wordmark />
               <div className="mt-6" />
             </div>
-            <h2 className="text-[20px] font-semibold text-white">Sign in</h2>
+            <h2 className="text-[20px] font-semibold text-z-ink">Sign in</h2>
             <p className="mt-1 text-[13px] text-z-muted">Operator & tenant access</p>
 
             <form
@@ -52,7 +52,7 @@ export function Login() {
                 <input
                   type="email" value={email} onChange={(e) => setEmail(e.target.value)}
                   placeholder="you@company.mx" autoComplete="email"
-                  className="w-full rounded-xl border border-z-line/70 bg-z-base/60 px-3.5 py-2.5 text-[14px] text-white placeholder:text-z-muted/70 outline-none transition-colors focus:border-z-mint/60"
+                  className="w-full rounded-xl border border-z-line/70 bg-z-base/60 px-3.5 py-2.5 text-[14px] text-z-ink placeholder:text-z-muted/70 outline-none transition-colors focus:border-z-mint/60"
                 />
               </label>
               <label className="block">
@@ -60,10 +60,10 @@ export function Login() {
                 <input
                   type="password" value={password} onChange={(e) => setPassword(e.target.value)}
                   placeholder="••••••••" autoComplete="current-password"
-                  className="w-full rounded-xl border border-z-line/70 bg-z-base/60 px-3.5 py-2.5 text-[14px] text-white placeholder:text-z-muted/70 outline-none transition-colors focus:border-z-mint/60"
+                  className="w-full rounded-xl border border-z-line/70 bg-z-base/60 px-3.5 py-2.5 text-[14px] text-z-ink placeholder:text-z-muted/70 outline-none transition-colors focus:border-z-mint/60"
                 />
               </label>
-              <button type="submit" className="flex w-full items-center justify-center gap-2 rounded-xl bg-z-mint py-2.5 text-[14px] font-semibold text-z-base transition-colors hover:bg-z-mint/90">
+              <button type="submit" className="flex w-full items-center justify-center gap-2 rounded-xl bg-z-mint py-2.5 text-[14px] font-semibold text-white transition-colors hover:bg-z-mint/90">
                 Sign in <ArrowRight className="size-4" />
               </button>
             </form>
@@ -80,7 +80,7 @@ export function Login() {
                 <ShieldCheck className="size-4.5" />
               </span>
               <div className="flex-1">
-                <div className="text-[13.5px] font-medium text-white">zetlar · super-admin</div>
+                <div className="text-[13.5px] font-medium text-z-ink">zetlar · super-admin</div>
                 <div className="text-[11.5px] text-z-muted">Internal operator cockpit — all tenants</div>
               </div>
               <ArrowRight className="size-4 text-z-muted" />
@@ -98,7 +98,7 @@ export function Login() {
                     <Building2 className="size-4.5" />
                   </span>
                   <div className="flex-1">
-                    <div className="text-[13.5px] font-medium text-white">{t.name}</div>
+                    <div className="text-[13.5px] font-medium text-z-ink">{t.name}</div>
                     <div className="text-[11.5px] text-z-muted">{t.city} · exporter dashboard</div>
                   </div>
                   <ArrowRight className="size-4 text-z-muted" />

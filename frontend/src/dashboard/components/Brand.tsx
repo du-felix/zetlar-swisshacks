@@ -4,7 +4,7 @@ export function BoltMark({ className }: { className?: string }) {
   return (
     <span
       className={cn(
-        "inline-grid place-items-center rounded-full bg-z-mint text-z-base shadow-[0_0_18px_-2px_rgba(22,217,166,0.6)]",
+        "inline-grid place-items-center rounded-full bg-z-mint text-white shadow-[0_0_18px_-2px_rgba(22,217,166,0.6)]",
         className,
       )}
     >
@@ -19,7 +19,7 @@ export function Wordmark({ className }: { className?: string }) {
   return (
     <div className={cn("flex items-center gap-2.5", className)}>
       <BoltMark className="size-7" />
-      <span className="text-[19px] font-semibold lowercase tracking-tight text-white">
+      <span className="text-[19px] font-semibold lowercase tracking-tight text-z-ink">
         zetlar
       </span>
     </div>

@@ -40,11 +40,11 @@ export function Sidebar({
               onClick={() => onSelect(item.key)}
               className={cn(
                 "group relative flex items-center gap-3 rounded-xl px-3 py-2.5 text-left transition-colors",
-                isActive ? "bg-z-panel text-white z-ring" : "text-z-muted hover:bg-white/4 hover:text-z-ink",
+                isActive ? "bg-z-mint/10 text-z-ink" : "text-z-muted hover:bg-black/[0.04] hover:text-z-ink",
               )}
             >
               {isActive && (
-                <span className="absolute left-0 top-1/2 h-5 w-[3px] -translate-y-1/2 rounded-full bg-z-mint shadow-[0_0_10px_rgba(22,217,166,0.8)]" />
+                <span className="absolute left-0 top-1/2 h-5 w-[3px] -translate-y-1/2 rounded-full bg-z-mint" />
               )}
               <Icon className={cn("size-[18px]", isActive ? "text-z-mint" : "")} strokeWidth={2} />
               <div className="flex-1">
@@ -57,14 +57,14 @@ export function Sidebar({
 
       <div className="rounded-xl border border-z-line/60 bg-z-panel/50 p-3">
         <div className="flex items-center gap-2.5">
-          <span className="grid size-8 place-items-center rounded-full bg-gradient-to-br from-z-mint to-z-blue text-xs font-semibold text-z-base">
+          <span className="grid size-8 place-items-center rounded-full bg-gradient-to-br from-z-mint to-z-blue text-xs font-semibold text-white">
             MR
           </span>
           <div className="min-w-0 flex-1">
             <div className="truncate text-[13px] font-medium text-z-ink">M. Rivera</div>
             <div className="truncate text-[11px] text-z-muted">zetlar · super-admin</div>
           </div>
-          <button onClick={onLogout} className="grid size-7 place-items-center rounded-lg text-z-muted transition-colors hover:bg-white/5 hover:text-z-coral" aria-label="Log out">
+          <button onClick={onLogout} className="grid size-7 place-items-center rounded-lg text-z-muted transition-colors hover:bg-black/[0.045] hover:text-z-coral" aria-label="Log out">
             <LogOut className="size-4" />
           </button>
         </div>

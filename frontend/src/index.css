@@ -140,24 +140,25 @@
    Precision financial instrument: deep navy, tabular-mono money, mint signal.
    ========================================================================== */
 @theme {
-  --color-z-base: #070f1e;
-  --color-z-surface: #0a1528;
-  --color-z-panel: #112139;
-  --color-z-panel2: #16243f;
-  --color-z-line: #1d3050;
-  --color-z-line2: #28406a;
-  --color-z-mint: #16d9a6;
-  --color-z-blue: #3da8ff;
-  --color-z-coral: #ff7a59;
-  --color-z-amber: #f5c451;
-  --color-z-ink: #c3d0e0;
-  --color-z-muted: #6e8098;
+  /* Operator console — light, neutral, professional (Stripe / Linear light). */
+  --color-z-base: #eef2f8;
+  --color-z-surface: #ffffff;
+  --color-z-panel: #ffffff;
+  --color-z-panel2: #f4f7fc;
+  --color-z-line: #e4eaf3;
+  --color-z-line2: #d3dded;
+  --color-z-mint: #0e9e7a;
+  --color-z-blue: #2563eb;
+  --color-z-coral: #e0533d;
+  --color-z-amber: #b7791f;
+  --color-z-ink: #111c2e;
+  --color-z-muted: #5d6b82;
   --font-mono: "Geist Mono", ui-monospace, SFMono-Regular, monospace;
 }
 
 body {
-  background-color: #0a1120;
-  color: #c3d0e0;
+  background-color: #eef2f8;
+  color: #111c2e;
 }
 
 /* numbers read as instrument readouts */
@@ -171,12 +172,12 @@ body {
 .z-mesh { background: none; }
 .z-grid { background: none; }
 .z-card {
-  background: #0e1827;
-  border: 1px solid #1b2942;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+  background: #ffffff;
+  border: 1px solid #e4eaf3;
+  box-shadow: 0 1px 2px rgba(16, 28, 46, 0.04), 0 12px 30px -22px rgba(16, 28, 46, 0.22);
 }
-.z-glow-mint { box-shadow: 0 0 0 1px rgba(22, 217, 166, 0.28); }
-.z-ring { box-shadow: 0 0 0 1px rgba(40, 64, 106, 0.7); }
+.z-glow-mint { box-shadow: 0 0 0 1px rgba(14, 158, 122, 0.4); }
+.z-ring { box-shadow: inset 0 0 0 1px #e4eaf3; }
 
 /* signal pass-through pulse */
 @keyframes z-pop {
@@ -209,10 +210,10 @@ body {
 .z-rise { animation: z-rise 0.5s ease both; }
 
 /* sleek scrollbars */
-* { scrollbar-width: thin; scrollbar-color: #28406a transparent; }
+* { scrollbar-width: thin; scrollbar-color: #cdd7e6 transparent; }
 *::-webkit-scrollbar { width: 9px; height: 9px; }
-*::-webkit-scrollbar-thumb { background: #1d3050; border-radius: 9px; }
-*::-webkit-scrollbar-thumb:hover { background: #28406a; }
+*::-webkit-scrollbar-thumb { background: #d4deea; border-radius: 9px; }
+*::-webkit-scrollbar-thumb:hover { background: #b9c7d8; }
 
 /* ============================================================================
    TENANT "BANK" theme — calm, light, legible. BBVA / Mercury / Wise, not crypto.

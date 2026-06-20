@@ -14,12 +14,12 @@ export function Tenants({ onViewAs }: { onViewAs: (tenantId: string) => void }) 
       <div className="grid gap-5 sm:grid-cols-3">
         <Panel>
           <Eyebrow>Tenants</Eyebrow>
-          <div className="mt-2 text-[30px] font-semibold text-white">{tenants.length}</div>
+          <div className="mt-2 text-[30px] font-semibold text-z-ink">{tenants.length}</div>
           <p className="text-[12.5px] text-z-muted">exporter accounts on the platform</p>
         </Panel>
         <Panel>
           <Eyebrow>Total exposure</Eyebrow>
-          <div className="mt-2 tnum font-mono text-[30px] font-semibold text-white">{usd(totalExposure, { compact: true })}</div>
+          <div className="mt-2 tnum font-mono text-[30px] font-semibold text-z-ink">{usd(totalExposure, { compact: true })}</div>
           <p className="text-[12.5px] text-z-muted">outstanding across all tenants</p>
         </Panel>
         <Panel>
@@ -41,10 +41,10 @@ export function Tenants({ onViewAs }: { onViewAs: (tenantId: string) => void }) 
           {tenants.map((t) => (
             <div key={t.id} className="grid grid-cols-[1.8fr_1fr_1fr_0.9fr_auto] items-center gap-3 px-5 py-3.5">
               <div className="min-w-0">
-                <div className="truncate text-[14px] font-medium text-white">{t.name}</div>
+                <div className="truncate text-[14px] font-medium text-z-ink">{t.name}</div>
                 <div className="font-mono text-[11.5px] text-z-muted">{t.city} · {t.rfc}</div>
               </div>
-              <span className="tnum text-right font-mono text-[13.5px] text-white">{usd(t.exposure, { compact: true })}</span>
+              <span className="tnum text-right font-mono text-[13.5px] text-z-ink">{usd(t.exposure, { compact: true })}</span>
               <span className="tnum text-right font-mono text-[13.5px] text-z-ink">{getInvoices(t.id).length}</span>
               <span><Pill tone={statusTone[t.status]}>{t.status}</Pill></span>
               <button

@@ -1,12 +1,21 @@
 import { useState } from "react";
-import { ArrowUpRight, Banknote, Clock, Loader2, Send, X, Zap } from "lucide-react";
+import { ArrowUpRight, Banknote, ChevronRight, Clock, Loader2, Plug, Send, ShieldCheck, X, Zap } from "lucide-react";
 import { BankButton, BankCard } from "../components/bank";
 import { getTenant } from "../../dashboard/data/mock";
 import { createPayout, getBalance, getBankAccounts, listInvoices, type BankAccount } from "../../dashboard/data/api";
 import { useAsync } from "../../dashboard/data/useApi";
 import { usd } from "../../dashboard/lib/format";
 import { useLang } from "../i18n";
+import { useTenantTasks, type TaskKind } from "../lib/tasks";
 import type { TenantRoute } from "../TenantApp";
+
+const TASK_META: Record<TaskKind, { Icon: typeof Plug; cls: string }> = {
+  connect: { Icon: Plug, cls: "bg-bank-bluebg text-bank-blue" },
+  kyc: { Icon: ShieldCheck, cls: "bg-bank-amberbg text-bank-amber" },
+  finance: { Icon: ArrowUpRight, cls: "bg-bank-bronzebg text-bank-bronze" },
+  withdraw: { Icon: Send, cls: "bg-bank-navybg text-bank-navy" },
+  due: { Icon: Clock, cls: "bg-bank-amberbg text-bank-amber" },
+};
 
 export function Home({ tenantId, go }: { tenantId: string; go: (r: TenantRoute, opts?: { invoiceId?: string }) => void }) {
   const { t } = useLang();
@@ -17,6 +26,7 @@ export function Home({ tenantId, go }: { tenantId: string; go: (r: TenantRoute, 
   const accounts = acctData?.accounts ?? [];
   const mine = data?.results ?? [];
   const [withdraw, setWithdraw] = useState(false);
+  const { tasks } = useTenantTasks(tenantId, tenant.name);
 
   const advances = mine.filter((i) => ["financed", "settled"].includes(i.status));
   const available = bal ? Number(bal.available) : 0;
@@ -81,6 +91,31 @@ export function Home({ tenantId, go }: { tenantId: string; go: (r: TenantRoute, 
           </div>
         </BankCard>
       </div>
+
+      {tasks.length > 0 && (
+        <BankCard>
+          <div className="flex items-center justify-between border-b border-bank-line px-5 py-4">
+            <h3 className="text-[15px] font-semibold tracking-tight text-bank-ink">Pendientes</h3>
+            <span className="rounded-full bg-bank-bronzebg px-2 py-0.5 text-[12px] font-medium text-bank-bronze">{tasks.length}</span>
+          </div>
+          <div className="divide-y divide-bank-line">
+            {tasks.map((task) => {
+              const { Icon, cls } = TASK_META[task.kind];
+              return (
+                <button key={task.id} onClick={() => { if (task.kind === "withdraw") setWithdraw(true); else go(task.route); }}
+                  className="flex w-full items-center gap-4 px-5 py-3.5 text-left transition-colors hover:bg-bank-soft">
+                  <span className={`grid size-9 shrink-0 place-items-center rounded-full ${cls}`}><Icon className="size-4" /></span>
+                  <div className="min-w-0 flex-1">
+                    <div className="text-[14px] font-medium text-bank-ink">{task.title}</div>
+                    <div className="text-[12.5px] text-bank-muted">{task.sub}</div>
+                  </div>
+                  <ChevronRight className="size-4 shrink-0 text-bank-muted" />
+                </button>
+              );
+            })}
+          </div>
+        </BankCard>
+      )}
 
       <BankCard>
         <div className="flex items-center justify-between border-b border-bank-line px-5 py-4">

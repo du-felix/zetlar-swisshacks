@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { CreditCard, FileText, Home as HomeIcon, LogOut, Plug, ShieldCheck } from "lucide-react";
+import { Bell, CreditCard, FileText, Home as HomeIcon, LogOut, Plug, ShieldCheck } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { BoltMark, Wordmark } from "../dashboard/components/Brand";
 import { getTenant } from "../dashboard/data/mock";
@@ -10,6 +10,7 @@ import { InvoiceDetail } from "./screens/InvoiceDetail";
 import { Payments } from "./screens/Payments";
 import { Connections } from "./screens/Connections";
 import { Verification } from "./screens/Verification";
+import { useTenantTasks } from "./lib/tasks";
 
 export type TenantRoute = "home" | "invoices" | "invoiceDetail" | "payments" | "connections" | "verification";
 
@@ -42,6 +43,7 @@ function Shell({ tenantId, impersonating, onExitImpersonation, onLogout }: Props
   const [route, setRoute] = useState<TenantRoute>("home");
   const [detailId, setDetailId] = useState<string | undefined>();
   const tenant = getTenant(tenantId)!;
+  const { tasks } = useTenantTasks(tenantId, tenant.name);
 
   const go = (r: TenantRoute, opts?: { invoiceId?: string }) => {
     if (opts?.invoiceId) setDetailId(opts.invoiceId);
@@ -123,6 +125,12 @@ function Shell({ tenantId, impersonating, onExitImpersonation, onLogout }: Props
               <div className="text-[12px] text-bank-muted">{t.status[tenant.status]} · {tenant.city} · RFC {tenant.rfc}</div>
             </div>
             <div className="flex flex-1 items-center justify-end gap-2">
+              <button onClick={() => go("home")} aria-label="Pendientes" className="relative grid size-9 place-items-center rounded-full text-bank-muted transition-colors hover:bg-bank-soft hover:text-bank-ink">
+                <Bell className="size-[18px]" />
+                {tasks.length > 0 && (
+                  <span className="absolute right-1 top-1 grid min-w-[15px] place-items-center rounded-full bg-bank-bronze px-1 text-[9px] font-bold leading-[15px] text-white">{tasks.length}</span>
+                )}
+              </button>
               <LangToggle />
               <span className="grid size-9 place-items-center rounded-full bg-bank-soft text-[12px] font-semibold text-bank-ink2">
                 {tenant.name.slice(0, 2).toUpperCase()}

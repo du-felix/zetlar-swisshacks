@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { cn } from "@/lib/utils";
 import type { Stage } from "../../dashboard/data/types";
 
@@ -7,6 +8,23 @@ export function BankCard({ children, className }: { children: ReactNode; classNa
     <div className={cn("bank-shadow rounded-lg border border-bank-line bg-bank-surface", className)}>
       {children}
     </div>
+  );
+}
+
+/**
+ * A modal overlay rendered through a portal to <body>, so its full-screen
+ * backdrop escapes any transformed/animated ancestor (e.g. the route-transition
+ * wrapper) and actually covers the whole viewport. Click the backdrop to close.
+ */
+export function Modal({ children, onClose }: { children: ReactNode; onClose?: () => void }) {
+  return createPortal(
+    <div
+      className="fixed inset-0 z-50 grid place-items-center bg-bank-ink/40 p-4 backdrop-blur-sm"
+      onClick={(e) => { if (e.target === e.currentTarget) onClose?.(); }}
+    >
+      {children}
+    </div>,
+    document.body,
   );
 }
 

@@ -14,12 +14,13 @@ import secrets
 from datetime import date
 from decimal import Decimal
 
+from django.conf import settings
 from django.db.models import Sum
 from rest_framework import status as http
 from rest_framework.decorators import api_view
 from rest_framework.response import Response
 
-from .models import Invoice, Payout
+from .models import Conversion, Invoice, Payout
 
 ZERO = Decimal("0")
 
@@ -34,7 +35,10 @@ def _balance(creditor: str) -> dict:
         adv = i.financed_amount or (i.amount * (i.advance_rate or Decimal("0.95")))
         in_transit += max(ZERO, i.amount - adv)
     paid_out = Payout.objects.filter(creditor_name=creditor).aggregate(s=Sum("amount"))["s"] or ZERO
-    available = received - paid_out
+    conv = Conversion.objects.filter(creditor_name=creditor)
+    converted_usd = conv.aggregate(s=Sum("usd_amount"))["s"] or ZERO
+    mxn_available = conv.aggregate(s=Sum("mxn_amount"))["s"] or ZERO
+    available = received - paid_out - converted_usd
     if available < ZERO:
         available = ZERO
     return {
@@ -42,8 +46,31 @@ def _balance(creditor: str) -> dict:
         "in_transit": in_transit,
         "received": received,
         "paid_out": paid_out,
+        "mxn_available": mxn_available,
         "currency": "USD",
     }
+
+
+def _usd_mxn_rate() -> Decimal:
+    """The AMM USD→MXN rate (near-mid, ~0.5% fee). Falls back if the AMM is down."""
+    try:
+        from apps.xrpl_gateway.models import LendingPool
+        from apps.xrpl_gateway import services
+        pool = LendingPool.current()
+        if pool:
+            amm = services.amm_info(
+                pool.issuer_address,
+                settings.XRPL_STABLECOIN_CURRENCY,
+                settings.XRPL_LOCAL_CURRENCY,
+            ) or {}
+            mid = Decimal(str(amm.get("mid_price") or "0"))
+            fee = Decimal(str(amm.get("trading_fee") or 0)) / Decimal("100000")
+            rate = (mid * (Decimal("1") - fee)).quantize(Decimal("0.0001"))
+            if rate > ZERO:
+                return rate
+    except Exception:
+        pass
+    return Decimal("17.9000")
 
 
 def _ser(b: dict) -> dict:
@@ -54,6 +81,34 @@ def _ser(b: dict) -> dict:
 def balance(request):
     creditor = request.query_params.get("creditor", "")
     return Response(_ser(_balance(creditor)))
+
+
+@api_view(["GET", "POST"])
+def conversions(request):
+    """GET the tenant's USD→MXN conversions, or POST to convert available USD."""
+    if request.method == "GET":
+        creditor = request.query_params.get("creditor", "")
+        rows = Conversion.objects.filter(creditor_name=creditor)
+        return Response({"conversions": [c.as_dict() for c in rows]})
+
+    d = request.data or {}
+    creditor = d.get("creditor_name", "")
+    try:
+        usd = Decimal(str(d.get("usd", "0")))
+    except (ValueError, TypeError):
+        return Response({"detail": "invalid amount"}, status=http.HTTP_400_BAD_REQUEST)
+    avail = _balance(creditor)["available"]
+    if usd <= ZERO:
+        return Response({"detail": "amount must be positive"}, status=http.HTTP_400_BAD_REQUEST)
+    if usd > avail:
+        return Response(
+            {"detail": "amount exceeds available USD", "available": str(avail)},
+            status=http.HTTP_400_BAD_REQUEST,
+        )
+    rate = _usd_mxn_rate()
+    mxn = (usd * rate).quantize(Decimal("0.01"))
+    conv = Conversion.objects.create(creditor_name=creditor, usd_amount=usd, mxn_amount=mxn, rate=rate)
+    return Response({"conversion": conv.as_dict(), "balance": _ser(_balance(creditor))})
 
 
 @api_view(["GET", "POST"])

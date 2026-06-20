@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Loader2, X } from "lucide-react";
-import { BankButton } from "./bank";
+import { BankButton, Modal } from "./bank";
 import { createInvoice, type ApiInvoice } from "../../dashboard/data/api";
 import { DEMO_BUYERS } from "../../dashboard/data/clients";
 import { useLang } from "../i18n";
@@ -61,8 +61,7 @@ export function CreateInvoice({
   const field = "w-full rounded-xl border border-bank-line bg-bank-surface px-3.5 py-2.5 text-[14px] text-bank-ink outline-none transition-colors focus:border-bank-mint focus:ring-2 focus:ring-bank-mint/20";
 
   return (
-    <div className="fixed inset-0 z-50 grid place-items-center p-4">
-      <div className="absolute inset-0 bg-bank-ink/35 backdrop-blur-sm" onClick={onClose} />
+    <Modal onClose={onClose}>
       <div className="bank relative w-full max-w-md rounded-2xl border border-bank-line bg-bank-surface bank-shadow">
         <div className="flex items-center justify-between border-b border-bank-line px-5 py-4">
           <h2 className="text-[16px] font-semibold text-bank-ink">{t.create.title}</h2>
@@ -120,6 +119,6 @@ export function CreateInvoice({
           </div>
         </form>
       </div>
-    </div>
+    </Modal>
   );
 }

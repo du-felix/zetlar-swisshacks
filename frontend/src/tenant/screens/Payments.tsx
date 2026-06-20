@@ -1,23 +1,27 @@
-import { ArrowDownLeft, ArrowUpRight, Copy, Download, Loader2, Send } from "lucide-react";
-import { BankButton, BankCard } from "../components/bank";
+import { useState } from "react";
+import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, ChevronRight, Copy, Download, Loader2, Send, X } from "lucide-react";
+import { BankButton, BankCard, Modal } from "../components/bank";
 import { getTenant } from "../../dashboard/data/mock";
-import { getPayouts, listInvoices } from "../../dashboard/data/api";
+import { getConversions, getPayouts, listInvoices } from "../../dashboard/data/api";
 import { useAsync } from "../../dashboard/data/useApi";
 import { dateShort, usd } from "../../dashboard/lib/format";
 import { useLang } from "../i18n";
 
 interface Row {
   id: string; date: string; description: string; counterparty: string;
-  amount: number; status: "completed" | "pending"; kind?: "payout"; balance?: number;
+  amount: number; status: "completed" | "pending"; kind?: "payout" | "convert"; balance?: number;
 }
 
 export function Payments({ tenantId }: { tenantId: string }) {
   const { t } = useLang();
   const tenant = getTenant(tenantId)!;
+  const [selected, setSelected] = useState<Row | null>(null);
   const { data, loading } = useAsync(() => listInvoices({ creditor: tenant.name }));
   const { data: payoutData } = useAsync(() => getPayouts(tenant.name));
+  const { data: convData } = useAsync(() => getConversions(tenant.name));
   const mine = data?.results ?? [];
   const payouts = payoutData?.payouts ?? [];
+  const convs = convData?.conversions ?? [];
 
   // Derive bank-style transactions from invoices + payouts.
   const rows: Row[] = [];
@@ -35,6 +39,9 @@ export function Payments({ tenantId }: { tenantId: string }) {
   });
   payouts.forEach((p) => {
     rows.push({ id: "po-" + p.id, date: p.created_at, description: `Transferencia a tu banco · ${p.institution || "SPEI"}`, counterparty: p.spei_ref, amount: -Number(p.amount), status: "completed", kind: "payout" });
+  });
+  convs.forEach((c) => {
+    rows.push({ id: "cv-" + c.id, date: c.created_at, description: `Conversión USD → MXN · ${usd(Number(c.mxn_amount))} MXN`, counterparty: `AMM · ${c.rate} MXN/USD`, amount: -Number(c.usd_amount), status: "completed", kind: "convert" });
   });
 
   // Running balance over completed cash movements (oldest → newest), then show newest first.
@@ -86,10 +93,11 @@ export function Payments({ tenantId }: { tenantId: string }) {
           <div className="divide-y divide-bank-line">
             {rows.map((tx) => {
               const positive = tx.amount > 0;
-              const Icon = tx.kind === "payout" ? Send : positive ? ArrowDownLeft : ArrowUpRight;
+              const Icon = tx.kind === "convert" ? ArrowLeftRight : tx.kind === "payout" ? Send : positive ? ArrowDownLeft : ArrowUpRight;
+              const avatar = tx.kind === "convert" ? "bg-bank-bluebg text-bank-blue" : tx.kind === "payout" ? "bg-bank-navybg text-bank-navy" : positive ? "bg-bank-mintbg text-bank-mint" : "bg-bank-dangerbg text-bank-danger";
               return (
-                <div key={tx.id} className="flex items-center gap-4 px-5 py-3.5">
-                  <span className={`grid size-9 place-items-center rounded-full ${tx.kind === "payout" ? "bg-bank-navybg text-bank-navy" : positive ? "bg-bank-mintbg text-bank-mint" : "bg-bank-dangerbg text-bank-danger"}`}><Icon className="size-4" /></span>
+                <button key={tx.id} onClick={() => setSelected(tx)} className="flex w-full items-center gap-4 px-5 py-3.5 text-left transition-colors hover:bg-bank-soft">
+                  <span className={`grid size-9 shrink-0 place-items-center rounded-full ${avatar}`}><Icon className="size-4" /></span>
                   <div className="min-w-0 flex-1">
                     <div className="truncate text-[14px] font-medium text-bank-ink">{tx.description}</div>
                     <div className="font-mono text-[11.5px] text-bank-muted">{dateShort(tx.date)} · {tx.counterparty}</div>
@@ -100,13 +108,73 @@ export function Payments({ tenantId }: { tenantId: string }) {
                       ? <div className="text-[11px] text-bank-amber">{t.pay.pending}</div>
                       : <div className="tnum font-mono text-[11px] text-bank-muted">Saldo {usd(tx.balance ?? 0)}</div>}
                   </div>
-                </div>
+                  <ChevronRight className="size-4 shrink-0 text-bank-muted" />
+                </button>
               );
             })}
           </div>
         )}
         <div className="border-t border-bank-line bg-bank-soft px-5 py-3 text-[12px] text-bank-muted">{t.pay.railsNote}</div>
       </BankCard>
+
+      {selected && <ReceiptModal row={selected} tenantName={tenant.name} onClose={() => setSelected(null)} />}
     </div>
+  );
+}
+
+function downloadReceipt(row: Row, tenantName: string) {
+  const lines = [
+    "COMPROBANTE · zetlar",
+    "",
+    `Concepto:      ${row.description}`,
+    `Contraparte:   ${row.counterparty}`,
+    `Fecha valor:   ${row.date.slice(0, 10)}`,
+    `Monto:         ${row.amount > 0 ? "+" : "−"}${usd(Math.abs(row.amount))}`,
+    `Estado:        ${row.status === "pending" ? "Pendiente" : "Completado"}`,
+    row.balance != null ? `Saldo despues: ${usd(row.balance)}` : "",
+    `Beneficiario:  ${tenantName}`,
+    "",
+    "Liquidacion por SPEI (MXN) / RLUSD (USD) sobre XRPL.",
+  ].filter(Boolean).join("\n");
+  const url = URL.createObjectURL(new Blob([lines], { type: "text/plain" }));
+  const a = document.createElement("a");
+  a.href = url; a.download = `comprobante-${row.id}.txt`; a.click();
+  URL.revokeObjectURL(url);
+}
+
+function RRow({ k, v, mono }: { k: string; v: string; mono?: boolean }) {
+  return (
+    <div className="flex items-center justify-between gap-4">
+      <span className="text-bank-muted">{k}</span>
+      <span className={`truncate text-bank-ink ${mono ? "font-mono tracking-wide" : ""}`}>{v}</span>
+    </div>
+  );
+}
+
+function ReceiptModal({ row, tenantName, onClose }: { row: Row; tenantName: string; onClose: () => void }) {
+  const positive = row.amount > 0;
+  return (
+    <Modal onClose={onClose}>
+      <div className="w-full max-w-md rounded-xl border border-bank-line bg-bank-surface p-6 shadow-xl">
+        <div className="flex items-start justify-between">
+          <h2 className="font-serif text-[19px] font-medium text-bank-ink">Comprobante</h2>
+          <button onClick={onClose} className="rounded-lg p-1 text-bank-muted hover:bg-bank-soft hover:text-bank-ink"><X className="size-4" /></button>
+        </div>
+        <div className="mt-5 grid place-items-center gap-1 py-2 text-center">
+          <div className={`tnum font-serif text-[34px] font-medium ${positive ? "text-bank-mint" : "text-bank-danger"}`}>{positive ? "+" : "−"}{usd(Math.abs(row.amount))}</div>
+          <div className="text-[13px] text-bank-muted">{row.description}</div>
+        </div>
+        <div className="mt-4 space-y-2 border-t border-bank-line pt-4 text-[13px]">
+          <RRow k="Contraparte" v={row.counterparty} />
+          <RRow k="Fecha valor" v={row.date.slice(0, 10)} mono />
+          <RRow k="Estado" v={row.status === "pending" ? "Pendiente" : "Completado"} />
+          {row.balance != null && <RRow k="Saldo después" v={usd(row.balance)} mono />}
+          <RRow k="Beneficiario" v={tenantName} />
+        </div>
+        <BankButton variant="secondary" onClick={() => downloadReceipt(row, tenantName)} className="mt-5 w-full">
+          <Download className="size-4" /> Descargar comprobante
+        </BankButton>
+      </div>
+    </Modal>
   );
 }

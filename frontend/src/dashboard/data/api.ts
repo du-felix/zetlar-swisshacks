@@ -146,6 +146,108 @@ export function deleteInvoice(id: number): Promise<void> {
   return req<void>(`/invoices/${id}/`, { method: "DELETE" });
 }
 
+// --- connections (Belvo bank/SAT + accounting) -------------------------------
+export interface ConnectionCard {
+  connector_key: string;
+  provider: string;
+  category: "bank" | "sat" | "accounting";
+  name: string;
+  blurb: string;
+  unlocks: string;
+  status: "disconnected" | "connected" | "error";
+  label: string;
+  metadata: Record<string, unknown>;
+}
+export interface ConnectionsResp {
+  tenant: string;
+  belvo_live: boolean;
+  connections: ConnectionCard[];
+}
+export interface BankAccount {
+  id: string;
+  institution: string;
+  name: string;
+  category: string;
+  currency: string;
+  clabe: string;
+  identifier_kind: string;
+  balance_current: string;
+}
+
+export function getConnections(tenant: string): Promise<ConnectionsResp> {
+  return req<ConnectionsResp>(`/integrations/connections/?tenant=${encodeURIComponent(tenant)}`);
+}
+export function connectConnection(
+  tenant: string,
+  connectorKey: string,
+  opts?: { link_id?: string; label?: string; metadata?: Record<string, unknown> },
+): Promise<ConnectionCard> {
+  return req<ConnectionCard>("/integrations/connections/connect/", {
+    method: "POST",
+    body: JSON.stringify({ tenant, connector_key: connectorKey, ...opts }),
+  });
+}
+export function disconnectConnection(tenant: string, connectorKey: string): Promise<void> {
+  return req<void>("/integrations/connections/disconnect/", {
+    method: "POST",
+    body: JSON.stringify({ tenant, connector_key: connectorKey }),
+  });
+}
+export function getBelvoWidgetToken(category: string): Promise<{ mode: string; access: string; detail?: string }> {
+  return req("/integrations/belvo/widget-token/", {
+    method: "POST",
+    body: JSON.stringify({ category }),
+  });
+}
+export function getBankAccounts(tenant: string): Promise<{ accounts: BankAccount[]; live: boolean }> {
+  return req(`/integrations/belvo/accounts/?tenant=${encodeURIComponent(tenant)}`);
+}
+export function importBelvoInvoices(
+  tenant: string,
+  creditorName: string,
+  connectorKey: string,
+): Promise<{ imported: number; skipped: number; total: number }> {
+  return req("/integrations/belvo/import/", {
+    method: "POST",
+    body: JSON.stringify({ tenant, creditor_name: creditorName, connector_key: connectorKey }),
+  });
+}
+
+// --- banking core: balance + payouts to bank (CLABE) -------------------------
+export interface Balance {
+  available: string;
+  in_transit: string;
+  received: string;
+  paid_out: string;
+  currency: string;
+}
+export interface Payout {
+  id: number;
+  amount: string;
+  currency: string;
+  clabe: string;
+  institution: string;
+  status: string;
+  spei_ref: string;
+  value_date: string | null;
+  created_at: string;
+}
+export function getBalance(creditor: string): Promise<Balance> {
+  return req<Balance>(`/balance/?creditor=${encodeURIComponent(creditor)}`);
+}
+export function getPayouts(creditor: string): Promise<{ payouts: Payout[] }> {
+  return req(`/payouts/?creditor=${encodeURIComponent(creditor)}`);
+}
+export function createPayout(input: {
+  creditor_name: string;
+  amount: string;
+  clabe?: string;
+  institution?: string;
+  currency?: string;
+}): Promise<{ payout: Payout; balance: Balance }> {
+  return req("/payouts/", { method: "POST", body: JSON.stringify(input) });
+}
+
 /** Run the real underwriting pipeline (verify → buyer-anchored assess). */
 export interface SatSignal { estado?: string | null; efos_flagged?: boolean; es_cancelable?: string | null; estatus_cancelacion?: string | null; source?: string; error?: string | null }
 export interface RugSignal { pledged?: boolean; holder?: string | null; garantia_folio?: string | null; source?: string }

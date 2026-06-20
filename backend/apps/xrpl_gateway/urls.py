@@ -7,6 +7,7 @@ urlpatterns = [
     path("wallets/", views.wallets, name="xrpl-wallets"),
     path("accounts/<str:address>/", views.account_balance, name="xrpl-account-balance"),
     path("credentials/<str:address>/", views.credential_status, name="xrpl-credential-status"),
+    path("credentials/<str:address>/issue/", views.issue_credential_view, name="xrpl-credential-issue"),
     path("payments/", views.send_payment, name="xrpl-send-payment"),
     # DeFi: lender pool (XLS-65 vault) + lending broker (XLS-66) + FX (AMM)
     path("pool/", views.pool_status, name="xrpl-pool-status"),

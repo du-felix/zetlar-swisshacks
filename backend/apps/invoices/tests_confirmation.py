@@ -268,3 +268,55 @@ class EndpointTest(TestCase):
     def test_unknown_token_404(self):
         r = self.client.get("/api/confirm/nope/")
         self.assertEqual(r.status_code, 404)
+
+
+from apps.invoices import confirmation as Ctier
+from apps.invoices.confirmation import BUYER_ONLY_ADVANCE_PENALTY, effective_advance_rate
+
+
+class TierModeTest(TestCase):
+    def test_buyer_only_confirms_with_buyer_alone_no_anchor(self):
+        inv = make_invoice(reference="INV-BO")
+        conf = Ctier.open_envelope(inv, InvoiceConfirmation.Mode.BUYER_ONLY)
+        self.assertEqual(conf.mode, InvoiceConfirmation.Mode.BUYER_ONLY)
+        with mock.patch.object(Ctier, "_anchor_on_chain") as anchor:
+            c, role = Ctier.sign(conf.buyer_token, "Jane Buyer")
+        self.assertEqual(role, "buyer")
+        self.assertEqual(c.status, InvoiceConfirmation.Status.CONFIRMED)
+        anchor.assert_not_called()  # buyer-only carries no bank attestation to anchor
+
+    def test_buyer_and_bank_needs_both_and_anchors(self):
+        inv = make_invoice(reference="INV-BB")
+        conf = Ctier.open_envelope(inv, InvoiceConfirmation.Mode.BUYER_AND_BANK)
+        with mock.patch.object(Ctier, "_anchor_on_chain") as anchor:
+            c1, _ = Ctier.sign(conf.buyer_token, "Jane Buyer")
+            self.assertEqual(c1.status, InvoiceConfirmation.Status.PARTIALLY_SIGNED)
+            anchor.assert_not_called()
+            c2, _ = Ctier.sign(conf.bank_token, "Bank Desk")
+        self.assertEqual(c2.status, InvoiceConfirmation.Status.CONFIRMED)
+        anchor.assert_called_once()
+
+    def test_effective_advance_rate_rewards_bank(self):
+        inv = make_invoice(reference="INV-RATE")  # advance_rate default 0.95
+        Ctier.open_envelope(inv, InvoiceConfirmation.Mode.BUYER_AND_BANK)
+        inv.refresh_from_db()
+        bank_rate = effective_advance_rate(inv)
+        conf = inv.confirmation
+        conf.mode = InvoiceConfirmation.Mode.BUYER_ONLY
+        conf.save()
+        inv.refresh_from_db()
+        only_rate = effective_advance_rate(inv)
+        self.assertGreater(bank_rate, only_rate)
+        self.assertEqual(bank_rate - only_rate, BUYER_ONLY_ADVANCE_PENALTY)
+
+    def test_invalid_mode_raises(self):
+        inv = make_invoice(reference="INV-BADMODE")
+        with self.assertRaises(Ctier.ConfirmationError):
+            Ctier.open_envelope(inv, "platinum")
+
+    def test_mode_switch_while_pending(self):
+        inv = make_invoice(reference="INV-SWITCH")
+        c1 = Ctier.open_envelope(inv, InvoiceConfirmation.Mode.BUYER_AND_BANK)
+        c2 = Ctier.open_envelope(inv, InvoiceConfirmation.Mode.BUYER_ONLY)
+        self.assertEqual(c1.pk, c2.pk)
+        self.assertEqual(c2.mode, InvoiceConfirmation.Mode.BUYER_ONLY)

@@ -153,3 +153,64 @@ def screen_sanctions(*, debtor_name: str, creditor_name: str) -> dict:
     a real screening provider before any production use.
     """
     return {"sanctions_clear": True, "_source": "stub"}
+
+
+def fetch_platform_history(*, creditor_address: str, creditor_name: str) -> dict:
+    """
+    The exporter's OWN track record on Float — read straight off the XRP Ledger.
+
+    This is the opposite of a stub: it is REAL on-chain data. Every advance,
+    repayment and default we have ever booked for this exporter is anchored to the
+    ledger as an encrypted attestation (permanent, tamper-evident, Float-readable;
+    see ``apps.xrpl_gateway.services.record_credit_event``). We read that history
+    back and distil it into underwriting signals, so a borrower who has repaid
+    before earns a better rate and one who has defaulted before is priced worse —
+    with the evidence on a neutral shared ledger rather than in our private DB.
+
+        → fills: platform_prior_deals, platform_prior_repaid,
+                 platform_prior_defaults, platform_defaulted_amount
+
+    Degrades safely: no address (non-custodial creditor) or an unreachable ledger
+    returns a clean, zeroed history so the engine still scores.
+    """
+    empty = {
+        "platform_prior_deals": 0,
+        "platform_prior_repaid": 0,
+        "platform_prior_defaults": 0,
+        "platform_defaulted_amount": 0.0,
+    }
+    if not creditor_address:
+        return {**empty, "_source": "none"}
+
+    try:
+        # Imported lazily so the pure-Python risk model carries no XRPL dependency
+        # unless an address is actually present.
+        from apps.xrpl_gateway import services
+
+        events = services.read_credit_history(creditor_address)
+    except Exception:  # ledger unreachable — score on the rest of the signals
+        return {**empty, "_source": "error"}
+
+    financed = repaid = defaults = 0
+    defaulted_amount = 0.0
+    for ev in events:
+        payload = ev.get("payload", {})
+        kind = str(payload.get("event", "")).upper()
+        if kind == "FINANCED":
+            financed += 1
+        elif kind == "REPAID":
+            repaid += 1
+        elif kind == "DEFAULTED":
+            defaults += 1
+            try:
+                defaulted_amount += float(payload.get("amount") or 0)
+            except (TypeError, ValueError):
+                pass
+
+    return {
+        "platform_prior_deals": financed,
+        "platform_prior_repaid": repaid,
+        "platform_prior_defaults": defaults,
+        "platform_defaulted_amount": round(defaulted_amount, 2),
+        "_source": "live",
+    }

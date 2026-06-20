@@ -9,6 +9,7 @@ Network endpoints come from Django settings (Testnet by default).
 """
 from __future__ import annotations
 
+import json
 import time
 from dataclasses import dataclass
 from decimal import Decimal
@@ -23,6 +24,7 @@ from xrpl.models.requests import (
     AccountLines,
     AccountObjects,
     AccountObjectType,
+    AccountTx,
     AMMInfo,
     LedgerEntry,
     ServerInfo,
@@ -39,6 +41,7 @@ from xrpl.models.transactions import (
     LoanManage,
     LoanPay,
     LoanSet,
+    Memo,
     MPTokenIssuanceCreate,
     MPTokenIssuanceCreateFlag,
     Payment,
@@ -55,6 +58,8 @@ from xrpl.transaction import autofill, sign, submit_and_wait
 from xrpl.transaction.counterparty_signer import sign_loan_set_by_counterparty
 from xrpl.utils import drops_to_xrp, xrp_to_drops
 from xrpl.wallet import Wallet, generate_faucet_wallet
+
+from . import crypto
 
 
 def get_client() -> JsonRpcClient:
@@ -679,3 +684,218 @@ def loan_default(broker_seed: str, loan_id: str) -> TxResult:
     broker = Wallet.from_seed(broker_seed)
     tx = LoanManage(account=broker.address, loan_id=loan_id, flags=LoanManageFlag.TF_LOAN_DEFAULT)
     return _submit(tx, broker)
+
+
+# ==============================================================================
+# On-chain credit memory — encrypted attestations written as transaction Memos.
+#
+# This is the "why chain?" for underwriting. Every advance, repayment and default
+# we book for an exporter is anchored on the XRP Ledger, attached to that
+# exporter's account, as an encrypted memo signed by the platform (the issuer
+# account). The result is a permanent, tamper-evident credit registry that:
+#
+#   * NO single lender's private database can provide — it is a neutral shared
+#     ledger, so it also kills double-pledging across financiers;
+#   * is PUBLICLY verifiable (anyone can see an event exists and check its
+#     integrity hash) yet PRIVATE in content (only Float holds the key);
+#   * the risk engine reads back so a borrower who has repaid is priced better
+#     and one who has defaulted before is priced worse — with the evidence
+#     living on-chain, not in our word against theirs.
+#
+# The same primitive anchors the invoice and the financing contract; the buyer
+# accepts the contract on-chain via the XLS-70 Credential handshake below.
+# Memos are public on-ledger but their payload bytes are ciphertext (see crypto.py).
+# ==============================================================================
+
+ATTESTATION_MEMO_TYPE = "credit.float.v1"   # our private, encrypted payload memo
+ATTESTATION_INDEX_TYPE = "credit.float.idx"  # public companion: kind + integrity hash
+
+
+def _hexstr(text: str) -> str:
+    """ASCII/UTF-8 → upper-case hex, the on-ledger encoding for memo + uri fields."""
+    return text.encode("utf-8").hex().upper()
+
+
+def _unhex(value: str | None) -> str:
+    """Best-effort hex → UTF-8 (memo fields come back hex-encoded)."""
+    if not value:
+        return ""
+    try:
+        return bytes.fromhex(value).decode("utf-8")
+    except (ValueError, UnicodeDecodeError):
+        return ""
+
+
+def write_attestation(
+    signer_seed: str,
+    subject_address: str,
+    *,
+    kind: str,
+    payload: dict,
+    public_index: dict | None = None,
+    amount_drops: str = "1",
+) -> TxResult:
+    """
+    Anchor an encrypted business record on the ledger, attached to ``subject_address``.
+
+    Sends a dust XRP Payment (1 drop by default) from the platform signer to the
+    subject carrying two memos:
+
+      * an ENCRYPTED memo holding the full ``payload`` — only Float can read it;
+      * a PUBLIC index memo with the content hash + ``kind`` + ``public_index``,
+        so anyone can verify the record's integrity without learning its contents.
+
+    The platform signs the transaction, so the attestation is authentic and — like
+    everything on XRPL — permanent and immutable.
+    """
+    signer = Wallet.from_seed(signer_seed)
+    blob = crypto.encrypt(payload)
+    index = {"k": kind, "h": crypto.content_hash(payload), "v": 1}
+    if public_index:
+        index.update(public_index)
+    memos = [
+        Memo(
+            memo_type=_hexstr(ATTESTATION_MEMO_TYPE),
+            memo_format=_hexstr(kind),
+            memo_data=_hexstr(blob),
+        ),
+        Memo(
+            memo_type=_hexstr(ATTESTATION_INDEX_TYPE),
+            memo_data=_hexstr(json.dumps(index, separators=(",", ":"))),
+        ),
+    ]
+    tx = Payment(
+        account=signer.address,
+        destination=subject_address,
+        amount=str(amount_drops),
+        memos=memos,
+    )
+    return _submit(tx, signer)
+
+
+def read_attestations(
+    subject_address: str,
+    *,
+    kind: str | None = None,
+    signer_address: str | None = None,
+    limit: int = 200,
+) -> list[dict]:
+    """
+    Read back every encrypted attestation anchored on ``subject_address`` (newest
+    first), decrypting each payload — a platform-only view of the on-chain record.
+
+    Filters optionally by ``kind`` ("reputation" | "invoice" | "contract") and by
+    the signing platform account. Memos we cannot decrypt (foreign / tampered) are
+    silently skipped, so this is safe to point at any account.
+    """
+    resp = get_client().request(
+        AccountTx(account=subject_address, limit=limit, ledger_index_min=-1, ledger_index_max=-1)
+    )
+    if "error" in resp.result:
+        return []
+    want_type = _hexstr(ATTESTATION_MEMO_TYPE)
+    out: list[dict] = []
+    for entry in resp.result.get("transactions", []):
+        tx = entry.get("tx_json") or entry.get("tx") or entry.get("transaction") or {}
+        if signer_address and tx.get("Account") != signer_address:
+            continue
+        for wrap in tx.get("Memos", []) or []:
+            memo = wrap.get("Memo", {})
+            if (memo.get("MemoType") or "").upper() != want_type:
+                continue
+            memo_kind = _unhex(memo.get("MemoFormat"))
+            if kind and memo_kind != kind:
+                continue
+            try:
+                payload = crypto.decrypt(_unhex(memo.get("MemoData")))
+            except Exception:  # foreign or tampered memo — not ours to read
+                continue
+            out.append(
+                {
+                    "kind": memo_kind,
+                    "payload": payload,
+                    "tx_hash": tx.get("hash") or entry.get("hash"),
+                    "ledger_index": tx.get("ledger_index") or entry.get("ledger_index"),
+                    "ripple_date": tx.get("date"),
+                    "close_time_iso": entry.get("close_time_iso"),
+                }
+            )
+    return out
+
+
+def record_credit_event(signer_seed: str, subject_address: str, event: dict) -> TxResult:
+    """Anchor one credit-lifecycle event (FINANCED | REPAID | DEFAULTED) on-chain."""
+    return write_attestation(
+        signer_seed,
+        subject_address,
+        kind="reputation",
+        payload=event,
+        public_index={"e": str(event.get("event", "")).upper()},
+    )
+
+
+def read_credit_history(subject_address: str, signer_address: str | None = None) -> list[dict]:
+    """Decrypted credit-event history for an exporter, read off the ledger."""
+    return read_attestations(subject_address, kind="reputation", signer_address=signer_address)
+
+
+def attest_invoice(signer_seed: str, subject_address: str, *, reference: str, record: dict) -> TxResult:
+    """Anchor the verified invoice on-chain (hash public, terms encrypted)."""
+    return write_attestation(
+        signer_seed, subject_address, kind="invoice", payload=record, public_index={"ref": reference}
+    )
+
+
+# --- Financing contract: offered by the platform, ACCEPTED on-chain by the buyer ---
+# Built on XLS-70 Credentials: CredentialCreate is the offer (its `uri` commits to
+# the contract hash; an encrypted memo carries the full terms), CredentialAccept is
+# the US buyer's on-chain signature of acceptance. A trust-minimised agreement
+# between parties who do not share a database — exactly what a shared ledger is for.
+
+
+def _contract_type(reference: str) -> str:
+    """Per-invoice credential type so each contract acceptance is distinct."""
+    return f"FLOATCONTRACT:{reference}"[:64]
+
+
+def issue_contract(signer_seed: str, buyer_address: str, *, reference: str, terms: dict) -> TxResult:
+    """
+    Offer a financing contract to the US buyer as an on-ledger Credential.
+
+    The credential's ``uri`` commits to the contract's SHA-256 (public, verifiable)
+    and an attached memo carries the full terms encrypted (Float-only). The buyer
+    then signs :func:`accept_contract` to bind themselves on-chain.
+    """
+    signer = Wallet.from_seed(signer_seed)
+    chash = crypto.content_hash(terms)
+    uri = f"https://float.finance/contracts/{reference}#sha256={chash}"
+    tx = CredentialCreate(
+        account=signer.address,
+        subject=buyer_address,
+        credential_type=_credential_type_hex(_contract_type(reference)),
+        uri=_hexstr(uri),
+        memos=[
+            Memo(
+                memo_type=_hexstr(ATTESTATION_MEMO_TYPE),
+                memo_format=_hexstr("contract"),
+                memo_data=_hexstr(crypto.encrypt(terms)),
+            )
+        ],
+    )
+    return _submit(tx, signer)
+
+
+def accept_contract(buyer_seed: str, issuer_address: str, reference: str) -> TxResult:
+    """The US buyer accepts the financing contract on-chain (buyer signs)."""
+    buyer = Wallet.from_seed(buyer_seed)
+    tx = CredentialAccept(
+        account=buyer.address,
+        issuer=issuer_address,
+        credential_type=_credential_type_hex(_contract_type(reference)),
+    )
+    return _submit(tx, buyer)
+
+
+def contract_status(buyer_address: str, issuer_address: str, reference: str) -> dict:
+    """Whether the buyer has ACCEPTED the on-chain contract for this invoice."""
+    return has_credential(buyer_address, issuer_address, _contract_type(reference))

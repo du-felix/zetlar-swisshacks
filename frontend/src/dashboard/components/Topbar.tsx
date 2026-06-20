@@ -39,20 +39,20 @@ function RailsToggle() {
 
 export function Topbar({ title, sub }: { title: string; sub?: string }) {
   return (
-    <header className="sticky top-0 z-20 flex items-center gap-4 border-b border-z-line/60 bg-z-base/80 px-5 py-3.5 backdrop-blur-xl sm:px-7">
+    <header className="sticky top-0 z-20 flex items-center gap-4 border-b border-z-line bg-z-base/85 px-5 py-3.5 backdrop-blur sm:px-7">
       <div className="min-w-0 flex-1">
-        <h1 className="truncate text-[17px] font-semibold tracking-tight text-z-ink">{title}</h1>
+        <h1 className="truncate font-serif text-[23px] font-medium tracking-tight text-z-ink">{title}</h1>
         {sub && <p className="truncate text-[12.5px] text-z-muted">{sub}</p>}
       </div>
 
-      <div className="hidden items-center gap-2 rounded-lg border border-z-line/60 bg-z-panel/50 px-3 py-2 text-z-muted md:flex">
+      <div className="hidden items-center gap-2 rounded-md border border-z-line bg-z-surface px-3 py-2 text-z-muted md:flex">
         <Search className="size-3.5" />
         <span className="text-[12px]">Search deals, buyers…</span>
-        <kbd className="ml-2 rounded bg-black/[0.045] px-1.5 py-0.5 font-mono text-[10px] text-z-muted">⌘K</kbd>
+        <kbd className="ml-2 rounded bg-z-panel2 px-1.5 py-0.5 font-mono text-[10px] text-z-muted">⌘K</kbd>
       </div>
 
       <div className="flex items-center gap-2">
-        <span className="hidden items-center gap-1.5 rounded-full border border-z-line/60 bg-z-panel/50 px-2.5 py-1.5 text-[11px] text-z-muted sm:flex">
+        <span className="hidden items-center gap-1.5 rounded-full border border-z-line bg-z-surface px-2.5 py-1.5 text-[11px] text-z-muted sm:flex">
           <span className="size-1.5 rounded-full bg-z-mint z-live-dot" />
           XRPL Devnet
         </span>

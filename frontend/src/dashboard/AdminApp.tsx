@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Bot, Building2, Landmark, LayoutDashboard, MailCheck, Plug, ShieldAlert, Workflow } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useAuth } from "../auth/AuthContext";
@@ -11,6 +11,8 @@ import { RiskPortfolio } from "./screens/RiskPortfolio";
 import { CapitalVault } from "./screens/CapitalVault";
 import { Tenants } from "./screens/Tenants";
 import { Confirmations } from "./screens/Confirmations";
+import { TenantDetail } from "./screens/TenantDetail";
+import { BuyerDetail } from "./screens/BuyerDetail";
 import { Integrations } from "./screens/Integrations";
 import { Agent } from "./screens/Agent";
 import { ROUTE_META, type Route, type RouteName } from "./routes";
@@ -29,20 +31,34 @@ const MOBILE_NAV: { key: RouteName; label: string; icon: typeof LayoutDashboard 
 export function AdminApp() {
   const { logout, viewAs } = useAuth();
   const [route, setRoute] = useState<Route>({ name: "overview" });
-  const go = (name: RouteName) => setRoute({ name });
+  const history = useRef<Route[]>([]);
+  // navigate pushes the current route so detail pages get a natural "back".
+  const navigate = (next: Route) => {
+    history.current.push(route);
+    setRoute(next);
+  };
+  const back = () => setRoute(history.current.pop() ?? { name: "overview" });
+  // Top-level nav (sidebar/tabs) resets the back stack.
+  const go = (name: RouteName) => {
+    history.current = [];
+    setRoute({ name });
+  };
   const meta = ROUTE_META[route.name];
 
   return (
     <RailsProvider>
-      <div className="flex min-h-screen bg-z-base text-z-ink">
+      <div className="onyx-canvas flex min-h-screen text-z-ink">
         <Sidebar active={route.name} onSelect={go} onLogout={logout} />
 
         <div className="flex min-w-0 flex-1 flex-col">
           <Topbar title={meta.title} sub={meta.sub} />
 
-          <nav className="flex gap-1 overflow-x-auto border-b border-z-line/60 bg-z-surface/70 px-3 py-2 lg:hidden">
+          <nav className="flex gap-1 overflow-x-auto border-b border-z-line/70 bg-white/60 px-3 py-2 backdrop-blur-xl lg:hidden">
             {MOBILE_NAV.map((item) => {
-              const isActive = route.name === item.key || (route.name === "invoice" && item.key === "pipeline");
+              const isActive =
+                route.name === item.key ||
+                (route.name === "invoice" && item.key === "pipeline") ||
+                ((route.name === "tenant" || route.name === "buyer") && item.key === "tenants");
               const Icon = item.icon;
               return (
                 <button
@@ -50,7 +66,7 @@ export function AdminApp() {
                   onClick={() => go(item.key)}
                   className={cn(
                     "flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-1.5 text-[12.5px] font-medium transition-colors",
-                    isActive ? "bg-z-panel text-z-mint z-ring" : "text-z-muted",
+                    isActive ? "bg-z-onyx text-white" : "text-z-muted",
                   )}
                 >
                   <Icon className="size-3.5" /> {item.label}
@@ -60,11 +76,31 @@ export function AdminApp() {
           </nav>
 
           <main className="w-full flex-1 px-5 py-6 sm:px-8 2xl:px-10">
-            <div key={route.name + (route.invoiceId ?? "")} className="z-rise">
+            <div key={route.name + (route.invoiceId ?? route.tenantName ?? route.buyerName ?? "")} className="z-rise">
               {route.name === "overview" && <Overview />}
               {route.name === "pipeline" && <Pipeline />}
-              {route.name === "tenants" && <Tenants onViewAs={viewAs} />}
+              {route.name === "tenants" && (
+                <Tenants
+                  onViewAs={viewAs}
+                  onOpen={(name) => navigate({ name: "tenant", tenantName: name })}
+                />
+              )}
               {route.name === "confirmations" && <Confirmations />}
+              {route.name === "tenant" && route.tenantName && (
+                <TenantDetail
+                  name={route.tenantName}
+                  onBack={back}
+                  onOpenBuyer={(buyer) => navigate({ name: "buyer", buyerName: buyer })}
+                  onViewAs={viewAs}
+                />
+              )}
+              {route.name === "buyer" && route.buyerName && (
+                <BuyerDetail
+                  name={route.buyerName}
+                  onBack={back}
+                  onOpenTenant={(tenant) => navigate({ name: "tenant", tenantName: tenant })}
+                />
+              )}
               {route.name === "risk" && <RiskPortfolio />}
               {route.name === "capital" && <CapitalVault />}
               {route.name === "integrations" && <Integrations />}

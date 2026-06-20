@@ -17,7 +17,7 @@ from .models import RiskAssessment
 from .scoring import RiskInputs, score_invoice
 
 # Which connector populates which provenance key in ``data_sources``.
-_SOURCE_KEYS = ("cfdi", "buyer_credit", "macro", "sanctions")
+_SOURCE_KEYS = ("cfdi", "buyer_credit", "macro", "sanctions", "platform_history")
 _INPUT_FIELDS = {f.name for f in fields(RiskInputs)}
 
 
@@ -39,6 +39,10 @@ def _gather_from_connectors(invoice: Invoice) -> tuple[dict, dict]:
     sanctions = connectors.screen_sanctions(
         debtor_name=invoice.debtor_name, creditor_name=invoice.creditor_name
     )
+    # The borrower's own on-chain credit history (real ledger data, not a stub).
+    history = connectors.fetch_platform_history(
+        creditor_address=invoice.creditor_address, creditor_name=invoice.creditor_name
+    )
 
     # Pop non-signal metadata (SAT validation detail) into provenance for the UI.
     sat_detail = cfdi.pop("_sat", None)
@@ -48,12 +52,13 @@ def _gather_from_connectors(invoice: Invoice) -> tuple[dict, dict]:
         "buyer_credit": credit.pop("_source", "stub"),
         "macro": macro.pop("_source", "stub"),
         "sanctions": sanctions.pop("_source", "stub"),
+        "platform_history": history.pop("_source", "none"),
     }
     if sat_detail:
         provenance["cfdi_sat"] = sat_detail
     if sat_error:
         provenance["cfdi_error"] = sat_error
-    signals = {**cfdi, **credit, **macro, **sanctions}
+    signals = {**cfdi, **credit, **macro, **sanctions, **history}
     # Terms come straight off the invoice, not a feed.
     if invoice.due_date:
         from datetime import date
@@ -91,6 +96,14 @@ def assess_invoice(
     if existing and existing.inputs:
         signals = dict(existing.inputs)
         provenance = dict(existing.data_sources)
+        # The borrower's on-chain credit history is authoritative, live ledger
+        # state — always re-read it (even from cache) so a default or repayment
+        # booked since the last assessment immediately reprices the next advance.
+        history = connectors.fetch_platform_history(
+            creditor_address=invoice.creditor_address, creditor_name=invoice.creditor_name
+        )
+        provenance["platform_history"] = history.pop("_source", "none")
+        signals.update(_clean(history))
     else:
         signals, provenance = _gather_from_connectors(invoice)
         refresh = None  # first run already pulled everything
@@ -105,6 +118,10 @@ def assess_invoice(
             "buyer_credit": ("buyer_credit_score", "buyer_days_beyond_terms"),
             "macro": ("sector_risk", "tariff_exposure", "fx_volatility"),
             "sanctions": ("sanctions_clear",),
+            "platform_history": (
+                "platform_prior_deals", "platform_prior_repaid",
+                "platform_prior_defaults", "platform_defaulted_amount",
+            ),
         }
         for feed in refresh:
             for fname in feed_to_fields.get(feed, ()):  # noqa: PERF

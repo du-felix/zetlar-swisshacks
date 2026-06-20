@@ -27,6 +27,10 @@ def _gather_from_connectors(invoice: Invoice) -> tuple[dict, dict]:
         invoice_reference=invoice.reference,
         creditor_name=invoice.creditor_name,
         debtor_name=invoice.debtor_name,
+        cfdi_uuid=invoice.cfdi_uuid,
+        issuer_rfc=invoice.issuer_rfc,
+        receiver_rfc=invoice.receiver_rfc,
+        total=str(invoice.amount),
     )
     credit = connectors.fetch_buyer_credit(debtor_name=invoice.debtor_name)
     macro = connectors.fetch_macro(
@@ -36,12 +40,19 @@ def _gather_from_connectors(invoice: Invoice) -> tuple[dict, dict]:
         debtor_name=invoice.debtor_name, creditor_name=invoice.creditor_name
     )
 
+    # Pop non-signal metadata (SAT validation detail) into provenance for the UI.
+    sat_detail = cfdi.pop("_sat", None)
+    sat_error = cfdi.pop("_sat_error", None)
     provenance = {
         "cfdi": cfdi.pop("_source", "stub"),
         "buyer_credit": credit.pop("_source", "stub"),
         "macro": macro.pop("_source", "stub"),
         "sanctions": sanctions.pop("_source", "stub"),
     }
+    if sat_detail:
+        provenance["cfdi_sat"] = sat_detail
+    if sat_error:
+        provenance["cfdi_error"] = sat_error
     signals = {**cfdi, **credit, **macro, **sanctions}
     # Terms come straight off the invoice, not a feed.
     if invoice.due_date:

@@ -56,10 +56,11 @@ signals today and is a drop-in seam for the real API tomorrow. The assessment
 records, per feed, whether the data was `stub` or `live` (`data_sources`), and
 the UI shows a **“Demo data”** badge while any feed is stubbed.
 
-| Feed | Stub today | Real integration | Fills |
-| ---- | ---------- | ---------------- | ----- |
-| **CFDI / SAT** | deterministic mock | a PAC (*Proveedor Autorizado de Certificación*) or fiscal-data aggregator, authorised with the taxpayer's RFC + CIEC/e.firma. Use the **Complemento de Pago** for real payment dates. | authenticity, dilution, tenure, concentration, confirmation |
-| **Buyer credit** | deterministic mock | Dun & Bradstreet (PAYDEX), Experian Business or Creditsafe, keyed on legal name / DUNS | `buyer_credit_score`, `buyer_days_beyond_terms` |
+| Feed | Status today | Real integration | Fills |
+| ---- | ------------ | ---------------- | ----- |
+| **CFDI / SAT — validity** | **LIVE** ✅ | SAT's public `ConsultaCFDIService` (`sat_cfdi.py`) — no auth. Given UUID + issuer/receiver RFC + total it returns **Vigente / Cancelado** and the **EFOS** fraud-list check. Drives the `cfdi_valid` hard gate + `invoice_authenticity`. | validity, cancellation, EFOS |
+| **CFDI / SAT — history** | mock | the issuer's **authenticated** records via a PAC (*Proveedor Autorizado de Certificación*) + the **Complemento de Pago** for real payment dates. (Payment status is *not* in the public endpoint.) | dilution, tenure, concentration, confirmation |
+| **Buyer credit** | mock | Dun & Bradstreet (PAYDEX), Experian Business or Creditsafe, keyed on legal name / DUNS | `buyer_credit_score`, `buyer_days_beyond_terms` |
 | **Macro / FX** | deterministic mock | sector indices, an HS-code tariff-exposure model, a peso-volatility feed | `sector_risk`, `tariff_exposure`, `fx_volatility` |
 | **Sanctions** | clears everyone | a real OFAC/EU/UN screening provider | `sanctions_clear` |
 
@@ -68,12 +69,17 @@ the UI shows a **“Demo data”** badge while any feed is stubbed.
 > offer. It feeds four of the six dimensions. See the strategy notes for why this
 > matters.
 
-### The “import” buttons
+### The “Verify on SAT” / “Refresh credit” buttons
 
-Because we don't yet have live credentials, the UI exposes the seam directly:
-**Import from CFDI** and **Refresh credit** re-pull a feed and rescore live. When
-real connectors land, the buttons keep working unchanged — only the connector
-body and the recorded source (`stub` → `live`) change.
+- **Verify on SAT** takes a real invoice's **UUID + issuer/receiver RFC**, saves
+  them on the invoice, and validates the receivable against SAT's public service
+  for real. A genuine invoice returns **Vigente**; a cancelled one **fails the
+  `cfdi_valid` gate** → DECLINE. The panel then shows a green **“SAT: Vigente”**
+  badge instead of **“Demo data.”**
+- **Refresh credit** re-pulls the (still-stubbed) credit bureau and rescores.
+
+When the remaining connectors go live, the buttons keep working unchanged — only
+the connector body and the recorded source (`stub` → `live`) change.
 
 ## API
 
@@ -84,7 +90,7 @@ Mounted at `/api/risk/`:
 | GET | `/risk/assessments/` | List all assessments (underwriter overview) |
 | GET | `/risk/invoices/<id>/` | Get-or-compute an invoice's assessment (read-through; never mutates the invoice) |
 | POST | `/risk/invoices/<id>/assess/` | (Re)score; pushes the risk-priced advance rate onto a DRAFT invoice. Optional body `{ "overrides": { ... } }` for analyst inputs |
-| POST | `/risk/invoices/<id>/import-cfdi/` | Re-pull the CFDI feed, then rescore |
+| POST | `/risk/invoices/<id>/import-cfdi/` | Validate against SAT (optional body `{cfdi_uuid, issuer_rfc, receiver_rfc}`), then rescore |
 | POST | `/risk/invoices/<id>/refresh-credit/` | Re-pull the credit bureau, then rescore |
 
 ## How it connects to financing

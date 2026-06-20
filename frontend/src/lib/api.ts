@@ -117,10 +117,17 @@ export interface RiskAssessment {
   breakdown: RiskFactor[];
   gates: Record<string, RiskGate>;
   reasons: string[];
-  data_sources: Record<string, string>;
+  data_sources: Record<string, string | SatResult>;
   inputs: Record<string, unknown>;
   created_at: string;
   updated_at: string;
+}
+
+export interface SatResult {
+  estado: string | null;
+  es_cancelable: string | null;
+  estatus_cancelacion: string | null;
+  validacion_efos: string | null;
 }
 
 export interface AssessResult {
@@ -128,6 +135,15 @@ export interface AssessResult {
   advance_rate: string;
   invoice_status?: string;
   refreshed?: string;
+  cfdi_source?: string;
+  sat?: SatResult | null;
+  sat_error?: string | null;
+}
+
+export interface CfdiIdentifiers {
+  cfdi_uuid: string;
+  issuer_rfc: string;
+  receiver_rfc: string;
 }
 
 const emptyPost = { method: "POST", body: JSON.stringify({}) } satisfies RequestInit;
@@ -175,8 +191,11 @@ export const api = {
     request<RiskAssessment>(`/risk/invoices/${invoiceId}/`),
   assessRisk: (invoiceId: number) =>
     request<AssessResult>(`/risk/invoices/${invoiceId}/assess/`, emptyPost),
-  importCfdi: (invoiceId: number) =>
-    request<AssessResult>(`/risk/invoices/${invoiceId}/import-cfdi/`, emptyPost),
+  importCfdi: (invoiceId: number, ids?: CfdiIdentifiers) =>
+    request<AssessResult>(`/risk/invoices/${invoiceId}/import-cfdi/`, {
+      method: "POST",
+      body: JSON.stringify(ids ?? {}),
+    }),
   refreshCredit: (invoiceId: number) =>
     request<AssessResult>(`/risk/invoices/${invoiceId}/refresh-credit/`, emptyPost),
 };

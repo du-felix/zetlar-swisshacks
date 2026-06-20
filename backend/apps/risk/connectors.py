@@ -33,6 +33,8 @@ from __future__ import annotations
 import hashlib
 import random
 
+from . import sat_cfdi
+
 
 def _rng(seed_text: str) -> random.Random:
     """A per-invoice deterministic RNG so mock signals are stable and varied."""
@@ -40,23 +42,81 @@ def _rng(seed_text: str) -> random.Random:
     return random.Random(int(digest[:16], 16))
 
 
-def fetch_cfdi(*, invoice_reference: str, creditor_name: str, debtor_name: str) -> dict:
+def _stub_seller_history(invoice_reference: str, creditor_name: str) -> dict:
     """
-    STUB for CFDI/SAT. Returns invoice-authenticity, seller history and
-    concentration signals. Replace with a real PAC / fiscal-data lookup keyed on
-    the seller's RFC and the invoice UUID.
+    Seller payment history / dilution / concentration. These need the issuer's
+    *authenticated* CFDI set (Complemento de Pago) — not public — so they stay
+    stubbed until a PAC / fiscal-data integration with taxpayer consent exists.
     """
     r = _rng(f"cfdi::{invoice_reference}::{creditor_name}")
     return {
-        "cfdi_valid": True,
-        "invoice_authenticity": round(r.uniform(0.9, 1.0), 3),
         "seller_dilution_rate": round(r.uniform(0.005, 0.06), 4),
         "seller_tenure_months": float(r.randint(8, 60)),
         "buyer_confirmed": r.random() > 0.15,
         "buyer_concentration_pct": round(r.uniform(0.04, 0.22), 3),
         "seller_concentration_pct": round(r.uniform(0.04, 0.20), 3),
-        "_source": "stub",
     }
+
+
+def fetch_cfdi(
+    *,
+    invoice_reference: str,
+    creditor_name: str,
+    debtor_name: str,
+    cfdi_uuid: str = "",
+    issuer_rfc: str = "",
+    receiver_rfc: str = "",
+    total: str | None = None,
+) -> dict:
+    """
+    CFDI signals for one invoice.
+
+    If the invoice carries real CFDI identifiers (UUID + issuer/receiver RFC +
+    total), we validate it against SAT's **public** service for real — proving it
+    is vigente (not cancelled) and that the issuer is not EFOS-blacklisted. The
+    richer seller-history signals remain stubbed (they need authenticated data).
+
+    Without identifiers (e.g. demo invoices) we fall back to a deterministic
+    mock so the engine still runs end-to-end.
+    """
+    signals = _stub_seller_history(invoice_reference, creditor_name)
+
+    have_ids = bool(cfdi_uuid and issuer_rfc and receiver_rfc and total is not None)
+    if have_ids:
+        result = sat_cfdi.consulta_cfdi(issuer_rfc, receiver_rfc, str(total), cfdi_uuid)
+        if result.get("ok"):
+            estado = (result.get("estado") or "").lower()
+            efos = (result.get("validacion_efos") or "")
+            is_vigente = estado == "vigente"
+            # EFOS "200" = issuer not on the simulated-operations list; anything
+            # else is a fraud flag that tanks authenticity.
+            efos_clean = efos.strip() in ("200", "")
+            signals.update(
+                {
+                    "cfdi_valid": is_vigente,
+                    "invoice_authenticity": 1.0 if (is_vigente and efos_clean) else 0.0,
+                    "_source": "live",
+                    "_sat": {
+                        "estado": result.get("estado"),
+                        "es_cancelable": result.get("es_cancelable"),
+                        "estatus_cancelacion": result.get("estatus_cancelacion"),
+                        "validacion_efos": result.get("validacion_efos"),
+                    },
+                }
+            )
+            return signals
+        # SAT unreachable / unparseable → flag, fall through to stub values.
+        signals["_sat_error"] = result.get("error")
+
+    r = _rng(f"cfdi::{invoice_reference}::{creditor_name}")
+    signals.update(
+        {
+            "cfdi_valid": True,
+            "invoice_authenticity": round(r.uniform(0.9, 1.0), 3),
+            "_source": "stub",
+        }
+    )
+    return signals
 
 
 def fetch_buyer_credit(*, debtor_name: str) -> dict:

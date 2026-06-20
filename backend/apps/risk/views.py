@@ -81,8 +81,39 @@ class _RefreshFeedView(APIView):
         )
 
 
-class ImportCfdiView(_RefreshFeedView):
-    feed = "cfdi"
+class ImportCfdiView(APIView):
+    """
+    Validate the invoice against SAT's public CFDI service.
+
+    Optional body persists the fiscal identifiers first, so a real receivable can
+    be checked live: ``{"cfdi_uuid": "...", "issuer_rfc": "...", "receiver_rfc": "..."}``.
+    Without identifiers it re-pulls the (stubbed) CFDI feed.
+    """
+
+    ID_FIELDS = ("cfdi_uuid", "issuer_rfc", "receiver_rfc")
+
+    def post(self, request, invoice_id: int):
+        invoice = get_object_or_404(Invoice, pk=invoice_id)
+        updates = {f: str(request.data[f]).strip() for f in self.ID_FIELDS if request.data.get(f)}
+        if updates:
+            for f, v in updates.items():
+                setattr(invoice, f, v)
+            invoice.save(update_fields=[*updates.keys(), "updated_at"])
+
+        assessment = services.assess_invoice(
+            invoice, refresh=("cfdi",), sync_advance_rate=True
+        )
+        invoice.refresh_from_db()
+        return Response(
+            {
+                "assessment": RiskAssessmentSerializer(assessment).data,
+                "advance_rate": str(invoice.advance_rate),
+                "refreshed": "cfdi",
+                "cfdi_source": assessment.data_sources.get("cfdi"),
+                "sat": assessment.data_sources.get("cfdi_sat"),
+                "sat_error": assessment.data_sources.get("cfdi_error"),
+            }
+        )
 
 
 class RefreshCreditView(_RefreshFeedView):

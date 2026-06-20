@@ -1,8 +1,10 @@
 """Unit tests for the scorecard. Pure logic → fast, no DB, deterministic."""
 from decimal import Decimal
+from unittest import mock
 
 from django.test import TestCase
 
+from . import connectors, sat_cfdi
 from .scoring import (
     APPROVE_THRESHOLD,
     REVIEW_THRESHOLD,
@@ -10,6 +12,17 @@ from .scoring import (
     WEIGHTS,
     score_invoice,
 )
+
+VIGENTE_XML = (
+    '<s:Envelope><s:Body><ConsultaResponse><ConsultaResult>'
+    "<a:CodigoEstatus>S - Comprobante obtenido satisfactoriamente.</a:CodigoEstatus>"
+    "<a:EsCancelable>Cancelable sin aceptación</a:EsCancelable>"
+    "<a:Estado>Vigente</a:Estado>"
+    "<a:EstatusCancelacion/>"
+    "<a:ValidacionEFOS>200</a:ValidacionEFOS>"
+    "</ConsultaResult></ConsultaResponse></s:Body></s:Envelope>"
+)
+CANCELADO_XML = VIGENTE_XML.replace("Vigente", "Cancelado")
 
 
 def strong() -> RiskInputs:
@@ -81,3 +94,57 @@ class ScorecardTests(TestCase):
     def test_default_invoice_is_financeable(self):
         # Neutral defaults should not auto-decline a blank invoice.
         self.assertNotEqual(score_invoice(RiskInputs()).decision, "DECLINE")
+
+
+class SatCfdiTests(TestCase):
+    def test_build_expression(self):
+        expr = sat_cfdi.build_expression("AAA010101AAA", "BBB020202BBB", "30000.00", "UUID-1")
+        self.assertEqual(expr, "?re=AAA010101AAA&rr=BBB020202BBB&tt=30000.00&id=UUID-1")
+
+    def test_parse_vigente(self):
+        out = sat_cfdi.parse_consulta_response(VIGENTE_XML)
+        self.assertEqual(out["estado"], "Vigente")
+        self.assertEqual(out["validacion_efos"], "200")
+
+    def test_parse_cancelado(self):
+        self.assertEqual(sat_cfdi.parse_consulta_response(CANCELADO_XML)["estado"], "Cancelado")
+
+    def test_connector_maps_vigente_to_valid(self):
+        with mock.patch.object(
+            sat_cfdi, "consulta_cfdi",
+            return_value={"ok": True, "estado": "Vigente", "validacion_efos": "200"},
+        ):
+            s = connectors.fetch_cfdi(
+                invoice_reference="INV-1", creditor_name="C", debtor_name="D",
+                cfdi_uuid="U", issuer_rfc="AAA", receiver_rfc="BBB", total="100.00",
+            )
+        self.assertTrue(s["cfdi_valid"])
+        self.assertEqual(s["_source"], "live")
+        self.assertEqual(s["invoice_authenticity"], 1.0)
+
+    def test_connector_maps_cancelado_to_invalid(self):
+        with mock.patch.object(
+            sat_cfdi, "consulta_cfdi",
+            return_value={"ok": True, "estado": "Cancelado", "validacion_efos": "200"},
+        ):
+            s = connectors.fetch_cfdi(
+                invoice_reference="INV-1", creditor_name="C", debtor_name="D",
+                cfdi_uuid="U", issuer_rfc="AAA", receiver_rfc="BBB", total="100.00",
+            )
+        self.assertFalse(s["cfdi_valid"])  # cancelled → hard-gate fails downstream
+
+    def test_connector_falls_back_to_stub_without_ids(self):
+        s = connectors.fetch_cfdi(invoice_reference="INV-1", creditor_name="C", debtor_name="D")
+        self.assertEqual(s["_source"], "stub")
+        self.assertTrue(s["cfdi_valid"])
+
+    def test_connector_falls_back_when_sat_unreachable(self):
+        with mock.patch.object(
+            sat_cfdi, "consulta_cfdi", return_value={"ok": False, "error": "boom"},
+        ):
+            s = connectors.fetch_cfdi(
+                invoice_reference="INV-1", creditor_name="C", debtor_name="D",
+                cfdi_uuid="U", issuer_rfc="AAA", receiver_rfc="BBB", total="100.00",
+            )
+        self.assertEqual(s["_source"], "stub")
+        self.assertEqual(s["_sat_error"], "boom")

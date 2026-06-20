@@ -3,12 +3,19 @@ import {
   CheckCircle2,
   XCircle,
   ShieldQuestion,
+  ShieldCheck,
   FileSpreadsheet,
   Building2,
   Loader2,
   Gauge,
 } from "lucide-react";
-import { api, type AssessResult, type RiskAssessment, type RiskDecision } from "@/lib/api";
+import {
+  api,
+  type AssessResult,
+  type RiskAssessment,
+  type RiskDecision,
+  type SatResult,
+} from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -23,6 +30,9 @@ const DECISION_META: Record<
 };
 
 const pct = (v: string | number) => `${(Number(v) * 100).toFixed(1)}%`;
+
+const INPUT_CLS =
+  "h-8 w-full rounded-md border bg-background px-2 text-xs outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/40";
 
 function ScoreBar({ score, tone }: { score: number; tone: string }) {
   return (
@@ -45,21 +55,34 @@ export function RiskPanel({
   onUpdated: (result: AssessResult) => void;
 }) {
   const [busy, setBusy] = useState<string | null>(null);
+  const [showSat, setShowSat] = useState(false);
+  const [form, setForm] = useState({ cfdi_uuid: "", issuer_rfc: "", receiver_rfc: "" });
   const meta = DECISION_META[assessment.decision];
   const score = Number(assessment.score);
   const gates = Object.values(assessment.gates);
-  const isStub = Object.entries(assessment.data_sources).some(
-    ([k, v]) => k !== "manual" && v === "stub",
-  );
 
-  async function refresh(feed: "cfdi" | "credit") {
-    setBusy(feed);
+  const cfdiLive = assessment.data_sources.cfdi === "live";
+  const sat = assessment.data_sources.cfdi_sat as SatResult | undefined;
+  const estado = sat?.estado ?? null;
+  const vigente = (estado ?? "").toLowerCase() === "vigente";
+  const canVerify =
+    form.cfdi_uuid.trim() !== "" &&
+    form.issuer_rfc.trim() !== "" &&
+    form.receiver_rfc.trim() !== "";
+
+  async function refreshCredit() {
+    setBusy("credit");
     try {
-      const res =
-        feed === "cfdi"
-          ? await api.importCfdi(invoiceId)
-          : await api.refreshCredit(invoiceId);
-      onUpdated(res);
+      onUpdated(await api.refreshCredit(invoiceId));
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function verifyCfdi() {
+    setBusy("cfdi");
+    try {
+      onUpdated(await api.importCfdi(invoiceId, form));
     } finally {
       setBusy(null);
     }
@@ -155,46 +178,103 @@ export function RiskPanel({
         </ul>
       )}
 
-      {/* Data sources + import buttons */}
-      <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t pt-3">
-        <div className="flex items-center gap-1.5">
-          {isStub && (
-            <Badge variant="outline" className="text-muted-foreground">
-              Demo data
-            </Badge>
-          )}
-          <span className="text-[11px] text-muted-foreground">
-            Feeds: CFDI · credit bureau · sanctions
-          </span>
-        </div>
-        <div className="flex gap-2">
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={busy !== null}
-            onClick={() => refresh("cfdi")}
-          >
-            {busy === "cfdi" ? (
-              <Loader2 data-icon="inline-start" className="animate-spin" />
+      {/* Data sources + SAT verification */}
+      <div className="mt-3 flex flex-col gap-3 border-t pt-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-1.5">
+            {cfdiLive ? (
+              <Badge variant={vigente ? "success" : "destructive"}>
+                {vigente ? (
+                  <ShieldCheck data-icon="inline-start" />
+                ) : (
+                  <XCircle data-icon="inline-start" />
+                )}
+                SAT: {estado}
+              </Badge>
             ) : (
+              <Badge variant="outline" className="text-muted-foreground">
+                Demo data
+              </Badge>
+            )}
+            <span className="text-[11px] text-muted-foreground">
+              {cfdiLive
+                ? "CFDI validated on SAT · credit & sanctions: demo"
+                : "Feeds: CFDI · credit bureau · sanctions"}
+            </span>
+          </div>
+          <div className="flex gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={busy !== null}
+              onClick={() => setShowSat((s) => !s)}
+            >
               <FileSpreadsheet data-icon="inline-start" />
-            )}
-            Import from CFDI
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={busy !== null}
-            onClick={() => refresh("credit")}
-          >
-            {busy === "credit" ? (
-              <Loader2 data-icon="inline-start" className="animate-spin" />
-            ) : (
-              <Building2 data-icon="inline-start" />
-            )}
-            Refresh credit
-          </Button>
+              Verify on SAT
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={busy !== null}
+              onClick={refreshCredit}
+            >
+              {busy === "credit" ? (
+                <Loader2 data-icon="inline-start" className="animate-spin" />
+              ) : (
+                <Building2 data-icon="inline-start" />
+              )}
+              Refresh credit
+            </Button>
+          </div>
         </div>
+
+        {showSat && (
+          <div className="flex flex-col gap-2 rounded-md border bg-background/60 p-3">
+            <p className="text-[11px] text-muted-foreground">
+              Validate the real receivable against SAT's public CFDI service
+              (Vigente / Cancelado + EFOS). Total is taken from the invoice amount.
+            </p>
+            <div className="grid gap-2 sm:grid-cols-3">
+              <input
+                className={INPUT_CLS}
+                placeholder="CFDI UUID (folio fiscal)"
+                value={form.cfdi_uuid}
+                onChange={(e) => setForm((f) => ({ ...f, cfdi_uuid: e.target.value }))}
+              />
+              <input
+                className={INPUT_CLS}
+                placeholder="Issuer RFC (emisor)"
+                value={form.issuer_rfc}
+                onChange={(e) => setForm((f) => ({ ...f, issuer_rfc: e.target.value }))}
+              />
+              <input
+                className={INPUT_CLS}
+                placeholder="Receiver RFC (receptor)"
+                value={form.receiver_rfc}
+                onChange={(e) => setForm((f) => ({ ...f, receiver_rfc: e.target.value }))}
+              />
+            </div>
+            <div className="flex items-center justify-end">
+              <Button size="sm" disabled={busy !== null || !canVerify} onClick={verifyCfdi}>
+                {busy === "cfdi" ? (
+                  <Loader2 data-icon="inline-start" className="animate-spin" />
+                ) : (
+                  <ShieldCheck data-icon="inline-start" />
+                )}
+                Validate with SAT
+              </Button>
+            </div>
+            {sat && (
+              <p className="text-[11px] text-muted-foreground">
+                Result:{" "}
+                <span className={vigente ? "text-success" : "text-destructive"}>
+                  {estado}
+                </span>
+                {sat.validacion_efos ? ` · EFOS ${sat.validacion_efos}` : ""}
+              </p>
+            )}
+          </div>
+        )}
       </div>
     </div>
   );

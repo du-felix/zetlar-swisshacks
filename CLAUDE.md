@@ -93,6 +93,8 @@ Postgres (optional): `docker compose up -d`, then uncomment `POSTGRES_*` in
 | `python manage.py migrate` | Apply DB schema |
 | `python manage.py seed_risk_demo` | Score all invoices + add a REVIEW & DECLINE demo case |
 | `python manage.py run_agent` | Run the autonomous financing agent (polling loop; `--once` = single pass) |
+| `python manage.py run_engine --advances 2` | Run the structured-pool origination engine: originate advances + project the book's cycle economics + tail |
+| `python manage.py demo_collateral` | Tokenize a receivable, pledge a fraction of shares, then release + claim (both escrow paths) |
 | `python manage.py createsuperuser` | Django admin login (`/admin/`) |
 | `npm run dev` / `npm run build` | Frontend dev server / type-check + build |
 
@@ -117,10 +119,17 @@ Currency codes are the 3-char self-issued tokens **`USD`** (RLUSD stand-in) and
 | POST | `/invoices/<id>/settle/` | Buyer pays, exporter repays the loan → principal+interest = lender yield; records a REPAID credit event on-chain |
 | POST | `/invoices/<id>/accept-contract/` | US buyer accepts the financing contract on-chain (XLS-70 CredentialAccept) |
 | POST | `/invoices/<id>/default/` | Mark a financed invoice defaulted on-chain → recorded in the exporter's credit history |
+| POST | `/invoices/<id>/tokenize/` | Tokenize the receivable into MPT shares; escrow a fraction as collateral, keep the rest (retained interest) |
+| POST | `/invoices/<id>/collateral/claim/` | Default path: pool finishes the escrow, claims the pledged shares |
+| POST | `/invoices/<id>/collateral/release/` | Repay path: exporter cancels the escrow, reclaims the shares |
 | GET | `/risk/invoices/<id>/` | Underwriting assessment (get-or-compute) |
 | POST | `/risk/invoices/<id>/assess/` | (Re)score; sets the risk-priced advance rate (reads on-chain credit history live) |
 | POST | `/risk/invoices/<id>/import-cfdi/` | Re-pull CFDI feed, validate vs SAT, rescore |
 | POST | `/risk/invoices/<id>/refresh-credit/` | Re-pull credit bureau, rescore |
+| GET | `/fund/` | "Zetlar Yield" structured pool: live capital stack, leverage, waterfall, senior/junior yields + CVaR tail (see docs/13) |
+| POST | `/fund/senior/deposit/` | Add senior (vault) capital `{name, amount}` |
+| POST | `/fund/junior/deposit/` | Add junior first-loss capital → cover + JUNIOR MPT `{name, amount}` |
+| POST | `/fund/engine/run/` | Originate a batch of advances + project the cycle `{advances}` |
 | GET | `/risk/exporters/<address>/history/` | Decrypted on-chain credit history (advances/repayments/defaults) + track-record summary |
 | GET | `/agent/status/` | Autonomous agent: policy guardrails + stats + latest decisions |
 | GET | `/agent/decisions/` | Full agent decision audit log |

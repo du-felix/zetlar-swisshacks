@@ -87,6 +87,30 @@ class Invoice(models.Model):
     # --- set when a financed invoice defaults (XLS-66 LoanManage) ---
     default_tx_hash = models.CharField(max_length=80, blank=True)
 
+    # --- Fractional share collateral (XLS-33 MPT in Escrow) ---
+    # The receivable is minted into `total_shares` shares; the exporter escrows
+    # `pledged_shares` to the pool as collateral and keeps `retained_shares` as its
+    # retained interest. The escrow is referenced by (escrow_owner, escrow_sequence)
+    # and unlocked by the fulfillment (kept server-side, never serialized).
+    class Collateral(models.TextChoices):
+        NONE = "none", "Not tokenized"
+        PLEDGED = "pledged", "Pledged (in escrow)"
+        RELEASED = "released", "Released to exporter (repaid)"
+        CLAIMED = "claimed", "Claimed by pool (defaulted)"
+
+    token_issuance_id = models.CharField(max_length=80, blank=True)   # per-invoice share MPT id
+    total_shares = models.IntegerField(default=0)
+    pledged_shares = models.IntegerField(default=0)      # escrowed to the pool as collateral
+    retained_shares = models.IntegerField(default=0)     # kept by the exporter (skin in the game)
+    escrow_owner_address = models.CharField(max_length=64, blank=True)
+    escrow_sequence = models.IntegerField(null=True, blank=True)
+    escrow_condition = models.CharField(max_length=80, blank=True)    # public PREIMAGE-SHA-256 condition
+    escrow_fulfillment = models.CharField(max_length=80, blank=True)  # secret — NOT exposed via the API
+    collateral_status = models.CharField(max_length=10, choices=Collateral.choices, default=Collateral.NONE)
+    tokenize_tx_hash = models.CharField(max_length=80, blank=True)
+    pledge_tx_hash = models.CharField(max_length=80, blank=True)
+    collateral_tx_hash = models.CharField(max_length=80, blank=True)  # finish (claim) or cancel (release)
+
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
     # Audit timestamps: when the advance was originated / when the invoice settled.

@@ -69,7 +69,9 @@ function Shell({ tenantId, impersonating, onExitImpersonation, onLogout }: Props
         {/* sidebar */}
         <aside className="sticky top-0 hidden h-screen w-60 shrink-0 flex-col border-r border-bank-line bg-bank-surface px-3.5 py-5 md:flex">
           <div className="flex items-center gap-2.5 px-2">
-            <span className="text-[18px] font-semibold tracking-tight text-bank-ink">zetlar</span>
+            <span className="flex items-baseline gap-1 text-[18px] font-semibold tracking-tight text-bank-ink">
+              <span className="font-bold text-bank-mint">{"{"}</span>zetlar<span className="font-bold text-bank-mint">{"}"}</span>
+            </span>
           </div>
           <nav className="mt-7 flex flex-1 flex-col gap-1">
             {NAV.map((n) => {
@@ -98,7 +100,9 @@ function Shell({ tenantId, impersonating, onExitImpersonation, onLogout }: Props
         <div className="min-w-0 flex-1">
           <header className="sticky top-0 z-10 flex items-center gap-3 border-b border-bank-line bg-bank-surface/90 px-5 py-3 backdrop-blur">
             <div className="flex items-center gap-2.5 md:hidden">
-              <span className="font-semibold text-bank-ink">zetlar</span>
+              <span className="flex items-baseline gap-0.5 font-semibold text-bank-ink">
+                <span className="font-bold text-bank-mint">{"{"}</span>zetlar<span className="font-bold text-bank-mint">{"}"}</span>
+              </span>
             </div>
             <div className="hidden min-w-0 flex-1 md:block">
               <div className="truncate text-[14px] font-semibold text-bank-ink">{tenant.name}</div>

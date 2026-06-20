@@ -1,6 +1,6 @@
 from rest_framework import serializers
 
-from .models import Invoice, InvoiceConfirmation
+from .models import Invoice, InvoiceConfirmation, KycDocument
 
 
 class InvoiceSerializer(serializers.ModelSerializer):
@@ -32,6 +32,26 @@ class InvoiceSerializer(serializers.ModelSerializer):
             "financed_at",
             "settled_at",
         ]
+
+
+class KycDocumentSerializer(serializers.ModelSerializer):
+    """Metadata + the file's public URL."""
+
+    url = serializers.SerializerMethodField()
+
+    class Meta:
+        model = KycDocument
+        fields = [
+            "id", "subject", "exporter_name", "doc_type",
+            "original_name", "content_type", "size", "uploaded_at", "url",
+        ]
+        read_only_fields = fields
+
+    def get_url(self, obj) -> str | None:
+        try:
+            return obj.file.url
+        except Exception:  # noqa: BLE001 — no MEDIA_URL / storage offline
+            return None
 
 
 class InvoiceConfirmationSerializer(serializers.ModelSerializer):

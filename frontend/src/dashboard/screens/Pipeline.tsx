@@ -160,12 +160,12 @@ function Drawer({ inv, onClose, onChanged }: { inv: ApiInvoice; onClose: () => v
               {running ? <Loader2 className="size-4 animate-spin" /> : <RefreshCw className="size-4" />} {report ? "Re-run underwriting" : "Run underwriting"}
             </button>
             {inv.status === "draft" && !financed && (
-              <button onClick={runFin} disabled={financing || running} className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-z-mint py-2.5 text-[13px] font-semibold text-white transition-colors hover:bg-[#256449] disabled:opacity-50">
+              <button onClick={runFin} disabled={financing || running} className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-z-navy py-2.5 text-[13px] font-semibold text-white transition-colors hover:bg-[#0e1437] disabled:opacity-50">
                 {financing ? <Loader2 className="size-4 animate-spin" /> : <Zap className="size-4" />} Finance on-chain
               </button>
             )}
             {(inv.status === "financed" || financed) && !settled && (
-              <button onClick={runSettle} disabled={settling || running} className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-z-blue py-2.5 text-[13px] font-semibold text-white transition-colors hover:bg-[#1e54d4] disabled:opacity-50">
+              <button onClick={runSettle} disabled={settling || running} className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-z-blue py-2.5 text-[13px] font-semibold text-white transition-colors hover:bg-[#2c3fb0] disabled:opacity-50">
                 {settling ? <Loader2 className="size-4 animate-spin" /> : <Coins className="size-4" />} Settle (buyer repaid)
               </button>
             )}
@@ -268,7 +268,7 @@ export function Pipeline() {
             className="w-64 rounded-lg border border-z-line bg-z-surface py-1.5 pl-8 pr-3 text-[12.5px] text-z-ink outline-none placeholder:text-z-muted focus:border-z-mint/40"
           />
         </div>
-        <button onClick={() => setCreating(true)} className="flex items-center gap-2 rounded-xl bg-z-mint px-3.5 py-2 text-[13px] font-semibold text-white transition-colors hover:bg-[#256449]">
+        <button onClick={() => setCreating(true)} className="flex items-center gap-2 rounded-xl bg-z-navy px-3.5 py-2 text-[13px] font-semibold text-white transition-colors hover:bg-[#0e1437]">
           <Plus className="size-4" /> New invoice
         </button>
       </div>

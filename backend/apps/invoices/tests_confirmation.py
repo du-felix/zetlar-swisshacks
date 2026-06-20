@@ -146,3 +146,52 @@ class AnchorTest(TestCase):
         self.assertEqual(conf.credential_tx_hash, "HASH123")
         self.assertTrue(conf.credential_accepted)
         acc.assert_called_once()
+
+
+import json
+
+from rest_framework.test import APIClient
+
+
+class EndpointTest(TestCase):
+    def setUp(self):
+        self.client = APIClient()
+        self.inv = make_invoice(reference="INV-API")
+
+    def test_operator_opens_envelope_and_gets_links(self):
+        r = self.client.post(f"/api/invoices/{self.inv.id}/confirmation/")
+        self.assertEqual(r.status_code, 201, r.content)
+        body = r.json()
+        self.assertIn("/confirm/", body["buyer_link"])
+        self.assertIn("/confirm/", body["bank_link"])
+        self.assertEqual(body["confirmation"]["status"], "pending")
+
+    def test_counterparty_get_is_fiat_only(self):
+        self.client.post(f"/api/invoices/{self.inv.id}/confirmation/")
+        conf = self.inv.confirmation
+        r = self.client.get(f"/api/confirm/{conf.buyer_token}/")
+        self.assertEqual(r.status_code, 200, r.content)
+        body = r.json()
+        self.assertEqual(body["role"], "buyer")
+        self.assertIn("amount", body["document"])
+        # No blockchain fields leak to the counterparty.
+        blob = json.dumps(body).lower()
+        for banned in ("credential", "tx_hash", "ledger", "xrpl", "wallet", "token"):
+            self.assertNotIn(banned, blob)
+
+    def test_both_sign_confirms_via_http(self):
+        self.client.post(f"/api/invoices/{self.inv.id}/confirmation/")
+        conf = self.inv.confirmation
+        r1 = self.client.post(
+            f"/api/confirm/{conf.buyer_token}/sign/",
+            {"signer_name": "Jane Buyer", "decision": "sign"}, format="json")
+        self.assertEqual(r1.json()["status"], "partially_signed")
+        with mock.patch("apps.invoices.confirmation._anchor_on_chain"):
+            r2 = self.client.post(
+                f"/api/confirm/{conf.bank_token}/sign/",
+                {"signer_name": "BBVA Desk", "decision": "sign"}, format="json")
+        self.assertEqual(r2.json()["status"], "confirmed")
+
+    def test_unknown_token_404(self):
+        r = self.client.get("/api/confirm/nope/")
+        self.assertEqual(r.status_code, 404)

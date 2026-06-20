@@ -59,3 +59,29 @@ class FinancedInvoice(models.Model):
 
     def __str__(self) -> str:
         return f"{self.invoice_uuid} [{self.status}] {self.amount} {self.currency} ← {self.lender}"
+
+
+class VerificationRecord(models.Model):
+    """
+    Audit snapshot of the most recent ``verify_invoice`` run for one invoice — so
+    every gate decision (and the raw signals behind it) is inspectable and
+    replayable, not just a transient return value.
+    """
+
+    invoice = models.OneToOneField(
+        "invoices.Invoice", on_delete=models.CASCADE, related_name="verification"
+    )
+    approved = models.BooleanField(default=False)
+    reasons = models.JSONField(default=list)
+    signals = models.JSONField(default=dict)
+
+    # Denormalised quick-reads for list/admin views (full detail lives in signals).
+    sat_estado = models.CharField(max_length=24, blank=True)
+    rug_pledged = models.BooleanField(default=False)
+    payment_state = models.CharField(max_length=32, blank=True)
+
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    def __str__(self) -> str:
+        return f"{self.invoice.reference}: {'APPROVED' if self.approved else 'BLOCKED'}"

@@ -108,9 +108,32 @@ RFC · `tt` total · `id` UUID · `fe` last 8 of the digital seal. Parsed back:
 
 Live SAT/RUG URLs and credentials are intentionally **not** committed.
 
+## End-to-end pipeline (verify → assess → advance rate → XRPL)
+
+`pipeline.underwrite_invoice(invoice)` is the single entry point the on-chain spine
+calls. It runs the gate, then — only if it passes — the buyer-anchored credit model
+(`apps.risk.decisioning`), persists both audit records (`VerificationRecord` +
+`UnderwritingDecision`), and writes the priced `advance_rate` onto the invoice.
+**Verification is the master gate:** a blocked invoice is DECLINE regardless of
+buyer credit.
+
+```
+POST /api/underwrite/invoices/<id>/   run pipeline, persist, sync advance rate
+GET  /api/underwrite/invoices/<id>/   latest persisted underwriting result
+```
+
+### Demo commands
+```bash
+python manage.py seed_underwriting_demo   # 5 beats: clean APPROVE + 4 gate blocks + recourse
+python manage.py sat_smoketest --issuer … --recipient … --total … --uuid … [--seal …]
+```
+`sat_smoketest` calls the REAL public SAT service — point it at a real CFDI to show
+a live "Vigente" in the demo.
+
 ## Tests
 
-`python manage.py test apps.verification` — 15 tests covering cancelled,
+`python manage.py test apps.verification` — 24 tests: the gate matrix (cancelled,
 in-process cancellation, EFOS, internal double-finance, RUG lien, clean approve,
-PPD-open, complemento-settled, PUE, the DB-level structural guard, and re-poll
-recourse.
+PPD-open, complemento-settled, PUE), the DB-level structural guard, re-poll
+recourse + complemento settlement, and the full pipeline (master-gate composition,
+persistence, advance-rate sync, HTTP endpoints).

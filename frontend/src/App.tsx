@@ -4,6 +4,8 @@ import {
   Clock,
   Coins,
   Landmark,
+  Layers,
+  LogOut,
   ShieldCheck,
   Wallet,
   Zap,
@@ -14,6 +16,7 @@ import { toast } from "sonner";
 import {
   api,
   type AssessResult,
+  type Exporter,
   type FinanceResult,
   type Invoice,
   type PoolStatus,
@@ -22,15 +25,23 @@ import {
 } from "@/lib/api";
 import { fmtNum, fmtUSD } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import {
+  clearSession,
+  getSessionExporterId,
+  setSessionExporterId,
+} from "@/lib/session";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Toaster } from "@/components/ui/sonner";
+import { FloatYieldPanel } from "@/components/FloatYieldPanel";
 import { FxWidget } from "@/components/FxWidget";
 import { InvoiceCard } from "@/components/InvoiceCard";
 import { NewInvoiceDialog } from "@/components/NewInvoiceDialog";
+import { OnboardingWizard } from "@/components/onboarding/OnboardingWizard";
 import { PoolPanel } from "@/components/PoolPanel";
 
 function Stat({
@@ -61,10 +72,83 @@ function Stat({
   );
 }
 
+/**
+ * Session gate: a brand-new visitor goes through onboarding (signup → KYC →
+ * bank); a returning exporter (id cached in localStorage) lands on the dashboard.
+ */
 export default function App() {
+  const [exporterId, setExporterId] = useState<number | null>(getSessionExporterId());
+
+  if (exporterId === null) {
+    return (
+      <>
+        <OnboardingWizard
+          onComplete={(e) => {
+            setSessionExporterId(e.id);
+            setExporterId(e.id);
+          }}
+        />
+        <DemoAccountShortcut
+          onPicked={(id) => {
+            setSessionExporterId(id);
+            setExporterId(id);
+          }}
+        />
+        <Toaster />
+      </>
+    );
+  }
+
+  return (
+    <Dashboard
+      exporterId={exporterId}
+      onSignOut={() => {
+        clearSession();
+        setExporterId(null);
+      }}
+    />
+  );
+}
+
+/** Demo convenience: jump straight to the seeded exporter's populated dashboard. */
+function DemoAccountShortcut({ onPicked }: { onPicked: (id: number) => void }) {
+  const [busy, setBusy] = useState(false);
+  return (
+    <button
+      className="fixed bottom-4 left-1/2 -translate-x-1/2 text-xs text-muted-foreground underline-offset-4 hover:underline disabled:opacity-50"
+      disabled={busy}
+      onClick={async () => {
+        setBusy(true);
+        try {
+          const exporters = await api.listExporters();
+          const demo =
+            exporters.find((e) => e.name.toLowerCase().includes("aguacates")) ??
+            exporters.find((e) => e.kyc_status === "verified") ??
+            exporters[0];
+          if (demo) onPicked(demo.id);
+          else toast.error("No demo exporter yet — run seed_demo.");
+        } catch {
+          toast.error("Could not load the demo account.");
+        } finally {
+          setBusy(false);
+        }
+      }}
+    >
+      Just exploring? Use the demo account →
+    </button>
+  );
+}
+
+function Dashboard({
+  exporterId,
+  onSignOut,
+}: {
+  exporterId: number;
+  onSignOut: () => void;
+}) {
+  const [exporter, setExporter] = useState<Exporter | null>(null);
   const [invoices, setInvoices] = useState<Invoice[]>([]);
   const [risk, setRisk] = useState<Record<number, RiskAssessment>>({});
-  const [kycVerified, setKycVerified] = useState(false);
   const [pool, setPool] = useState<PoolStatus | null>(null);
   const [loading, setLoading] = useState(true);
   const [poolLoading, setPoolLoading] = useState(true);
@@ -84,12 +168,24 @@ export default function App() {
       .finally(() => setPoolLoading(false));
   }, []);
 
-  // Load invoices and underwrite each one. Drafts are (re)assessed so the
-  // risk-priced advance rate is synced onto the invoice the finance flow reads;
-  // financed/settled ones are read through. All best-effort — a risk failure
-  // never blocks the financing UI.
+  // Underwrite a draft so its risk-priced advance rate is synced onto the invoice
+  // the finance flow (and the offer) read. Best-effort.
+  const assessOne = useCallback(async (id: number) => {
+    try {
+      const res = await api.assessRisk(id);
+      setRisk((prev) => ({ ...prev, [id]: res.assessment }));
+      setInvoices((prev) =>
+        prev.map((inv) =>
+          inv.id === id && inv.status === "draft" ? { ...inv, advance_rate: res.advance_rate } : inv,
+        ),
+      );
+    } catch {
+      /* a risk failure never blocks the UI */
+    }
+  }, []);
+
   const loadInvoices = useCallback(async () => {
-    const list = await api.listInvoices();
+    const list = await api.listInvoices(exporterId);
     setInvoices(list);
     const entries = await Promise.all(
       list.map(async (inv) => {
@@ -119,23 +215,14 @@ export default function App() {
         rates[inv.id] && inv.status === "draft" ? { ...inv, advance_rate: rates[inv.id] } : inv,
       ),
     );
-  }, []);
+  }, [exporterId]);
 
   useEffect(() => {
+    api.getExporter(exporterId).then(setExporter).catch(() => setExporter(null));
     Promise.all([loadInvoices(), loadPool()])
       .catch((e) => setError(e instanceof Error ? e.message : String(e)))
       .finally(() => setLoading(false));
-  }, [loadInvoices, loadPool]);
-
-  // On-chain KYC badge for the exporter (first invoice's creditor). Best-effort.
-  const exporterAddress = invoices[0]?.creditor_address;
-  useEffect(() => {
-    if (!exporterAddress) return;
-    api
-      .credentialStatus(exporterAddress)
-      .then((c) => setKycVerified(c.verified))
-      .catch(() => setKycVerified(false));
-  }, [exporterAddress]);
+  }, [exporterId, loadInvoices, loadPool]);
 
   function onRiskUpdated(res: AssessResult) {
     const id = res.assessment.invoice;
@@ -200,6 +287,8 @@ export default function App() {
     return s + Number(i.amount) * Number(i.advance_rate);
   }, 0);
   const fxRate = pool?.fx.mid_price ? Number(pool.fx.mid_price) : null;
+  const kycVerified = exporter?.kyc_status === "verified";
+  const exporterName = exporter?.name ?? "Your company";
 
   return (
     <div className="min-h-svh bg-background">
@@ -223,7 +312,7 @@ export default function App() {
               <div className="flex size-7 items-center justify-center rounded-full bg-muted text-xs font-medium">
                 🥑
               </div>
-              <span className="text-sm font-medium">Aguacates de Michoacán</span>
+              <span className="max-w-[14rem] truncate text-sm font-medium">{exporterName}</span>
               {kycVerified && (
                 <Badge variant="success" className="gap-1">
                   <ShieldCheck className="size-3" />
@@ -231,6 +320,9 @@ export default function App() {
                 </Badge>
               )}
             </div>
+            <Button variant="ghost" size="icon" onClick={onSignOut} title="Sign out">
+              <LogOut className="size-4" />
+            </Button>
           </div>
         </div>
       </header>
@@ -261,6 +353,10 @@ export default function App() {
             <TabsTrigger value="pool">
               <Landmark className="size-4" />
               Capital &amp; rails
+            </TabsTrigger>
+            <TabsTrigger value="fund">
+              <Layers className="size-4" />
+              Float Yield
             </TabsTrigger>
           </TabsList>
 
@@ -293,7 +389,12 @@ export default function App() {
                 <div className="flex items-center justify-between">
                   <h2 className="text-sm font-medium text-muted-foreground">Your invoices</h2>
                   <NewInvoiceDialog
-                    onCreated={(inv) => setInvoices((prev) => [inv, ...prev])}
+                    exporterId={exporterId}
+                    creditorName={exporter?.name}
+                    onCreated={(inv) => {
+                      setInvoices((prev) => [inv, ...prev]);
+                      assessOne(inv.id);
+                    }}
                   />
                 </div>
                 {loading ? (
@@ -304,7 +405,7 @@ export default function App() {
                 ) : invoices.length === 0 ? (
                   <Card>
                     <CardContent className="py-10 text-center text-muted-foreground">
-                      No invoices yet — submit one to get paid today.
+                      No invoices yet — submit your first one to get paid today.
                     </CardContent>
                   </Card>
                 ) : (
@@ -319,6 +420,12 @@ export default function App() {
                       onFinance={onFinance}
                       onSettle={onSettle}
                       onRiskUpdated={onRiskUpdated}
+                      onInvoiceUpdated={(updated) => {
+                        setInvoices((prev) =>
+                          prev.map((i) => (i.id === updated.id ? updated : i)),
+                        );
+                        loadPool();
+                      }}
                     />
                   ))
                 )}
@@ -333,6 +440,11 @@ export default function App() {
           {/* ---------------- Capital / DeFi view ---------------- */}
           <TabsContent value="pool">
             <PoolPanel pool={pool} loading={poolLoading} onChanged={loadPool} />
+          </TabsContent>
+
+          {/* ---------------- Float Yield (structured product) ---------------- */}
+          <TabsContent value="fund">
+            <FloatYieldPanel />
           </TabsContent>
         </Tabs>
 

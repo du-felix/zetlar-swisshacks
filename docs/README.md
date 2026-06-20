@@ -16,6 +16,9 @@ this weekend. Read in order if you're new; jump around if you're not.
 | 09 | [Strategy & Ideas](09-strategy-and-ideas.md) | What the brief rewards, the RLUSD/Devnet fork, the 3 candidate directions, scoring | everyone (direction chosen — see 09) |
 | 10 | [Risk Engine](10-risk-engine.md) | The underwriting scorecard, hard gates, CFDI/credit data feeds (real vs stub), API | risk + frontend devs |
 | 11 | [Demo & Pitch](11-demo-and-pitch.md) | 2-min live demo script, pitch narrative, judge FAQ, verified numbers | whoever demos |
+| 12 | [Product Spec](12-product-spec.md) | Customer journey, collection/VAN architecture, pricing, regulatory + Mundi GTM | PM + founders |
+| 13 | [Structured Product](13-structured-product.md) | "Float Yield": the tranched senior/junior fund (XLS-65 + XLS-66 + XLS-33 MPT), leverage from the capital stack, waterfall, CVaR honesty rules | finance + whoever pitches the moat |
+| 14 | [Going on-chain](14-going-on-chain.md) | Production readiness: Devnet PoC → mainnet. RLUSD/MXN, amendment dependency, custody, default oracle, investor gating, legal/SPV, phased rollout | eng leads + founders |
 | — | [Demo Script](DEMO.md) | Pitch, live click-through, business model, why-XRPL, jury Q&A | whoever demos |
 | — | [Deployment](DEPLOYMENT.md) | Host it: Vercel + Railway + Supabase, env vars, seeding, troubleshooting | whoever deploys |
 

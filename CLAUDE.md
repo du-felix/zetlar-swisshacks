@@ -48,9 +48,13 @@ swisshacks/
 │   ├── config/                 Django project: settings.py, urls.py, asgi/wsgi
 │   └── apps/
 │       ├── core/               health check  → GET /api/health/
-│       ├── invoices/           BUSINESS STATE (Postgres): Invoice model + CRUD + finance/settle
+│       ├── invoices/           BUSINESS STATE (Postgres): Invoice + finance/settle + tokenize/collateral
+│       ├── exporters/          exporter onboarding (signup, KYC credential, payout bank)
+│       ├── risk/               underwriting scorecard → risk-priced advance rate + PD
+│       ├── fund/               STRUCTURED PRODUCT "Float Yield": senior/junior tranches,
+│       │                       waterfall + leverage engine + tail Monte-Carlo (see docs/13)
 │       └── xrpl_gateway/       THE ONLY CODE THAT TALKS TO XRPL
-│           ├── services.py       ← all xrpl-py calls: payments, AMM/FX, vault, lending
+│           ├── services.py       ← all xrpl-py: payments, AMM/FX, vault, lending, MPT, escrow, credentials
 │           ├── views.py          REST API: status, wallets, accounts, payments, pool, fx
 │           ├── models.py         XrplWallet, LendingPool, Lender, OnChainPayment
 │           └── management/commands/   xrpl_check (smoke test) + seed_demo (full demo)
@@ -58,8 +62,8 @@ swisshacks/
 └── frontend/                  ← React + Vite app
     ├── .env.example            copy to .env.local
     └── src/
-        ├── App.tsx             two-tab dashboard: "Get paid" (exporter) + "Capital & rails"
-        ├── components/         InvoiceCard, NewInvoiceDialog, FxWidget, PoolPanel, …
+        ├── App.tsx             three-tab dashboard: "Get paid" · "Capital & rails" · "Float Yield"
+        ├── components/         InvoiceCard, NewInvoiceDialog, FxWidget, PoolPanel, FloatYieldPanel, …
         ├── lib/api.ts          ← typed client for the Django API (the seam)
         └── lib/xrpl.ts         direct read-only ledger access + explorer links
 ```
@@ -89,7 +93,9 @@ Postgres (optional): `docker compose up -d`, then uncomment `POSTGRES_*` in
 | Command | Does |
 | ------- | ---- |
 | `python manage.py xrpl_check` | Verify XRPL Devnet connectivity |
-| `python manage.py seed_demo --reset` | Stand up the full demo on Devnet (vault, broker, AMM, lenders, invoices) |
+| `python manage.py seed_demo --reset` | Stand up the full demo on Devnet (vault, broker, AMM, lenders, invoices, **tranched pool + junior MPT**) |
+| `python manage.py run_engine --advances 2` | Run the origination engine: originate advances + project the book's cycle economics + tail |
+| `python manage.py demo_collateral` | Tokenize a receivable, pledge a fraction of shares as collateral, then release + claim (both paths) |
 | `python manage.py migrate` | Apply DB schema |
 | `python manage.py seed_risk_demo` | Score all invoices + add a REVIEW & DECLINE demo case |
 | `python manage.py createsuperuser` | Django admin login (`/admin/`) |
@@ -114,10 +120,18 @@ Currency codes are the 3-char self-issued tokens **`USD`** (RLUSD stand-in) and
 | CRUD | `/invoices/` | Invoice business records (DRF; `creditor_address` defaults to the exporter) |
 | POST | `/invoices/<id>/finance/` | Originate the advance: XLS-66 loan → exporter, optional USD→MXN via AMM |
 | POST | `/invoices/<id>/settle/` | Buyer pays, exporter repays the loan → principal+interest = lender yield |
+| POST | `/invoices/<id>/tokenize/` | Tokenize the receivable into MPT shares; escrow a fraction as collateral, keep the rest |
+| POST | `/invoices/<id>/collateral/claim/` | Default path: pool finishes the escrow, claims the pledged shares |
+| POST | `/invoices/<id>/collateral/release/` | Repay path: exporter cancels the escrow, reclaims the shares |
 | GET | `/risk/invoices/<id>/` | Underwriting assessment (get-or-compute) |
 | POST | `/risk/invoices/<id>/assess/` | (Re)score; sets the risk-priced advance rate |
 | POST | `/risk/invoices/<id>/import-cfdi/` | Re-pull CFDI feed, validate vs SAT, rescore |
 | POST | `/risk/invoices/<id>/refresh-credit/` | Re-pull credit bureau, rescore |
+| GET | `/fund/` | Float Yield: live capital stack, leverage, waterfall, senior/junior yields + CVaR tail |
+| POST | `/fund/senior/deposit/` | Add senior (vault) capital `{name, amount}` |
+| POST | `/fund/junior/deposit/` | Add junior first-loss capital → cover + JUNIOR MPT `{name, amount}` |
+| POST | `/fund/engine/run/` | Originate a batch of advances + project the cycle `{advances}` |
+| GET | `/fund/runs/` | Engine-run history |
 
 ## Conventions that matter (full list in docs/05)
 

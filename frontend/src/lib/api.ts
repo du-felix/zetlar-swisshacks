@@ -41,8 +41,26 @@ export interface Invoice {
   financing_tx_hash: string;
   fx_tx_hash: string;
   settlement_tx_hash: string;
+  exporter: number | null;
+  collection_account: string;
+  holdback_amount: string | null;
+  notice_sent: boolean;
   created_at: string;
+  // --- Tokenized collateral (per-invoice MPT split into shares) ---------------
+  token_issuance_id: string; // per-invoice MPT id (empty until tokenized)
+  total_shares: number;
+  pledged_shares: number; // escrowed to the pool as collateral
+  retained_shares: number; // kept by the exporter (skin in the game)
+  escrow_owner_address: string;
+  escrow_sequence: number | null;
+  escrow_condition: string;
+  collateral_status: CollateralStatus;
+  tokenize_tx_hash: string;
+  pledge_tx_hash: string;
+  collateral_tx_hash: string;
 }
+
+export type CollateralStatus = "none" | "pledged" | "released" | "claimed";
 
 export interface FxLeg {
   from_currency: string;
@@ -63,6 +81,8 @@ export interface FinanceResult {
   principal_usd: string;
   payout_currency: Currency;
   payout_amount: string;
+  collection_account: string;
+  holdback_amount: string;
   fx: FxLeg | null;
   loan: {
     loan_id: string;
@@ -84,11 +104,56 @@ export interface SettleResult {
   repayment_usd: string;
   repayment_tx_hash: string;
   explorer_url: string;
+  holdback_released: string;
+  holdback_currency: string;
   pool_available_before: string | null;
   pool_available_after: string | null;
   pool_tvl_after: string | null;
   network: string;
   validated: boolean;
+}
+
+// --- Tokenized collateral results --------------------------------------------
+export interface TokenizeOpts {
+  shares?: number;
+  pledge_fraction?: number;
+  cancel_after_seconds?: number;
+}
+
+export interface TokenizeResult {
+  invoice: Invoice;
+  issuance_id: string;
+  total_shares: number;
+  pledged_shares: number;
+  retained_shares: number;
+  exporter_kept_shares: number;
+  pledge_fraction: number;
+  escrow: {
+    owner: string;
+    destination: string;
+    sequence: number | null;
+    condition: string;
+    cancel_after_seconds: number;
+    tokenize_tx: string;
+    pledge_tx: string;
+  };
+  network: string;
+}
+
+export interface ClaimCollateralResult {
+  invoice: Invoice;
+  claimed_shares: number;
+  pool_shares_now: number;
+  tx_hash: string;
+  explorer_url: string;
+}
+
+export interface ReleaseCollateralResult {
+  invoice: Invoice;
+  released_shares: number;
+  exporter_shares_now: number;
+  tx_hash: string;
+  explorer_url: string;
 }
 
 export interface PoolStatus {
@@ -150,6 +215,41 @@ export interface NewInvoice {
   payout_currency: Currency;
   advance_rate?: string;
   creditor_address?: string;
+  exporter?: number;
+  cfdi_uuid?: string;
+}
+
+// --- Exporter onboarding -----------------------------------------------------
+export interface Exporter {
+  id: number;
+  name: string;
+  rfc: string;
+  email: string;
+  country: string;
+  wallet_address: string;
+  kyc_status: "pending" | "verified";
+  credential_tx: string;
+  credential_explorer_url: string;
+  bank_clabe: string;
+  onboarding_complete: boolean;
+  created_at: string;
+}
+
+// --- The financing offer -----------------------------------------------------
+export interface Offer {
+  invoice: number;
+  decision: "APPROVE" | "REVIEW" | "DECLINE";
+  advance_rate: string;
+  advance_amount: string;
+  holdback_amount: string;
+  fee_amount: string;
+  fee_pct: string;
+  apr: string | null;
+  payout_currency: "USD" | "MXN";
+  you_get_now: string;
+  you_get_at_settlement: string;
+  risk_score: string;
+  band: string;
 }
 
 // --- Risk engine -------------------------------------------------------------
@@ -211,16 +311,229 @@ export interface CfdiIdentifiers {
   receiver_rfc: string;
 }
 
+// --- Float Yield: tranched structured product ("Fund") -----------------------
+// All numeric fields come back as STRINGS. APR / probability fields are decimals
+// (0.10 means 10%).
+export interface FundPool {
+  id: number;
+  name: string;
+  junior_issuance_id: string;
+  junior_issuer_address: string;
+  target_leverage: string;
+  senior_coupon_apr: string;
+  gross_spread_apr: string;
+  mgmt_fee_apr: string;
+  advance_rate: string;
+  base_default_prob: string;
+  recovery_rate: string;
+  correlation: string;
+  stress_default_mult: string;
+  cycle_days: number;
+  avg_invoice_face: string;
+}
+
+export interface FundOnchain {
+  vault_id: string;
+  loan_broker_id: string;
+  junior_issuance_id: string;
+  issuer_address: string;
+  broker_address: string;
+  broker_explorer_url: string;
+}
+
+export interface SeniorLender {
+  name: string;
+  address: string;
+  deposited: string;
+}
+
+export interface JuniorLender {
+  id: number;
+  name: string;
+  address: string;
+  committed: string;
+  junior_tokens: string;
+  cover_tx_hash: string;
+  mint_tx_hash: string;
+  created_at: string;
+}
+
+export interface SeniorTranche {
+  label: string;
+  capital: string;
+  token: string;
+  coupon_apr: string;
+  realised_apr: string;
+  impairment_prob: string;
+  lenders: SeniorLender[];
+}
+
+export interface JuniorTranche {
+  label: string;
+  capital: string;
+  token: string;
+  issuance_id: string;
+  target_apr: string;
+  compounded_apy: string;
+  var95: string;
+  cvar95: string;
+  wipeout_prob: string;
+  lenders: JuniorLender[];
+}
+
+export interface ExporterTranche {
+  label: string;
+  first_loss_pct: string;
+  advance_rate: string;
+}
+
+export interface FundStructure {
+  book_size: string;
+  leverage: string;
+  target_leverage: string;
+  cover_ratio: string;
+  deployed_senior: string;
+  idle_senior: string;
+  carry_positive: boolean;
+}
+
+export interface FundWaterfall {
+  gross_income: string;
+  mgmt_fee: string;
+  expected_loss: string;
+  senior_coupon: string;
+  junior_residual: string;
+  junior_roe_cycle: string;
+  cycle_days: number;
+}
+
+export interface FundStress {
+  stress_default_prob: string;
+  stress_loss: string;
+  junior_pnl: string;
+  junior_wiped: boolean;
+  senior_loss: string;
+}
+
+export interface OnchainLoan {
+  loan_id: string;
+  tx_hash: string;
+  principal: string;
+  borrower: string;
+  explorer_url?: string;
+}
+
+export interface EngineRunRecord {
+  id: number;
+  label: string;
+  onchain_advances: number;
+  onchain_principal: string;
+  onchain_loans: OnchainLoan[];
+  senior_capital?: string;
+  junior_capital?: string;
+  book_size: string;
+  leverage: string;
+  cover_ratio: string;
+  gross_income: string;
+  expected_loss: string;
+  senior_coupon: string;
+  junior_residual: string;
+  senior_apr: string;
+  junior_apr: string;
+  junior_apy: string;
+  junior_var95: string;
+  junior_cvar95: string;
+  junior_wipeout_prob: string;
+  senior_impair_prob: string;
+  carry_positive: boolean;
+  created_at: string;
+}
+
+export interface FundStack {
+  pool: FundPool;
+  network: string;
+  onchain: FundOnchain;
+  tranches: {
+    senior: SeniorTranche;
+    junior: JuniorTranche;
+    exporter: ExporterTranche;
+  };
+  structure: FundStructure;
+  waterfall: FundWaterfall;
+  stress: FundStress;
+  runs: EngineRunRecord[];
+}
+
+export type FundStatus =
+  | ({ seeded: true } & FundStack)
+  | { seeded: false; detail: string };
+
+export interface SeniorDepositResult {
+  name?: string;
+  deposited?: string;
+  tx_hash?: string;
+  explorer_url: string;
+  stack: { seeded?: boolean } & FundStack;
+}
+
+export interface JuniorDepositResult {
+  name?: string;
+  committed?: string;
+  junior_tokens?: string;
+  cover_tx_hash?: string;
+  mint_tx_hash?: string;
+  cover_explorer_url: string;
+  mint_explorer_url: string;
+  stack: { seeded?: boolean } & FundStack;
+}
+
+export interface EngineRunResult {
+  run: EngineRunRecord;
+  stack: { seeded?: boolean } & FundStack;
+}
+
+export interface EngineRunsResult {
+  runs: EngineRunRecord[];
+}
+
 const emptyPost = { method: "POST", body: JSON.stringify({}) } satisfies RequestInit;
 
 export const api = {
-  listInvoices: () => request<Invoice[]>("/invoices/"),
+  listInvoices: (exporterId?: number) =>
+    request<Invoice[]>(
+      exporterId != null ? `/invoices/?exporter=${exporterId}` : "/invoices/",
+    ),
   createInvoice: (body: NewInvoice) =>
     request<Invoice>("/invoices/", { method: "POST", body: JSON.stringify(body) }),
+  getOffer: (invoiceId: number) => request<Offer>(`/invoices/${invoiceId}/offer/`),
   financeInvoice: (id: number) =>
     request<FinanceResult>(`/invoices/${id}/finance/`, { method: "POST" }),
   settleInvoice: (id: number) =>
     request<SettleResult>(`/invoices/${id}/settle/`, { method: "POST" }),
+  // Tokenize the receivable into shares and pledge a fraction to the pool.
+  tokenizeInvoice: (id: number, opts?: TokenizeOpts) =>
+    request<TokenizeResult>(`/invoices/${id}/tokenize/`, {
+      method: "POST",
+      body: JSON.stringify(opts ?? {}),
+    }),
+  // Repay path: release pledged shares back to the exporter (after lock window).
+  releaseCollateral: (id: number) =>
+    request<ReleaseCollateralResult>(`/invoices/${id}/collateral/release/`, emptyPost),
+  // Default path: pool claims the pledged shares on default.
+  claimCollateral: (id: number) =>
+    request<ClaimCollateralResult>(`/invoices/${id}/collateral/claim/`, emptyPost),
+  // Exporter onboarding (signup → KYC → bank). Identity is by id (localStorage).
+  signup: (body: { name: string; rfc: string; email: string }) =>
+    request<Exporter>("/exporters/signup/", { method: "POST", body: JSON.stringify(body) }),
+  runKyc: (id: number) =>
+    request<Exporter>(`/exporters/${id}/kyc/`, emptyPost),
+  connectBank: (id: number, clabe: string) =>
+    request<Exporter>(`/exporters/${id}/bank/`, {
+      method: "POST",
+      body: JSON.stringify({ clabe }),
+    }),
+  getExporter: (id: number) => request<Exporter>(`/exporters/${id}/`),
+  listExporters: () => request<Exporter[]>("/exporters/"),
   poolStatus: () => request<PoolStatus>("/xrpl/pool/"),
   credentialStatus: (address: string) =>
     request<CredentialStatus>(`/xrpl/credentials/${address}/`),
@@ -242,4 +555,22 @@ export const api = {
     }),
   refreshCredit: (invoiceId: number) =>
     request<AssessResult>(`/risk/invoices/${invoiceId}/refresh-credit/`, emptyPost),
+  // Float Yield — the tranched structured product on top of the vault/broker.
+  getFund: () => request<FundStatus>("/fund/"),
+  depositSenior: (name: string, amount: string) =>
+    request<SeniorDepositResult>("/fund/senior/deposit/", {
+      method: "POST",
+      body: JSON.stringify({ name, amount }),
+    }),
+  depositJunior: (name: string, amount: string) =>
+    request<JuniorDepositResult>("/fund/junior/deposit/", {
+      method: "POST",
+      body: JSON.stringify({ name, amount }),
+    }),
+  runEngine: (advances: number) =>
+    request<EngineRunResult>("/fund/engine/run/", {
+      method: "POST",
+      body: JSON.stringify({ advances }),
+    }),
+  getRuns: () => request<EngineRunsResult>("/fund/runs/"),
 };

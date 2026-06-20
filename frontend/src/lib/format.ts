@@ -25,6 +25,14 @@ export const fmtNum = (v: string | number, digits = 0) =>
     maximumFractionDigits: digits,
   }).format(Number(v));
 
+// Render a decimal fraction (0.10 → "10.0%") with a typographic minus for
+// negatives (−11.8%). Used for APRs, probabilities and tail risk.
+export const fmtPct = (v: string | number, digits = 1) => {
+  const n = Number(v) * 100;
+  const sign = n < 0 ? "−" : "";
+  return `${sign}${Math.abs(n).toFixed(digits)}%`;
+};
+
 export const shortHash = (h: string) =>
   h && h.length > 18 ? `${h.slice(0, 10)}…${h.slice(-6)}` : h;
 export const shortId = (h: string) =>

@@ -1,0 +1,555 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Zetlar — SwissHacks 2026 · Ripple Challenge</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700;800;900&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --cream:#f1eee4; --cream-card:#faf8f2; --cream-border:#e4e0d3;
+    --dark:#0d1712; --dark-card:#121e18; --dark-border:#243a30;
+    --ink:#16201a; --ink-mut:#6c706a;
+    --paper:#f1eee4; --paper-mut:#8b938c;
+    --green:#1f7a4f; --green-br:#33b277; --green-soft:#2fa86a;
+    --amber:#c2851c; --amber-br:#d99a2b;
+    --hl:#1f7a4f;
+    --stage-w:1280px; --stage-h:720px;
+    --pad:64px;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%}
+  body{
+    background:#0a0a0a; color:var(--ink);
+    font-family:'Inter',system-ui,-apple-system,sans-serif;
+    display:flex; align-items:center; justify-content:center;
+    min-height:100vh; overflow:hidden;
+  }
+  /* ---------- stage ---------- */
+  #stage{
+    position:relative; width:var(--stage-w); height:var(--stage-h);
+    box-shadow:0 30px 90px rgba(0,0,0,.55); border-radius:6px; overflow:hidden;
+    transform-origin:center center;
+  }
+  .slide{
+    position:absolute; inset:0; padding:var(--pad);
+    display:none; flex-direction:column;
+    font-size:16px;
+  }
+  .slide.active{display:flex}
+  .slide.light{background:var(--cream); color:var(--ink)}
+  .slide.dark{background:var(--dark); color:var(--paper)}
+  .slide.dark .mut{color:var(--paper-mut)}
+  .light .mut{color:var(--ink-mut)}
+
+  /* glow accent on some dark slides */
+  .glow::after{content:"";position:absolute;width:520px;height:520px;border-radius:50%;
+    background:radial-gradient(circle, rgba(31,122,79,.22), transparent 62%);
+    right:-120px;bottom:-150px;pointer-events:none;}
+  .glow-tl::before{content:"";position:absolute;width:480px;height:480px;border-radius:50%;
+    background:radial-gradient(circle, rgba(194,133,28,.10), transparent 64%);
+    left:-160px;bottom:-140px;pointer-events:none;}
+
+  /* ---------- shared bits ---------- */
+  .eyebrow{font-family:'JetBrains Mono',monospace;font-size:14px;letter-spacing:.22em;
+    text-transform:uppercase;color:var(--green);font-weight:500;}
+  .dark .eyebrow{color:var(--green-br)}
+  h1.title{font-family:'Archivo',sans-serif;font-weight:800;letter-spacing:-.02em;
+    line-height:1.02;font-size:60px;margin-top:18px;}
+  h1.big{font-size:72px}
+  .sub{font-size:23px;line-height:1.4;max-width:920px;margin-top:18px;font-weight:400}
+  .accent{color:var(--green)} .dark .accent{color:var(--green-br)}
+  .amber{color:var(--amber)} .dark .amber{color:var(--amber-br)}
+  b,strong{font-weight:700}
+  .spacer{flex:1}
+
+  /* top bar (title slide) */
+  .topbar{display:flex;justify-content:space-between;align-items:center}
+  .brand{display:flex;align-items:center;gap:12px;font-family:'Archivo';font-weight:800;font-size:26px;letter-spacing:-.01em}
+  .logo{width:40px;height:40px;border-radius:11px;background:var(--green);position:relative;flex:none;
+    display:flex;align-items:center;justify-content:center;color:#fff;font-family:'Archivo';font-weight:800;font-size:24px;}
+  .logo::after{content:"";position:absolute;left:9px;bottom:9px;width:13px;height:3px;background:var(--amber-br);border-radius:2px;transform:rotate(-12deg)}
+  .kicker{font-family:'JetBrains Mono',monospace;font-size:15px;letter-spacing:.12em;color:var(--paper-mut)}
+
+  /* footer */
+  .foot{position:absolute;left:var(--pad);right:var(--pad);bottom:30px;
+    display:flex;justify-content:space-between;align-items:center;
+    font-family:'JetBrains Mono',monospace;font-size:13px;letter-spacing:.08em;}
+  .foot .fb{font-weight:700;color:var(--green)} .dark .foot .fb{color:var(--green-br)}
+  .foot .fc{color:var(--ink-mut)} .dark .foot .fc{color:var(--paper-mut)}
+  .foot .fp{color:var(--ink-mut)} .dark .foot .fp{color:var(--paper-mut)}
+
+  /* stat row */
+  .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:46px;margin-top:8px}
+  .stats.bordered{border-top:1px solid var(--cream-border);padding-top:30px}
+  .dark .stats.bordered{border-top:1px solid var(--dark-border)}
+  .stat .n{font-family:'Archivo';font-weight:800;font-size:58px;letter-spacing:-.02em;line-height:1}
+  .stat .n .u{font-size:21px;color:var(--ink-mut);font-weight:700;margin-left:6px}
+  .dark .stat .n .u{color:var(--paper-mut)}
+  .stat p{margin-top:14px;font-size:16.5px;line-height:1.45;color:var(--ink-mut);max-width:330px}
+  .dark .stat p{color:var(--paper-mut)}
+
+  /* cards */
+  .cards{display:grid;grid-template-columns:repeat(3,1fr);gap:22px;margin-top:6px}
+  .card{background:var(--cream-card);border:1px solid var(--cream-border);border-radius:16px;padding:30px 28px;}
+  .card.invert{background:var(--dark);color:var(--paper);border-color:var(--dark)}
+  .dark .card{background:var(--dark-card);border-color:var(--dark-border)}
+  .card .idx{font-family:'JetBrains Mono';font-size:15px;color:var(--ink-mut);letter-spacing:.1em}
+  .card.invert .idx{color:var(--green-br)}
+  .dark .card .idx{color:var(--paper-mut)}
+  .card h3{font-family:'Archivo';font-weight:800;font-size:25px;margin-top:14px;letter-spacing:-.01em}
+  .card.invert h3{color:#fff}
+  .card p{margin-top:12px;font-size:16.5px;line-height:1.5;color:var(--ink-mut)}
+  .card.invert p{color:var(--paper-mut)}
+  .dark .card p{color:var(--paper-mut)}
+  .card .codeline{font-family:'JetBrains Mono';font-size:17px;color:var(--green-soft);margin-top:16px;font-weight:500}
+
+  /* 3-col text columns */
+  .cols{display:grid;grid-template-columns:repeat(3,1fr);gap:0;margin-top:4px}
+  .cols.b{border-top:1px solid var(--dark-border);padding-top:34px}
+  .light .cols.b{border-top:1px solid var(--cream-border)}
+  .col{padding:0 30px;border-left:1px solid var(--dark-border)}
+  .light .col{border-left:1px solid var(--cream-border)}
+  .col:first-child{padding-left:0;border-left:none}
+  .col .lab{font-family:'JetBrains Mono';font-size:14px;letter-spacing:.16em;text-transform:uppercase;color:var(--green-br);font-weight:500}
+  .light .col .lab{color:var(--green)}
+  .col h4{font-family:'Archivo';font-weight:800;font-size:21px;margin-top:14px;line-height:1.12}
+  .col p{margin-top:12px;font-size:16px;line-height:1.5;color:var(--paper-mut)}
+  .light .col p{color:var(--ink-mut)}
+
+  /* note line under content */
+  .note{margin-top:30px;font-size:21px;line-height:1.45;font-weight:500}
+  .note .g{color:var(--green)} .dark .note .g{color:var(--green-br)}
+
+  /* pipeline chips */
+  .pipe{display:flex;align-items:stretch;gap:0;margin-top:8px;flex-wrap:wrap}
+  .chip{background:var(--dark-card);border:1px solid var(--dark-border);border-radius:12px;padding:18px 20px;min-width:150px;flex:1}
+  .light .chip{background:var(--cream-card);border-color:var(--cream-border)}
+  .chip .ci{font-family:'JetBrains Mono';font-size:14px;color:var(--green-br);letter-spacing:.1em}
+  .light .chip .ci{color:var(--green)}
+  .chip h5{font-family:'Archivo';font-weight:700;font-size:18px;margin-top:8px;line-height:1.1}
+  .arrow{display:flex;align-items:center;color:var(--paper-mut);font-size:20px;padding:0 6px}
+  .light .arrow{color:var(--ink-mut)}
+
+  /* big right rail stat block */
+  .twocol{display:grid;grid-template-columns:1.05fr .95fr;gap:54px;margin-top:6px;align-items:start}
+  .ledger .row{display:flex;justify-content:space-between;align-items:baseline;
+    font-family:'JetBrains Mono';font-size:20px;padding:16px 0;border-bottom:1px solid var(--dark-border)}
+  .light .ledger .row{border-bottom:1px solid var(--cream-border)}
+  .ledger .row .k{color:var(--paper-mut);font-family:'Inter';font-size:18px}
+  .light .ledger .row .k{color:var(--ink-mut)}
+  .ledger .row.win .v{color:var(--green-br)} .light .ledger .row.win .v{color:var(--green)}
+  .ledger .row b{font-weight:700}
+  .pill-note{margin-top:18px;background:rgba(47,168,106,.12);border:1px solid var(--dark-border);
+    border-radius:10px;padding:14px 18px;font-size:17px;color:var(--green-br)}
+  .light .pill-note{background:rgba(31,122,79,.08);border-color:var(--cream-border);color:var(--green)}
+  .hero-n{font-family:'Archivo';font-weight:800;font-size:80px;letter-spacing:-.02em;line-height:1}
+  .hero-sub{font-size:17px;color:var(--paper-mut);margin-top:10px;line-height:1.4}
+  .light .hero-sub{color:var(--ink-mut)}
+
+  /* pill row (title) */
+  .pillrow{display:flex;align-items:center;gap:14px;font-family:'JetBrains Mono';font-size:17px}
+  .pill{display:inline-flex;align-items:center;gap:9px;border:1px solid var(--dark-border);
+    border-radius:999px;padding:9px 18px;font-weight:500}
+  .dot{width:9px;height:9px;border-radius:50%}
+  .dot.a{background:var(--amber-br)} .dot.g{background:var(--green-br)}
+  .pillrow .ph{color:var(--paper-mut)}
+
+  /* quote */
+  .quote{font-family:'Archivo';font-weight:800;font-size:30px;line-height:1.22;letter-spacing:-.01em;margin-top:30px}
+  .quote .g{color:var(--green)} .dark .quote .g{color:var(--green-br)}
+
+  /* appendix divider slide */
+  .center{align-items:flex-start;justify-content:center}
+  .apx-num{font-family:'JetBrains Mono';font-size:15px;letter-spacing:.2em;color:var(--green-br)}
+
+  /* 2x2 grid (rationale / advantage) */
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:0;margin-top:8px;
+    border-top:1px solid var(--cream-border)}
+  .dark .grid2{border-top:1px solid var(--dark-border)}
+  .g2{padding:26px 34px;border-bottom:1px solid var(--cream-border)}
+  .dark .g2{border-bottom:1px solid var(--dark-border)}
+  .g2:nth-child(odd){padding-left:0}
+  .g2:nth-child(even){border-left:1px solid var(--cream-border)}
+  .dark .g2:nth-child(even){border-left:1px solid var(--dark-border)}
+  .g2:nth-child(3),.g2:nth-child(4){border-bottom:none}
+  .g2 h4{font-family:'Archivo';font-weight:800;font-size:20px}
+  .g2 p{margin-top:10px;font-size:15.5px;line-height:1.5;color:var(--ink-mut)}
+  .dark .g2 p{color:var(--paper-mut)}
+
+  /* precedent diagram */
+  .precedent{display:grid;grid-template-columns:1fr 1fr;gap:54px;align-items:center;margin-top:18px}
+  .diagram{background:var(--cream-card);border:1px solid var(--cream-border);border-radius:18px;
+    padding:48px 30px;display:flex;align-items:center;justify-content:center;gap:26px}
+  .diagram .node{font-family:'Archivo';font-weight:800;font-size:34px;text-align:center}
+  .diagram .node small{display:block;font-family:'JetBrains Mono';font-size:14px;font-weight:500;margin-top:8px}
+  .diagram .node.mx small{color:var(--amber)} .diagram .node.us small{color:var(--green)}
+  .diagram .conn{text-align:center;color:var(--green);font-size:26px}
+  .diagram .conn small{display:block;font-family:'JetBrains Mono';font-size:13px;color:var(--ink-mut);margin-top:4px}
+
+  /* live badge */
+  .live{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--dark-border);
+    border-radius:999px;padding:5px 14px;font-family:'JetBrains Mono';font-size:13px;letter-spacing:.12em;
+    color:var(--green-br);vertical-align:middle;margin-left:14px}
+  .live .dot{background:var(--green-br);animation:pulse 1.6s infinite}
+  @keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
+
+  .arrived{font-family:'Archivo';font-weight:800;font-size:46px;color:var(--green-br);letter-spacing:-.01em}
+  .arrived small{display:block;font-family:'JetBrains Mono';font-size:14px;color:var(--paper-mut);font-weight:500;letter-spacing:.06em;text-align:right;margin-bottom:6px}
+
+  /* ---------- nav UI ---------- */
+  #hud{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);
+    display:flex;gap:14px;align-items:center;z-index:50;
+    font-family:'JetBrains Mono';font-size:13px;color:#8b938c;
+    background:rgba(13,23,18,.82);border:1px solid #243a30;border-radius:999px;padding:8px 16px;backdrop-filter:blur(6px)}
+  #hud button{background:none;border:none;color:#cfd6d0;cursor:pointer;font-size:16px;padding:0 6px}
+  #hud button:hover{color:#33b277}
+  #hud .mode{cursor:pointer;color:#8b938c}
+  #hud .mode:hover{color:#33b277}
+  .hint{position:fixed;top:16px;left:50%;transform:translateX(-50%);z-index:50;
+    font-family:'JetBrains Mono';font-size:12px;color:#5d645e;letter-spacing:.05em}
+
+  /* ---------- print / PDF ---------- */
+  @media print{
+    @page{size:1280px 720px;margin:0}
+    html,body{height:auto;display:block;background:#fff;overflow:visible}
+    #hud,.hint{display:none}
+    #stage{width:1280px;height:auto;overflow:visible;box-shadow:none;border-radius:0;transform:none!important}
+    .slide{display:flex!important;position:relative;inset:auto;width:1280px;height:720px;overflow:hidden;page-break-after:always;break-after:page}
+    .slide.dark{outline:18px solid var(--dark)}
+    .slide.light{outline:18px solid var(--cream)}
+    .slide:last-child{page-break-after:auto;break-after:auto}
+  }
+  /* print-all helper (screen) */
+  body.printmode{display:block;overflow:auto;background:#0a0a0a}
+  body.printmode #stage{width:1280px;height:auto;margin:24px auto;box-shadow:none;transform:none!important}
+  body.printmode .slide{display:flex!important;position:relative;width:1280px;height:720px;margin-bottom:24px;border-radius:6px;overflow:hidden}
+</style>
+</head>
+<body>
+<div class="hint">← →  navigate  ·  press <b>P</b> for all-slides / print view</div>
+<div id="stage">
+
+  <!-- 01 · TITLE -->
+  <section class="slide dark active glow" data-n="title">
+    <div class="topbar">
+      <div class="brand"><span class="logo">z</span>zetlar</div>
+      <div class="kicker">SwissHacks 2026 · Ripple Challenge</div>
+    </div>
+    <div class="spacer"></div>
+    <div class="eyebrow">Cross-border trade finance, on-chain</div>
+    <h1 class="title big">Get paid today on<br>a <span class="accent">90-day</span> invoice.</h1>
+    <p class="sub">Instant working capital for the Mexico–US nearshoring boom — invoice financing settled in seconds on the XRP Ledger.</p>
+    <div class="spacer"></div>
+    <div class="pillrow">
+      <span class="pill"><span class="dot a"></span>Mexico</span>
+      <span style="color:var(--paper-mut)">⟶</span>
+      <span class="pill"><span class="dot g"></span>United States</span>
+      <span class="ph">nearshoring corridor</span>
+    </div>
+  </section>
+
+  <!-- 02 · PROBLEM -->
+  <section class="slide light" data-n="problem">
+    <div class="eyebrow">01 — The problem</div>
+    <h1 class="title">The 90-day gap</h1>
+    <p class="sub">A manufacturer in Monterrey ships <b>$200k of auto parts</b> to a creditworthy US buyer — then waits up to 90 days to get paid. Her bank wants collateral she doesn't have. Mundi says she's too small.</p>
+    <div class="spacer"></div>
+    <div class="stats bordered">
+      <div class="stat"><div class="n">30–90<span class="u">days</span></div><p>of working capital trapped in transit while the supplier waits to be paid.</p></div>
+      <div class="stat"><div class="n amber">4.4%</div><p>of Mexican SMBs get any bank financing — and ~54% of credit applicants are rejected.</p></div>
+      <div class="stat"><div class="n">2–5%</div><p>FX spread skimmed on the cross-border dollar leg — usually undisclosed up front.</p></div>
+    </div>
+    <div class="foot"><span class="fb">zetlar</span><span class="fc">SwissHacks 2026 · Ripple Challenge</span><span class="fp">02 / 15</span></div>
+  </section>
+
+  <!-- 03 · WHY NOW -->
+  <section class="slide light" data-n="whynow">
+    <div class="eyebrow">02 — Why now</div>
+    <h1 class="title">Two tailwinds just collided</h1>
+    <p class="sub">Nearshoring made this the biggest trade lane on earth — and the rail to settle it just shipped.</p>
+    <div class="spacer"></div>
+    <div class="cards">
+      <div class="card"><div class="n" style="font-family:'Archivo';font-weight:800;font-size:54px;letter-spacing:-.02em">$872B</div><p>US–Mexico goods trade (2025). Mexico is now the <b>#1 US trading partner</b> — three years running.</p></div>
+      <div class="card"><div class="n amber" style="font-family:'Archivo';font-weight:800;font-size:54px;letter-spacing:-.02em">$41B</div><p>record FDI into Mexico (2025) — nearshoring relocations, the fifth straight year of growth.</p></div>
+      <div class="card invert">
+        <div class="idx">The rail just launched · Jun 2026</div>
+        <p style="margin-top:16px;font-size:17px;color:var(--paper)">Ripple + Bitso put <b>RLUSD</b> and the peso stablecoin <b>MXNB</b> on the XRPL Permissioned DEX — a regulated dollar + peso rail, purpose-built for US–Mexico settlement.</p>
+        <p class="codeline" style="color:var(--green-br)">We're the trade-finance app built to ride it.</p>
+      </div>
+    </div>
+    <div class="foot"><span class="fb">zetlar</span><span class="fc">SwissHacks 2026 · Ripple Challenge</span><span class="fp">03 / 15</span></div>
+  </section>
+
+  <!-- 04 · PRODUCT -->
+  <section class="slide light" data-n="product">
+    <div class="eyebrow">03 — The product</div>
+    <h1 class="title">Upload an invoice. Get cash in minutes.</h1>
+    <p class="sub">The exporter sends to a normal IBAN and money lands in seconds — no wallet, no token, no blockchain in sight.</p>
+    <div class="spacer"></div>
+    <div class="cards">
+      <div class="card"><div class="idx">01</div><h3>Buyer-approved</h3><p>A US buyer confirms it owes the invoice — verified, low-risk, no fraud.</p></div>
+      <div class="card invert"><div class="idx">02</div><h3>~97% advanced</h3><p>Cash lands in minutes in RLUSD — off-ramped to pesos or held as dollars.</p><div class="codeline">$194,000 → exporter</div></div>
+      <div class="card"><div class="idx">03</div><h3>Auto-repaid</h3><p>When the US buyer pays at maturity, the on-chain vault is repaid automatically.</p></div>
+    </div>
+    <div class="foot"><span class="fb">zetlar</span><span class="fc">SwissHacks 2026 · Ripple Challenge</span><span class="fp">04 / 15</span></div>
+  </section>
+
+  <!-- 05 · THE ENABLER (XRPL) -->
+  <section class="slide dark glow" data-n="enabler">
+    <div class="eyebrow">04 — The enabler</div>
+    <h1 class="title">Why it can only work on XRPL</h1>
+    <p class="sub">One rail that speaks both currencies — and verifies every invoice before a single peso moves.</p>
+    <div class="spacer"></div>
+    <div class="cols b">
+      <div class="col"><div class="lab">RLUSD + MXNB</div><h4>Both currencies, one rail</h4><p>A regulated dollar and a regulated peso on the XRPL Permissioned DEX, with native on-ledger USD↔peso FX. No other chain has both.</p></div>
+      <div class="col"><div class="lab">Seconds, not days</div><h4>Cheap & final</h4><p>Settles in 3–5 seconds for a fraction of a cent — compliance-gated to verified institutions only.</p></div>
+      <div class="col"><div class="lab">CFDI-verified</div><h4>Fraud designed out</h4><p>Every invoice checked against Mexico's SAT e-invoicing + RUG registry. Real, live, unpledged — a government-grade lookup.</p></div>
+    </div>
+    <div class="note"><b>Cheap. Final in seconds. Regulated. Verifiable.</b> <span class="mut">— the combination no other chain hits for this corridor.</span></div>
+    <div class="foot"><span class="fb">zetlar</span><span class="fc">SwissHacks 2026 · Ripple Challenge</span><span class="fp">05 / 15</span></div>
+  </section>
+
+  <!-- 06 · WHY WE WIN -->
+  <section class="slide light" data-n="wedge">
+    <div class="eyebrow">05 — Why we win</div>
+    <h1 class="title">We finance the exporters nobody else will</h1>
+    <p class="sub">Mundi, Bancomext and NAFIN all serve the established exporter. We take the segment they reject — made safely underwritable by three things that work only together.</p>
+    <div class="spacer"></div>
+    <div class="cards">
+      <div class="card"><div class="idx">01</div><h3>Buyer-anchored</h3><p>We underwrite the US buyer's credit, not the thin-file exporter's — so their lack of history stops mattering.</p></div>
+      <div class="card"><div class="idx">02</div><h3>CFDI-verified</h3><p>Fraud and double-financing become a lookup against Mexico's SAT + RUG registry.</p></div>
+      <div class="card"><div class="idx">03</div><h3>Insurance-wrapped</h3><p>Trade-credit insurance on the US buyer caps losses and makes the book DFI-fundable.</p></div>
+    </div>
+    <div class="quote">“Mundi finances the exporters a bank would almost fund. <span class="g">We finance the ones nobody funds.”</span></div>
+    <div class="foot"><span class="fb">zetlar</span><span class="fc">SwissHacks 2026 · Ripple Challenge</span><span class="fp">06 / 15</span></div>
+  </section>
+
+  <!-- 07 · FEASIBLE & VIABLE -->
+  <section class="slide dark glow" data-n="proof">
+    <div class="eyebrow">06 — Feasible &amp; viable</div>
+    <h1 class="title">Live on Devnet <span class="live"><span class="dot"></span>LIVE · DEVNET</span></h1>
+    <p class="sub">Real on-chain transactions, built this weekend — and a fat spread on every invoice, recycled six times a year.</p>
+    <div class="spacer"></div>
+    <div class="twocol">
+      <div>
+        <div class="pipe">
+          <div class="chip"><div class="ci">01</div><h5>SAT + RUG verify</h5></div>
+          <div class="arrow">→</div>
+          <div class="chip"><div class="ci">02</div><h5>Mint MPToken</h5></div>
+          <div class="arrow">→</div>
+          <div class="chip"><div class="ci">03</div><h5>Vault advance</h5></div>
+        </div>
+        <div class="pipe" style="margin-top:14px">
+          <div class="chip"><div class="ci">04</div><h5>Escrow collateral</h5></div>
+          <div class="arrow">→</div>
+          <div class="chip"><div class="ci">05</div><h5>Buyer repays + yield</h5></div>
+        </div>
+        <p class="mut" style="margin-top:20px;font-size:16px">Settles in seconds. Every step on-ledger and auditable.</p>
+      </div>
+      <div class="ledger">
+        <div class="row"><span class="k">Invoice face value</span><b class="v">$200,000</b></div>
+        <div class="row"><span class="k">Advanced (97%)</span><b class="v">$194,000</b></div>
+        <div class="row"><span class="k">Term</span><b class="v">60 days</b></div>
+        <div class="row win"><span class="k">Discount earned (3%)</span><b class="v">$6,000</b></div>
+        <div class="pill-note"><b>≈ 18% gross annualized</b> — capital recycles ~6× a year</div>
+      </div>
+    </div>
+    <div class="note" style="margin-top:24px"><b>$872B corridor.</b> <span class="mut">$500M financed → $15M revenue is a rounding error in it.</span> <span class="g">We win when Ripple wins.</span></div>
+    <div class="foot"><span class="fb">zetlar</span><span class="fc">SwissHacks 2026 · Ripple Challenge</span><span class="fp">07 / 15</span></div>
+  </section>
+
+  <!-- 08 · VISION & ASK -->
+  <section class="slide dark glow glow-tl" data-n="vision">
+    <div class="topbar">
+      <div class="brand" style="font-size:22px"><span class="logo" style="width:34px;height:34px;font-size:20px;border-radius:9px">z</span>zetlar</div>
+      <div class="eyebrow">07 — Vision &amp; ask</div>
+    </div>
+    <h1 class="title big" style="margin-top:26px">Start with one corridor.<br>Become the rail.</h1>
+    <p class="sub">A boring, fundable beachhead first — then the cross-border trade-finance layer for the Americas.</p>
+    <div class="spacer"></div>
+    <div class="cols b">
+      <div class="col"><div class="lab" style="color:var(--green-br)">Now</div><h4>Mexico → US nearshoring receivables</h4></div>
+      <div class="col"><div class="lab" style="color:var(--paper-mut)">Next</div><h4>More corridors as new stablecoin pairs come online</h4></div>
+      <div class="col"><div class="lab" style="color:var(--amber-br)">Then</div><h4>The default rail for trade finance across the Americas</h4></div>
+    </div>
+    <div class="twocol" style="margin-top:34px;align-items:end">
+      <div class="quote" style="margin:0">Get paid today on a 90-day invoice.</div>
+      <div>
+        <div class="lab" style="font-family:'JetBrains Mono';font-size:14px;letter-spacing:.16em;text-transform:uppercase;color:var(--green-br);text-align:right">The ask</div>
+        <p class="mut" style="margin-top:10px;font-size:17px;text-align:right;line-height:1.5">Bitso + AMINA as rail partners · XRPL Grant · design-partner exporters via INA. <b style="color:var(--paper)">We win when Ripple wins.</b></p>
+      </div>
+    </div>
+    <div class="foot"><span class="fb">zetlar</span><span class="fc">SwissHacks 2026 · Ripple Challenge</span><span class="fp">08 / 15</span></div>
+  </section>
+
+  <!-- ===================== APPENDIX ===================== -->
+
+  <!-- 09 · APPENDIX DIVIDER -->
+  <section class="slide dark center glow glow-tl" data-n="appendix">
+    <div class="spacer"></div>
+    <div class="apx-num">Appendix · Q&amp;A ammunition</div>
+    <h1 class="title big" style="margin-top:18px">The 4-minute defense</h1>
+    <p class="sub">Everything a judge probes — mechanism, verification, precedent, competition, structure, risk, and strategy — one slide each.</p>
+    <div class="spacer"></div>
+    <p class="mut" style="font-family:'JetBrains Mono';font-size:14px;letter-spacing:.08em">A1 mechanism · A2 CFDI · A3 precedent · A4 landscape · A5 structure · A6 risks · A7 why-this-strategy</p>
+    <div class="foot"><span class="fb">zetlar</span><span class="fc">SwissHacks 2026 · Ripple Challenge</span><span class="fp">09 / 15</span></div>
+  </section>
+
+  <!-- 10 · A1 MECHANISM -->
+  <section class="slide light" data-n="a1">
+    <div class="eyebrow">A1 — The mechanism</div>
+    <h1 class="title">How it works, end to end</h1>
+    <p class="sub">One settlement asset, one ledger, every invoice verified — fully auditable on-chain.</p>
+    <div class="spacer"></div>
+    <div class="cols b">
+      <div class="col"><div class="lab">1 · Verify</div><h4>SAT + RUG + buyer confirm</h4></div>
+      <div class="col"><div class="lab">2 · Tokenize</div><h4>Mint receivable (MPToken)</h4></div>
+      <div class="col"><div class="lab">3 · Advance</div><h4>Vault pays ~97% in RLUSD</h4></div>
+    </div>
+    <div class="cols b" style="margin-top:26px">
+      <div class="col"><div class="lab">4 · Escrow</div><h4>Invoice held as collateral</h4></div>
+      <div class="col"><div class="lab">5 · Repay</div><h4>Buyer pays → vault + yield</h4></div>
+      <div class="col"></div>
+    </div>
+    <div class="note"><span class="mut">Checked against Mexico's SAT tax system and the RUG collateral registry —</span> <span class="g">fraud and double-financing, the two killers of factoring, designed out.</span></div>
+    <div class="foot"><span class="fb">zetlar</span><span class="fc">SwissHacks 2026 · Ripple Challenge</span><span class="fp">10 / 15</span></div>
+  </section>
+
+  <!-- 11 · A2 CFDI -->
+  <section class="slide light" data-n="a2">
+    <div class="eyebrow">A2 — Verification</div>
+    <h1 class="title">CFDI: government-grade fraud-proofing</h1>
+    <p class="sub">What kills small-ticket factoring isn't credit — it's fraud and double-financing. Mexico already solved verification for us.</p>
+    <div class="spacer"></div>
+    <div class="twocol">
+      <div>
+        <h3 style="font-family:'Archivo';font-weight:800;font-size:24px">Every invoice is a government record</h3>
+        <p class="mut" style="margin-top:14px;font-size:17px;line-height:1.5"><b class="accent">CFDI</b> is Mexico's mandatory e-invoicing system: every B2B invoice is digitally signed, registered with the tax authority (SAT), and carries a unique ID (UUID).</p>
+        <p style="margin-top:20px;font-size:17px;line-height:1.5;border-top:1px solid var(--cream-border);padding-top:20px">In most countries you can't cheaply prove an invoice is real. <b>In Mexico, it's a lookup.</b></p>
+      </div>
+      <div>
+        <div class="lab" style="font-family:'JetBrains Mono';font-size:14px;letter-spacing:.16em;text-transform:uppercase;color:var(--ink-mut)">One query to SAT tells us</div>
+        <div style="margin-top:18px;border-top:1px solid var(--cream-border);padding:16px 0"><b>✓ Is the invoice real and still live?</b><p class="mut" style="font-size:15.5px;margin-top:4px">Vigente vs Cancelado — caught even if cancelled after we advance.</p></div>
+        <div style="border-top:1px solid var(--cream-border);padding:16px 0"><b>✓ Is the issuer a known fraudster?</b><p class="mut" style="font-size:15.5px;margin-top:4px">The SAT EFOS blacklist flags simulated-operation issuers.</p></div>
+        <div style="border-top:1px solid var(--cream-border);padding:16px 0"><b>✓ Is it already pledged elsewhere?</b><p class="mut" style="font-size:15.5px;margin-top:4px">Cross-checked against the RUG collateral registry — no double-financing.</p></div>
+      </div>
+    </div>
+    <div class="foot"><span class="fb">zetlar</span><span class="fc">SwissHacks 2026 · Ripple Challenge</span><span class="fp">11 / 15</span></div>
+  </section>
+
+  <!-- 12 · A3 PRECEDENT -->
+  <section class="slide light" data-n="a3">
+    <div class="eyebrow">A3 — Precedent</div>
+    <h1 class="title">This already worked. In fiat.</h1>
+    <p class="sub">Our model isn't a bet on whether reverse factoring works in Mexican auto parts. It's documented.</p>
+    <div class="spacer"></div>
+    <div class="precedent">
+      <div class="diagram">
+        <div class="node mx">Inmagusa<small>MX supplier</small></div>
+        <div class="conn">⟶<small>receivables</small></div>
+        <div class="node us">Navistar<small>US buyer</small></div>
+      </div>
+      <div>
+        <p style="font-size:18px;line-height:1.55">In 2014, a fund bought <b class="accent">&gt;$1M</b> of a Mexican auto-parts supplier's receivables owed by US buyer Navistar — buyer-anchored reverse factoring, executed via PrimeRevenue.</p>
+        <p style="margin-top:20px;font-size:18px;line-height:1.5"><b>It worked on legacy rails, twelve years ago.</b><br><span class="accent" style="font-weight:700">We make it instant, cheaper, CFDI-verified, and on-chain.</span></p>
+      </div>
+    </div>
+    <div class="foot"><span class="fb">zetlar</span><span class="fc">SwissHacks 2026 · Ripple Challenge</span><span class="fp">12 / 15</span></div>
+  </section>
+
+  <!-- 13 · A4 LANDSCAPE -->
+  <section class="slide light" data-n="a4">
+    <div class="eyebrow">A4 — The landscape</div>
+    <h1 class="title">We know exactly who's out there</h1>
+    <p class="sub">A validated market with real, funded players beats a clever idea nobody wants.</p>
+    <div class="spacer"></div>
+    <div class="cards">
+      <div class="card"><h3>Mundi</h3><div class="idx amber" style="color:var(--amber)">Direct head-to-head</div><p style="margin-top:14px">Same product, fiat rails, <b>~$125M raised</b> — serves established exporters up to ~$20M/yr.</p></div>
+      <div class="card"><h3>Bancomext</h3><div class="idx">State export factoring</div><p style="margin-top:14px">Strong cover — but needs <b>3-yr history</b> + pre-qualified buyers.</p></div>
+      <div class="card"><h3>NAFIN · Cadenas</h3><div class="idx">National reverse-factoring</div><p style="margin-top:14px">The national platform — but <b>domestic and peso-only</b>, not cross-border USD.</p></div>
+    </div>
+    <div class="note"><span class="mut">All real. All serving the established exporter.</span> <span class="g">None built for the thin-file, cross-border, USD nearshoring receivable.</span></div>
+    <div class="foot"><span class="fb">zetlar</span><span class="fc">SwissHacks 2026 · Ripple Challenge</span><span class="fp">13 / 15</span></div>
+  </section>
+
+  <!-- 14 · A5 STRUCTURE -->
+  <section class="slide light" data-n="a5">
+    <div class="eyebrow">A5 — The structure</div>
+    <h1 class="title">We don't become a bank</h1>
+    <p class="sub">We're the product layer on regulated rails — origination and underwriting are ours; the licence and the rail are partners'.</p>
+    <div class="spacer"></div>
+    <div class="cards">
+      <div class="card"><h3>AMINA</h3><div class="idx">Licensed banking</div><p style="margin-top:14px">FINMA bank: holds client fiat, virtual IBANs, KYC/AML, RLUSD custody — the fiat ramp.</p></div>
+      <div class="card"><h3>Ripple + Bitso</h3><div class="idx">Rails · dollar &amp; peso</div><p style="margin-top:14px">RLUSD + MXNB on the XRPL Permissioned DEX; Ripple Payments to settle, Ripple Prime for credit.</p></div>
+      <div class="card invert"><h3 style="color:var(--green-br)">zetlar</h3><div class="idx">Origination &amp; product</div><p style="margin-top:14px">Sourcing, SAT/RUG underwriting, the app &amp; API, and on-chain reconciliation.</p></div>
+    </div>
+    <div class="note"><span class="mut">Capital comes from a facility — XRPL grants now, DFI debt next —</span> <span class="g">not customer deposits. No banking licence of our own.</span></div>
+    <div class="foot"><span class="fb">zetlar</span><span class="fc">SwissHacks 2026 · Ripple Challenge</span><span class="fp">14 / 15</span></div>
+  </section>
+
+  <!-- 15 · A6/A7 RISKS + WHY-THIS-STRATEGY (combined) -->
+  <section class="slide light" data-n="a6">
+    <div class="eyebrow">A6 — Risks &amp; rationale</div>
+    <h1 class="title">What we're not pretending</h1>
+    <p class="sub">We pressure-tested the obvious alternatives — including a bigger, "emptier" corridor. Each breaks for a concrete reason.</p>
+    <div class="spacer"></div>
+    <div class="grid2">
+      <div class="g2"><h4>The rail is still spinning up</h4><p>RLUSD + MXNB liquidity is early. We're built to ride it — and the demo runs on Devnet today.</p></div>
+      <div class="g2"><h4>Why not a bigger, emptier corridor? (e.g. China→Japan)</h4><p>No CNY/JPY stablecoin on XRPL, China's crypto ban + capital controls, and no CFDI-style verification. Empty means broken — Mexico→US has the rail, the substrate, and the tailwind.</p></div>
+      <div class="g2"><h4>Funding is the hard part</h4><p>Non-dilutive XRPL grants now; DFI warehouse debt (IDB Invest, DFC) next — capital that exists for exactly this.</p></div>
+      <div class="g2"><h4>Why not out-price / out-fund the incumbent?</h4><p>You can't beat Mundi at the game they've optimized. You beat them by entering the thin-file seam they won't profitably follow into.</p></div>
+    </div>
+    <div class="foot"><span class="fb">zetlar</span><span class="fc">SwissHacks 2026 · Ripple Challenge</span><span class="fp">15 / 15</span></div>
+  </section>
+
+</div>
+
+<div id="hud">
+  <button id="prev">‹</button>
+  <span id="count">01 / 15</span>
+  <button id="next">›</button>
+  <span class="mode" id="modeBtn">▦ all</span>
+</div>
+
+<script>
+  const slides=[...document.querySelectorAll('.slide')];
+  let i=0;
+  function fit(){
+    const s=document.getElementById('stage');
+    if(document.body.classList.contains('printmode')){s.style.transform='none';return;}
+    const sc=Math.min(window.innerWidth/1280,window.innerHeight/720);
+    s.style.transform='scale('+sc+')';
+  }
+  function show(n){
+    i=Math.max(0,Math.min(slides.length-1,n));
+    slides.forEach((s,k)=>s.classList.toggle('active',k===i));
+    document.getElementById('count').textContent=String(i+1).padStart(2,'0')+' / '+String(slides.length).padStart(2,'0');
+  }
+  document.getElementById('next').onclick=()=>show(i+1);
+  document.getElementById('prev').onclick=()=>show(i-1);
+  document.getElementById('modeBtn').onclick=togglePrint;
+  function togglePrint(){
+    document.body.classList.toggle('printmode');
+    const on=document.body.classList.contains('printmode');
+    document.getElementById('modeBtn').textContent=on?'▱ single':'▦ all';
+    if(!on){show(i);fit();}
+  }
+  window.addEventListener('keydown',e=>{
+    if(e.key==='ArrowRight'||e.key===' '||e.key==='PageDown'){show(i+1);e.preventDefault();}
+    else if(e.key==='ArrowLeft'||e.key==='PageUp'){show(i-1);}
+    else if(e.key.toLowerCase()==='p'){togglePrint();}
+    else if(e.key.toLowerCase()==='f'){document.documentElement.requestFullscreen?.();}
+  });
+  document.getElementById('stage').addEventListener('click',e=>{
+    if(document.body.classList.contains('printmode'))return;
+    const r=e.currentTarget.getBoundingClientRect();
+    (e.clientX-r.left)/r.width>0.35?show(i+1):show(i-1);
+  });
+  window.addEventListener('resize',fit);
+  fit();show(0);
+</script>
+</body>
+</html>

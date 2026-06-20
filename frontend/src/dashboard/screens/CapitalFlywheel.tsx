@@ -60,14 +60,14 @@ export function CapitalFlywheel() {
 
   // Aggregate figures: live pool when seeded, else mock.
   const seeded = !!pool?.seeded;
-  const cap = getCapital();
+  const cap = useMemo(() => getCapital(), []);
   const tvl = seeded ? Number(pool!.tvl) : cap.facility;
   const deployed = seeded ? Number(pool!.deployed) : cap.vaultDeployed;
   const util = tvl > 0 ? deployed / tvl : 0;
   const multiple = recyclingMultiple(pool ?? null, 6.1);
   const totalRecycled = seeded && pool!.total_financed ? Number(pool!.total_financed) : cap.vaultDeployed * multiple;
 
-  const feed = getSettlementFeed();
+  const feed = useMemo(() => getSettlementFeed(), []);
 
   if (poolLoading && !pool) {
     return <Panel className="grid place-items-center py-20 text-z-muted"><Loader2 className="size-5 animate-spin" /></Panel>;
@@ -110,7 +110,11 @@ export function CapitalFlywheel() {
             <div className="ml-auto flex items-center gap-2">
               <select
                 value={selectedId ?? ""}
-                onChange={(e) => { setActiveKey(null); setSelectedId(Number(e.target.value)); }}
+                onChange={(e) => {
+                  if (timer.current) { window.clearInterval(timer.current); timer.current = null; }
+                  setActiveKey(null);
+                  setSelectedId(Number(e.target.value));
+                }}
                 className="max-w-[200px] truncate rounded-lg border border-z-line bg-z-surface px-2 py-1 text-[12.5px] text-z-ink"
                 disabled={invLoading || examples.length === 0}
               >
@@ -175,10 +179,7 @@ export function CapitalFlywheel() {
               <span className="text-z-ink">{e.from} → {e.to}</span>
               <span className="flex items-center gap-3">
                 <span className="tnum text-z-muted">{num(e.amount)} {e.asset}</span>
-                <a href={explorerUrl(e.txHash)} target="_blank" rel="noreferrer"
-                  className="inline-flex items-center gap-1 font-mono text-[11px] text-z-blue hover:underline">
-                  {shortHash(e.txHash)} <ExternalLink className="size-3" />
-                </a>
+                <span className="font-mono text-[11px] text-z-muted">{shortHash(e.txHash)}</span>
               </span>
             </li>
           ))}

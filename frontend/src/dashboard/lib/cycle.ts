@@ -23,7 +23,7 @@ const numOrNull = (s: string | null | undefined): number | null =>
  *  was paid in USD (no AMM swap). `active` marks stages whose on-chain artifact
  *  actually exists for this invoice (so the UI can dim not-yet-reached stages). */
 export function buildCycleStages(inv: ApiInvoice): CycleStage[] {
-  const face = Number(inv.amount);
+  const face = numOrNull(inv.amount) ?? 0;
   const principal = numOrNull(inv.financed_amount);
   const isSettled = inv.status === "settled";
   const hasFx = !!inv.fx_tx_hash;

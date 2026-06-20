@@ -1,3 +1,4 @@
+import { useId } from "react";
 import { cn } from "@/lib/utils";
 import type { CycleStage, StageKey } from "../lib/cycle";
 
@@ -21,11 +22,12 @@ function nodePos(i: number, total: number) {
 
 export function Flywheel({ stages, activeKey, onSelect, centerTop, centerBottom }: FlywheelProps) {
   const total = stages.length;
+  const gid = useId();
 
   return (
     <svg viewBox="0 0 400 400" className="mx-auto w-full max-w-[460px]" role="img" aria-label="Capital cycle">
       <defs>
-        <radialGradient id="fw-center" cx="50%" cy="50%" r="50%">
+        <radialGradient id={`${gid}-center`} cx="50%" cy="50%" r="50%">
           <stop offset="0%" stopColor="var(--color-z-mint)" stopOpacity="0.18" />
           <stop offset="100%" stopColor="var(--color-z-mint)" stopOpacity="0" />
         </radialGradient>
@@ -41,7 +43,7 @@ export function Flywheel({ stages, activeKey, onSelect, centerTop, centerBottom 
       />
 
       {/* Center aura + recycling readout */}
-      <circle cx={CX} cy={CY} r={92} fill="url(#fw-center)" />
+      <circle cx={CX} cy={CY} r={92} fill={`url(#${gid}-center)`} />
       <text x={CX} y={CY - 6} textAnchor="middle" className="fill-[var(--color-z-ink)]"
         style={{ fontSize: 19, fontWeight: 700 }}>{centerTop}</text>
       <text x={CX} y={CY + 16} textAnchor="middle" className="fill-[var(--color-z-muted)]"

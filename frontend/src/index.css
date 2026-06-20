@@ -134,3 +134,93 @@
     @apply font-sans;
     }
 }
+
+/* ============================================================================
+   zetlar OPERATOR DASHBOARD — design system
+   Precision financial instrument: deep navy, tabular-mono money, mint signal.
+   ========================================================================== */
+@theme {
+  --color-z-base: #070f1e;
+  --color-z-surface: #0a1528;
+  --color-z-panel: #112139;
+  --color-z-panel2: #16243f;
+  --color-z-line: #1d3050;
+  --color-z-line2: #28406a;
+  --color-z-mint: #16d9a6;
+  --color-z-blue: #3da8ff;
+  --color-z-coral: #ff7a59;
+  --color-z-amber: #f5c451;
+  --color-z-ink: #c3d0e0;
+  --color-z-muted: #6e8098;
+  --font-mono: "Geist Mono", ui-monospace, SFMono-Regular, monospace;
+}
+
+body {
+  background-color: #070f1e;
+  color: #c3d0e0;
+}
+
+/* numbers read as instrument readouts */
+.tnum {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1;
+}
+
+/* atmospheric depth behind the cockpit */
+.z-mesh {
+  background:
+    radial-gradient(60% 50% at 12% 0%, rgba(22, 217, 166, 0.1), transparent 60%),
+    radial-gradient(55% 45% at 100% 8%, rgba(61, 168, 255, 0.09), transparent 60%),
+    radial-gradient(40% 40% at 50% 100%, rgba(61, 168, 255, 0.05), transparent 70%);
+}
+.z-grid {
+  background-image:
+    linear-gradient(rgba(40, 64, 106, 0.18) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(40, 64, 106, 0.18) 1px, transparent 1px);
+  background-size: 44px 44px;
+  -webkit-mask-image: radial-gradient(120% 90% at 50% 0%, #000 30%, transparent 80%);
+  mask-image: radial-gradient(120% 90% at 50% 0%, #000 30%, transparent 80%);
+}
+.z-card {
+  background: linear-gradient(180deg, rgba(22, 36, 63, 0.9), rgba(17, 33, 57, 0.78));
+  border: 1px solid rgba(40, 64, 106, 0.55);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.03) inset, 0 18px 40px -24px rgba(0, 0, 0, 0.8);
+}
+.z-glow-mint { box-shadow: 0 0 0 1px rgba(22, 217, 166, 0.4), 0 0 28px -6px rgba(22, 217, 166, 0.45); }
+.z-ring { box-shadow: 0 0 0 1px rgba(40, 64, 106, 0.7); }
+
+/* signal pass-through pulse */
+@keyframes z-pop {
+  0% { transform: scale(0.6); opacity: 0; }
+  60% { transform: scale(1.12); opacity: 1; }
+  100% { transform: scale(1); opacity: 1; }
+}
+.z-pop { animation: z-pop 0.5s cubic-bezier(0.2, 0.9, 0.3, 1.2) both; }
+
+/* the rails dissolve: fiat → hash */
+@keyframes z-dissolve-in {
+  from { opacity: 0; filter: blur(6px); transform: translateY(3px); }
+  to { opacity: 1; filter: blur(0); transform: none; }
+}
+.z-dissolve { animation: z-dissolve-in 0.42s ease both; }
+
+@keyframes z-pulse-dot {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.25; }
+}
+.z-live-dot { animation: z-pulse-dot 1.6s ease-in-out infinite; }
+
+@keyframes z-flow { to { stroke-dashoffset: -1000; } }
+.z-flow { stroke-dasharray: 6 10; animation: z-flow 22s linear infinite; }
+
+@keyframes z-rise {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: none; }
+}
+.z-rise { animation: z-rise 0.5s ease both; }
+
+/* sleek scrollbars */
+* { scrollbar-width: thin; scrollbar-color: #28406a transparent; }
+*::-webkit-scrollbar { width: 9px; height: 9px; }
+*::-webkit-scrollbar-thumb { background: #1d3050; border-radius: 9px; }
+*::-webkit-scrollbar-thumb:hover { background: #28406a; }

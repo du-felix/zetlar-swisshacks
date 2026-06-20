@@ -117,7 +117,7 @@ class KycDocument(models.Model):
     A KYC document uploaded for a Mexican exporter. `subject` is the exporter's
     XRPL wallet address (or a name key when no wallet exists). The blob lives in
     object storage — Supabase Storage in prod, local disk in dev — while Postgres
-    holds the metadata + storage key. Served back via short-lived signed URLs.
+    holds the metadata + storage key. Bucket is public; served via public URLs.
     """
 
     subject = models.CharField(max_length=128, db_index=True)

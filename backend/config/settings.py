@@ -157,10 +157,9 @@ STORAGES = {
 }
 
 # --- Uploaded document storage (Supabase Storage — S3-compatible) -------------
-# KYC documents upload here. When the S3 keys are set (prod), files go to the
-# Supabase bucket and `.url` returns a short-lived signed URL; with no keys set
-# (local dev) they fall back to disk under MEDIA_ROOT. Endpoint + region default
-# to our Supabase project; only the keys + bucket name are config/secret.
+# KYC documents upload here. The bucket is PUBLIC: uploads use the S3 keys, but
+# reads are plain public URLs (no signed-token expiry) — simplest path for the
+# demo. With no keys set (local dev) files fall back to disk under MEDIA_ROOT.
 MEDIA_URL = "/media/"
 MEDIA_ROOT = BASE_DIR / "media"
 
@@ -172,6 +171,11 @@ AWS_S3_REGION_NAME = os.getenv("AWS_S3_REGION_NAME", "eu-west-1")
 AWS_STORAGE_BUCKET_NAME = os.getenv("AWS_STORAGE_BUCKET_NAME", "kyc-docs")
 AWS_ACCESS_KEY_ID = os.getenv("AWS_ACCESS_KEY_ID", "")
 AWS_SECRET_ACCESS_KEY = os.getenv("AWS_SECRET_ACCESS_KEY", "")
+# Public read path: https://<project>.supabase.co/storage/v1/object/public/<bucket>/<key>
+AWS_S3_CUSTOM_DOMAIN = os.getenv(
+    "AWS_S3_CUSTOM_DOMAIN",
+    f"oclvfwqhzvwsxvjybmni.supabase.co/storage/v1/object/public/{AWS_STORAGE_BUCKET_NAME}",
+)
 
 if AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY:
     STORAGES["default"] = {
@@ -180,12 +184,12 @@ if AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY:
             "bucket_name": AWS_STORAGE_BUCKET_NAME,
             "endpoint_url": AWS_S3_ENDPOINT_URL,
             "region_name": AWS_S3_REGION_NAME,
-            "addressing_style": "path",   # Supabase requires path-style addressing
+            "addressing_style": "path",       # Supabase requires path-style addressing
             "signature_version": "s3v4",
             "file_overwrite": False,
-            "default_acl": None,          # bucket stays private; serve via signed URLs
-            "querystring_auth": True,     # .url() returns a presigned URL
-            "querystring_expire": 3600,   # links valid 1h
+            "default_acl": None,
+            "querystring_auth": False,        # public bucket → plain public URLs, no token
+            "custom_domain": AWS_S3_CUSTOM_DOMAIN,  # serve via Supabase public object path
         },
     }
 

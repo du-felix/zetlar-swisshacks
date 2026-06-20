@@ -35,7 +35,7 @@ class InvoiceSerializer(serializers.ModelSerializer):
 
 
 class KycDocumentSerializer(serializers.ModelSerializer):
-    """Metadata + a short-lived signed download URL (presigned in prod)."""
+    """Metadata + the file's public URL."""
 
     url = serializers.SerializerMethodField()
 

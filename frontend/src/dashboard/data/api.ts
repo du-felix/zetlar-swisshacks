@@ -565,7 +565,7 @@ export interface KycDocument {
   content_type: string;
   size: number;
   uploaded_at: string;
-  url: string | null; // short-lived signed download URL
+  url: string | null; // public file URL
 }
 
 /** List uploaded KYC documents for an exporter (keyed by wallet address or name). */

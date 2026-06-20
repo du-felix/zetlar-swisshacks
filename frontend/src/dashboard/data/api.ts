@@ -324,3 +324,55 @@ export function updateAgentPolicy(
     body: JSON.stringify(body),
   });
 }
+
+export interface ConfirmationStatus {
+  status: "pending" | "partially_signed" | "confirmed" | "declined" | "expired";
+  both_signed: boolean;
+  buyer_signer_name: string;
+  buyer_signed_at: string | null;
+  bank_signer_name: string;
+  bank_signed_at: string | null;
+  credential_tx_hash: string;
+  credential_accepted: boolean;
+}
+
+export interface ConfirmDocument {
+  role: "buyer" | "bank";
+  status: string;
+  signed: { buyer: boolean; bank: boolean };
+  document: {
+    reference: string;
+    buyer_name: string;
+    seller_name: string;
+    amount: string;
+    currency: string;
+    due_date: string | null;
+    text: string;
+  };
+}
+
+export function openConfirmation(invoiceId: number) {
+  return req<{ confirmation: ConfirmationStatus; buyer_link: string; bank_link: string }>(
+    `/invoices/${invoiceId}/confirmation/`,
+    { method: "POST" },
+  );
+}
+
+export function getConfirmation(invoiceId: number) {
+  return req<{ confirmation: ConfirmationStatus }>(`/invoices/${invoiceId}/confirmation/`);
+}
+
+export function getConfirmDoc(token: string) {
+  return req<ConfirmDocument>(`/confirm/${token}/`);
+}
+
+export function signConfirmation(
+  token: string,
+  signer_name: string,
+  decision: "sign" | "decline" = "sign",
+) {
+  return req<{ role: string; status: string; signed: { buyer: boolean; bank: boolean } }>(
+    `/confirm/${token}/sign/`,
+    { method: "POST", body: JSON.stringify({ signer_name, decision }) },
+  );
+}

@@ -13,9 +13,11 @@ import { toast } from "sonner";
 
 import {
   api,
+  type AssessResult,
   type FinanceResult,
   type Invoice,
   type PoolStatus,
+  type RiskAssessment,
   type SettleResult,
 } from "@/lib/api";
 import { fmtNum, fmtUSD } from "@/lib/format";
@@ -61,6 +63,7 @@ function Stat({
 
 export default function App() {
   const [invoices, setInvoices] = useState<Invoice[]>([]);
+  const [risk, setRisk] = useState<Record<number, RiskAssessment>>({});
   const [kycVerified, setKycVerified] = useState(false);
   const [pool, setPool] = useState<PoolStatus | null>(null);
   const [loading, setLoading] = useState(true);
@@ -72,13 +75,6 @@ export default function App() {
   const [financeResults, setFinanceResults] = useState<Record<number, FinanceResult>>({});
   const [settleResults, setSettleResults] = useState<Record<number, SettleResult>>({});
 
-  const loadInvoices = useCallback(() => {
-    return api
-      .listInvoices()
-      .then(setInvoices)
-      .catch((e) => setError(e instanceof Error ? e.message : String(e)));
-  }, []);
-
   const loadPool = useCallback(() => {
     setPoolLoading(true);
     return api
@@ -88,12 +84,50 @@ export default function App() {
       .finally(() => setPoolLoading(false));
   }, []);
 
+  // Load invoices and underwrite each one. Drafts are (re)assessed so the
+  // risk-priced advance rate is synced onto the invoice the finance flow reads;
+  // financed/settled ones are read through. All best-effort — a risk failure
+  // never blocks the financing UI.
+  const loadInvoices = useCallback(async () => {
+    const list = await api.listInvoices();
+    setInvoices(list);
+    const entries = await Promise.all(
+      list.map(async (inv) => {
+        try {
+          if (inv.status === "draft") {
+            const res = await api.assessRisk(inv.id);
+            return { id: inv.id, assessment: res.assessment, rate: res.advance_rate };
+          }
+          const a = await api.getRisk(inv.id);
+          return { id: inv.id, assessment: a, rate: a.recommended_advance_rate };
+        } catch {
+          return null;
+        }
+      }),
+    );
+    const map: Record<number, RiskAssessment> = {};
+    const rates: Record<number, string> = {};
+    for (const e of entries) {
+      if (e) {
+        map[e.id] = e.assessment;
+        rates[e.id] = e.rate;
+      }
+    }
+    setRisk(map);
+    setInvoices((prev) =>
+      prev.map((inv) =>
+        rates[inv.id] && inv.status === "draft" ? { ...inv, advance_rate: rates[inv.id] } : inv,
+      ),
+    );
+  }, []);
+
   useEffect(() => {
-    Promise.all([loadInvoices(), loadPool()]).finally(() => setLoading(false));
+    Promise.all([loadInvoices(), loadPool()])
+      .catch((e) => setError(e instanceof Error ? e.message : String(e)))
+      .finally(() => setLoading(false));
   }, [loadInvoices, loadPool]);
 
-  // On-chain KYC: check the exporter (first invoice's creditor) once. Best-effort
-  // — if the call fails we simply never show the badge.
+  // On-chain KYC badge for the exporter (first invoice's creditor). Best-effort.
   const exporterAddress = invoices[0]?.creditor_address;
   useEffect(() => {
     if (!exporterAddress) return;
@@ -102,6 +136,16 @@ export default function App() {
       .then((c) => setKycVerified(c.verified))
       .catch(() => setKycVerified(false));
   }, [exporterAddress]);
+
+  function onRiskUpdated(res: AssessResult) {
+    const id = res.assessment.invoice;
+    setRisk((prev) => ({ ...prev, [id]: res.assessment }));
+    setInvoices((prev) =>
+      prev.map((inv) =>
+        inv.id === id && inv.status === "draft" ? { ...inv, advance_rate: res.advance_rate } : inv,
+      ),
+    );
+  }
 
   async function onFinance(id: number) {
     setPendingId(id);
@@ -151,10 +195,10 @@ export default function App() {
 
   const drafts = invoices.filter((i) => i.status === "draft");
   const outstanding = drafts.reduce((s, i) => s + Number(i.amount), 0);
-  const availableToday = drafts.reduce(
-    (s, i) => s + Number(i.amount) * Number(i.advance_rate),
-    0,
-  );
+  const availableToday = drafts.reduce((s, i) => {
+    if (risk[i.id]?.decision === "DECLINE") return s; // ineligible — not available
+    return s + Number(i.amount) * Number(i.advance_rate);
+  }, 0);
   const fxRate = pool?.fx.mid_price ? Number(pool.fx.mid_price) : null;
 
   return (
@@ -197,7 +241,7 @@ export default function App() {
             Get paid today — in pesos or dollars
           </h1>
           <p className="text-muted-foreground">
-            Advance 95% against your US export invoices, settled on the XRP Ledger in seconds.
+            Advance against your US export invoices — risk-priced, settled on the XRP Ledger in seconds.
           </p>
         </div>
 
@@ -270,9 +314,11 @@ export default function App() {
                       invoice={inv}
                       financeResult={financeResults[inv.id]}
                       settleResult={settleResults[inv.id]}
+                      assessment={risk[inv.id]}
                       pending={pendingId === inv.id ? pendingAction : null}
                       onFinance={onFinance}
                       onSettle={onSettle}
+                      onRiskUpdated={onRiskUpdated}
                     />
                   ))
                 )}
@@ -292,7 +338,7 @@ export default function App() {
 
         <div className="flex items-center justify-center gap-2 pt-2 text-xs text-muted-foreground">
           <ShieldCheck className="size-3.5" />
-          Settlement, FX and lending on the XRP Ledger · XLS-65 vault · XLS-66 lending · AMM
+          Underwriting + settlement, FX and lending on the XRP Ledger · XLS-65 vault · XLS-66 lending · AMM
         </div>
       </main>
       <Toaster />

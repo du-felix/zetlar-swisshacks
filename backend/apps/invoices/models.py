@@ -34,6 +34,12 @@ class Invoice(models.Model):
     creditor_country = models.CharField(max_length=2, default="MX")
     amount = models.DecimalField(max_digits=20, decimal_places=2)  # face value, in `currency`
     currency = models.CharField(max_length=20, default="USD")      # invoice is denominated in USD
+
+    # CFDI fiscal identifiers (Mexico). When present, the risk engine validates the
+    # receivable against SAT's public service (vigente/cancelled/EFOS). See apps/risk.
+    cfdi_uuid = models.CharField(max_length=36, blank=True)
+    issuer_rfc = models.CharField(max_length=13, blank=True)   # emisor (seller)
+    receiver_rfc = models.CharField(max_length=13, blank=True)  # receptor (buyer)
     status = models.CharField(max_length=20, choices=Status.choices, default=Status.DRAFT)
     due_date = models.DateField(null=True, blank=True)
 

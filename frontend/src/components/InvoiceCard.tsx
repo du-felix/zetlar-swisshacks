@@ -8,11 +8,19 @@ import {
   Layers,
   Loader2,
   RefreshCw,
+  ShieldAlert,
   Zap,
 } from "lucide-react";
 
-import { type FinanceResult, type Invoice, type SettleResult } from "@/lib/api";
+import {
+  type AssessResult,
+  type FinanceResult,
+  type Invoice,
+  type RiskAssessment,
+  type SettleResult,
+} from "@/lib/api";
 import { fmtMoney, fmtMXN, fmtUSD, shortHash, shortId, txUrl } from "@/lib/format";
+import { RiskPanel } from "@/components/RiskPanel";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -98,16 +106,20 @@ export function InvoiceCard({
   invoice,
   financeResult,
   settleResult,
+  assessment,
   pending,
   onFinance,
   onSettle,
+  onRiskUpdated,
 }: {
   invoice: Invoice;
   financeResult?: FinanceResult;
   settleResult?: SettleResult;
+  assessment?: RiskAssessment;
   pending: "finance" | "settle" | null;
   onFinance: (id: number) => void;
   onSettle: (id: number) => void;
+  onRiskUpdated?: (r: AssessResult) => void;
 }) {
   const amount = Number(invoice.amount);
   const advanceRate = Number(invoice.advance_rate);
@@ -118,6 +130,7 @@ export function InvoiceCard({
   const isDraft = invoice.status === "draft";
   const isFinanced = invoice.status === "financed";
   const isSettled = invoice.status === "settled";
+  const declined = assessment?.decision === "DECLINE";
 
   const loanHash = financeResult?.loan.tx_hash || invoice.financing_tx_hash;
   const loanId = financeResult?.loan.loan_id || invoice.loan_id;
@@ -173,11 +186,20 @@ export function InvoiceCard({
           </div>
         </div>
 
-        {isDraft && (
+        {isDraft && !declined && (
           <p className="text-xs text-muted-foreground">
-            Fee {fmtUSD(amount - advanceUsd)} ({feePct.toFixed(0)}%) · the 5% holdback is released when the buyer
-            settles. Advance is drawn from the lender pool and paid in seconds.
+            Fee {fmtUSD(amount - advanceUsd)} ({feePct.toFixed(0)}%) · rate set by the risk engine · the 5% holdback
+            is released when the buyer settles. Advance is drawn from the lender pool and paid in seconds.
           </p>
+        )}
+
+        {/* Instant underwriting (XLS risk engine) — only while awaiting financing. */}
+        {isDraft && assessment && (
+          <RiskPanel
+            invoiceId={invoice.id}
+            assessment={assessment}
+            onUpdated={onRiskUpdated ?? (() => {})}
+          />
         )}
 
         {/* --- On-chain proof (financed / settled) --- */}
@@ -263,21 +285,31 @@ export function InvoiceCard({
       </CardContent>
 
       <CardFooter>
-        {isDraft && (
-          <Button
-            size="lg"
-            className="w-full sm:w-auto"
-            disabled={pending !== null}
-            onClick={() => onFinance(invoice.id)}
-          >
-            {pending === "finance" ? (
-              <Loader2 data-icon="inline-start" className="animate-spin" />
-            ) : (
-              <Zap data-icon="inline-start" />
-            )}
-            {pending === "finance" ? "Advancing on XRPL…" : "Get paid today"}
-          </Button>
-        )}
+        {isDraft &&
+          (declined ? (
+            <Button size="lg" variant="destructive" className="w-full sm:w-auto" disabled>
+              <ShieldAlert data-icon="inline-start" />
+              Not eligible for financing
+            </Button>
+          ) : (
+            <Button
+              size="lg"
+              className="w-full sm:w-auto"
+              disabled={pending !== null}
+              onClick={() => onFinance(invoice.id)}
+            >
+              {pending === "finance" ? (
+                <Loader2 data-icon="inline-start" className="animate-spin" />
+              ) : (
+                <Zap data-icon="inline-start" />
+              )}
+              {pending === "finance"
+                ? "Advancing on XRPL…"
+                : assessment?.decision === "REVIEW"
+                  ? "Approve & get paid today"
+                  : "Get paid today"}
+            </Button>
+          ))}
         {isFinanced && (
           <div className="flex w-full flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <span className="flex items-center gap-1.5 text-sm text-muted-foreground">

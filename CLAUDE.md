@@ -91,6 +91,7 @@ Postgres (optional): `docker compose up -d`, then uncomment `POSTGRES_*` in
 | `python manage.py xrpl_check` | Verify XRPL Devnet connectivity |
 | `python manage.py seed_demo --reset` | Stand up the full demo on Devnet (vault, broker, AMM, lenders, invoices) |
 | `python manage.py migrate` | Apply DB schema |
+| `python manage.py seed_risk_demo` | Score all invoices + add a REVIEW & DECLINE demo case |
 | `python manage.py createsuperuser` | Django admin login (`/admin/`) |
 | `npm run dev` / `npm run build` | Frontend dev server / type-check + build |
 
@@ -109,9 +110,14 @@ Currency codes are the 3-char self-issued tokens **`USD`** (RLUSD stand-in) and
 | GET | `/xrpl/pool/` | Live pool state: XLS-65 vault TVL/util, XLS-66 broker cover, lenders, AMM FX |
 | POST | `/xrpl/pool/deposit/` | Add a lender to the vault `{name, amount}` (USD) |
 | GET | `/xrpl/fx/?usd=N` | USD→MXN AMM quote vs. a typical bank rate |
+| GET | `/xrpl/credentials/<address>/` | On-chain KYC status (XLS-70 Credentials) |
 | CRUD | `/invoices/` | Invoice business records (DRF; `creditor_address` defaults to the exporter) |
 | POST | `/invoices/<id>/finance/` | Originate the advance: XLS-66 loan → exporter, optional USD→MXN via AMM |
 | POST | `/invoices/<id>/settle/` | Buyer pays, exporter repays the loan → principal+interest = lender yield |
+| GET | `/risk/invoices/<id>/` | Underwriting assessment (get-or-compute) |
+| POST | `/risk/invoices/<id>/assess/` | (Re)score; sets the risk-priced advance rate |
+| POST | `/risk/invoices/<id>/import-cfdi/` | Re-pull CFDI feed, validate vs SAT, rescore |
+| POST | `/risk/invoices/<id>/refresh-credit/` | Re-pull credit bureau, rescore |
 
 ## Conventions that matter (full list in docs/05)
 

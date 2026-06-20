@@ -152,6 +152,67 @@ export interface NewInvoice {
   creditor_address?: string;
 }
 
+// --- Risk engine -------------------------------------------------------------
+export type RiskDecision = "APPROVE" | "REVIEW" | "DECLINE";
+
+export interface RiskFactor {
+  key: string;
+  label: string;
+  weight: number;
+  score: number; // 0–100 sub-score
+  contribution: number;
+  note: string;
+}
+
+export interface RiskGate {
+  label: string;
+  passed: boolean;
+}
+
+export interface RiskAssessment {
+  invoice: number;
+  invoice_reference: string;
+  invoice_status: InvoiceStatus;
+  score: string;
+  band: string;
+  decision: RiskDecision;
+  recommended_advance_rate: string;
+  default_probability: string;
+  implied_apr: string | null;
+  breakdown: RiskFactor[];
+  gates: Record<string, RiskGate>;
+  reasons: string[];
+  data_sources: Record<string, string | SatResult>;
+  inputs: Record<string, unknown>;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface SatResult {
+  estado: string | null;
+  es_cancelable: string | null;
+  estatus_cancelacion: string | null;
+  validacion_efos: string | null;
+}
+
+export interface AssessResult {
+  assessment: RiskAssessment;
+  advance_rate: string;
+  invoice_status?: string;
+  refreshed?: string;
+  cfdi_source?: string;
+  sat?: SatResult | null;
+  sat_error?: string | null;
+}
+
+export interface CfdiIdentifiers {
+  cfdi_uuid: string;
+  issuer_rfc: string;
+  receiver_rfc: string;
+}
+
+const emptyPost = { method: "POST", body: JSON.stringify({}) } satisfies RequestInit;
+
 export const api = {
   listInvoices: () => request<Invoice[]>("/invoices/"),
   createInvoice: (body: NewInvoice) =>
@@ -169,4 +230,16 @@ export const api = {
       "/xrpl/pool/deposit/",
       { method: "POST", body: JSON.stringify(body) },
     ),
+  // Risk engine — underwrites the invoice and syncs the risk-priced advance rate.
+  getRisk: (invoiceId: number) =>
+    request<RiskAssessment>(`/risk/invoices/${invoiceId}/`),
+  assessRisk: (invoiceId: number) =>
+    request<AssessResult>(`/risk/invoices/${invoiceId}/assess/`, emptyPost),
+  importCfdi: (invoiceId: number, ids?: CfdiIdentifiers) =>
+    request<AssessResult>(`/risk/invoices/${invoiceId}/import-cfdi/`, {
+      method: "POST",
+      body: JSON.stringify(ids ?? {}),
+    }),
+  refreshCredit: (invoiceId: number) =>
+    request<AssessResult>(`/risk/invoices/${invoiceId}/refresh-credit/`, emptyPost),
 };

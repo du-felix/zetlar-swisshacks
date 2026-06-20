@@ -13,13 +13,15 @@ this weekend. Read in order if you're new; jump around if you're not.
 | 06 | [XRPL Recipes](06-xrpl-recipes.md) | Copy-paste snippets: fund, pay, trust lines/RLUSD, escrow, listen, Xaman | backend + frontend devs |
 | 07 | [Security](07-security.md) | Key management, reserves, idempotency, the do-not-do list | everyone (10 min) |
 | 08 | [Challenge Brief](08-challenge-brief.md) | The **official Ripple challenge** (verbatim): pillars, rules, amendments, judging, prize, contacts | everyone (canonical) |
-| 09 | [Strategy & Ideas](09-strategy-and-ideas.md) | What the brief rewards, the RLUSD/Devnet fork, the 3 candidate directions, scoring | everyone (decision still open) |
+| 09 | [Strategy & Ideas](09-strategy-and-ideas.md) | What the brief rewards, the RLUSD/Devnet fork, the 3 candidate directions, scoring | everyone (direction chosen — see 09) |
+| 10 | [Risk Engine](10-risk-engine.md) | The underwriting scorecard, hard gates, CFDI/credit data feeds (real vs stub), API | risk + frontend devs |
+| 11 | [Demo & Pitch](11-demo-and-pitch.md) | 2-min live demo script, pitch narrative, judge FAQ, verified numbers | whoever demos |
 | — | [Demo Script](DEMO.md) | Pitch, live click-through, business model, why-XRPL, jury Q&A | whoever demos |
 | — | [Deployment](DEPLOYMENT.md) | Host it: Vercel + Railway + Supabase, env vars, seeding, troubleshooting | whoever deploys |
 
 > **Reading the case?** Start with **[08](08-challenge-brief.md)** (what Ripple
-> asked for) then **[09](09-strategy-and-ideas.md)** (what we make of it + the
-> options). The product direction is **not yet decided** — 09 holds every option.
+> asked for) then **[09](09-strategy-and-ideas.md)** (what we make of it). The
+> direction is **chosen: receivables financing on Devnet** — see 09 and [11](11-demo-and-pitch.md).
 
 ## The 30-second version
 
@@ -27,7 +29,7 @@ this weekend. Read in order if you're new; jump around if you're not.
   users, terms). Don't put business logic on-chain. → [01](01-architecture.md)
 - **Stack:** React+Vite (`xrpl.js`) / Django (`xrpl-py`) / Postgres. All three of
   our normal tools fit. → [01](01-architecture.md)
-- **Testnet only.** Free faucet money, no risk. Never wire Mainnet into a
-  hackathon build. → [07](07-security.md)
-- **Headline Ripple tech:** RLUSD (stablecoin), native Escrow, Xaman (wallet
-  UX), instant settlement vs SWIFT. → [02](02-xrpl-primer.md), [04](04-product.md)
+- **Devnet only** (XLS-65/66 lending live there). Free faucet money, no risk.
+  Never wire Mainnet into a hackathon build. → [07](07-security.md)
+- **Headline Ripple tech:** RLUSD-class stablecoin, XLS-65 vault + XLS-66 lending,
+  AMM FX, XLS-70 credentials, instant settlement vs SWIFT. → [04](04-product.md), [11](11-demo-and-pitch.md)

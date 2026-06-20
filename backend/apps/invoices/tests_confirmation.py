@@ -224,6 +224,21 @@ class EndpointTest(TestCase):
         self.assertIn(conf.bank_token, bank.link)
         self.assertNotIn(conf.bank_token, buyer.link)
 
+    def test_operator_outbox_lists_sent_emails_with_links(self):
+        self.client.post(f"/api/invoices/{self.inv.id}/confirmation/")
+        r = self.client.get("/api/invoices/confirmation-outbox/")
+        self.assertEqual(r.status_code, 200, r.content)
+        emails = r.json()["emails"]
+        self.assertEqual(len(emails), 2)
+        conf = self.inv.confirmation
+        by_role = {e["role"]: e for e in emails}
+        # Operator (super-admin) sees the actual signing links — the codes.
+        self.assertIn(conf.buyer_token, by_role["buyer"]["link"])
+        self.assertIn(conf.bank_token, by_role["bank"]["link"])
+        # And the surrounding context to act on it.
+        self.assertEqual(by_role["buyer"]["invoice_reference"], self.inv.reference)
+        self.assertFalse(by_role["buyer"]["signed"])
+
     def test_counterparty_get_is_fiat_only(self):
         self.client.post(f"/api/invoices/{self.inv.id}/confirmation/")
         conf = self.inv.confirmation

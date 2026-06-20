@@ -367,6 +367,29 @@ export function openConfirmation(invoiceId: number) {
   }>(`/invoices/${invoiceId}/confirmation/`, { method: "POST" });
 }
 
+// Operator-only outbox: every signing e-mail sent to a counterparty, WITH the
+// signing link. The super-admin holds all the codes here.
+export interface OutboxEmail {
+  id: number;
+  role: "buyer" | "bank";
+  to_name: string;
+  to_email: string;
+  subject: string;
+  link: string;
+  sent_at: string;
+  invoice_reference: string;
+  buyer_name: string;
+  seller_name: string;
+  amount: string;
+  currency: string;
+  confirmation_status: ConfirmationStatus["status"];
+  signed: boolean;
+}
+
+export function listConfirmationOutbox() {
+  return req<{ emails: OutboxEmail[] }>(`/invoices/confirmation-outbox/`);
+}
+
 export function getConfirmation(invoiceId: number) {
   return req<{ confirmation: ConfirmationStatus }>(`/invoices/${invoiceId}/confirmation/`);
 }

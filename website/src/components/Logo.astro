@@ -1,7 +1,9 @@
 ---
-// Wordmark "zetlar" (lowercase) + lightning bolt in a mint circle.
+// Zetlar mark — the brace-flanked "Z" in an ink app-icon tile + the
+// "{ zetlar }" wordmark. Matches the dashboard brand (Brand.tsx). The tile is
+// self-contained (carries its own ink background) so it reads on light or dark.
 interface Props {
-  variant?: 'light' | 'dark'; // text colour: dark = navy text (light bg), light = white text (dark bg)
+  variant?: 'light' | 'dark'; // wordmark text colour: light = white (dark bg), dark = ink (light bg)
   class?: string;
 }
 const { variant = 'dark', class: cls = '' } = Astro.props;
@@ -9,18 +11,22 @@ const textColor = variant === 'light' ? 'text-white' : 'text-ink';
 ---
 
 <span class={`inline-flex items-center gap-2.5 ${cls}`} aria-label="Zetlar">
-  <span
-    class="grid h-8 w-8 place-items-center rounded-full bg-mint shadow-[0_4px_12px_-4px_rgba(11,195,154,0.6)]"
-    aria-hidden="true"
-  >
-    <svg width="15" height="15" viewBox="0 0 24 24" fill="none">
-      <path
-        d="M13.5 2 5 13.2h5.2L9.4 22 19 9.6h-5.3L15.4 2z"
-        fill="#0A1A2F"
-        stroke="#0A1A2F"
-        stroke-width="0.5"
-        stroke-linejoin="round"></path>
-    </svg>
+  <svg class="h-8 w-8" viewBox="0 0 360 360" aria-hidden="true">
+    <rect x="6" y="6" width="348" height="348" rx="82" fill="#0C0E0B" stroke="#23271F" stroke-width="2" />
+    <g
+      transform="translate(32,98) scale(0.82)"
+      fill="none"
+      stroke="#F3F0E8"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+    >
+      <path d="M70 30 C52 30 54 48 54 64 C54 86 44 92 30 100 C44 108 54 114 54 136 C54 152 52 170 70 170" stroke-width="12" />
+      <path d="M290 30 C308 30 306 48 306 64 C306 86 316 92 330 100 C316 108 306 114 306 136 C306 152 308 170 290 170" stroke-width="12" />
+      <path d="M118 58 H238 L118 142 H238" stroke-width="18" />
+    </g>
+    <path transform="translate(32,98) scale(0.82)" d="M112 100 H244" stroke="#0C0E0B" stroke-width="13" fill="none" />
+  </svg>
+  <span class={`text-[1.35rem] font-semibold lowercase tracking-tight ${textColor}`}>
+    <span class="font-bold text-mint">{'{'}</span>zetlar<span class="font-bold text-mint">{'}'}</span>
   </span>
-  <span class={`text-[1.35rem] font-semibold tracking-tight ${textColor}`}>zetlar</span>
 </span>

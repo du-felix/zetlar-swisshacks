@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { CreditCard, FileText, Home as HomeIcon, LogOut, Plug, ShieldCheck } from "lucide-react";
+import { Bell, CreditCard, FileText, Home as HomeIcon, LogOut, Plug, ShieldCheck } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { BoltMark, Wordmark } from "../dashboard/components/Brand";
 import { getTenant } from "../dashboard/data/mock";
@@ -10,6 +10,7 @@ import { InvoiceDetail } from "./screens/InvoiceDetail";
 import { Payments } from "./screens/Payments";
 import { Connections } from "./screens/Connections";
 import { Verification } from "./screens/Verification";
+import { useTenantTasks } from "./lib/tasks";
 
 export type TenantRoute = "home" | "invoices" | "invoiceDetail" | "payments" | "connections" | "verification";
 
@@ -42,6 +43,7 @@ function Shell({ tenantId, impersonating, onExitImpersonation, onLogout }: Props
   const [route, setRoute] = useState<TenantRoute>("home");
   const [detailId, setDetailId] = useState<string | undefined>();
   const tenant = getTenant(tenantId)!;
+  const { tasks } = useTenantTasks(tenantId, tenant.name);
 
   const go = (r: TenantRoute, opts?: { invoiceId?: string }) => {
     if (opts?.invoiceId) setDetailId(opts.invoiceId);
@@ -69,38 +71,47 @@ function Shell({ tenantId, impersonating, onExitImpersonation, onLogout }: Props
       )}
 
       <div className="flex">
-        {/* icon rail — navy, private-bank, pinned to the left edge */}
-        <aside className="sticky top-0 hidden h-screen w-[68px] shrink-0 flex-col items-center border-r border-bank-line bg-bank-navy py-5 md:flex">
-          <BoltMark variant="blue" className="size-9" />
-          <nav className="mt-8 flex flex-1 flex-col items-center gap-1.5">
-            {NAV.map((n) => {
-              const active = route === n.key;
-              const Icon = n.icon;
-              return (
-                <button
-                  key={n.key}
-                  onClick={() => go(n.key)}
-                  aria-label={n.label}
-                  className={cn(
-                    "group relative grid size-11 place-items-center rounded-lg transition-colors",
-                    active ? "bg-white/[0.1] text-white" : "text-white/55 hover:bg-white/[0.06] hover:text-white",
-                  )}
-                >
-                  {active && <span className="absolute left-0 top-1/2 h-5 w-[2.5px] -translate-y-1/2 rounded-r-full bg-bank-bronze" />}
-                  <Icon className="size-[19px]" strokeWidth={1.8} />
-                  <span className="pointer-events-none absolute left-[118%] z-30 whitespace-nowrap rounded-md bg-bank-navy px-2 py-1 text-[12px] font-medium text-white opacity-0 shadow-lg ring-1 ring-white/10 transition-opacity group-hover:opacity-100">
-                    {n.label}
-                  </span>
-                </button>
-              );
-            })}
-          </nav>
-          <button onClick={onLogout} aria-label={t.common.logout} className="group relative grid size-11 place-items-center rounded-lg text-white/55 transition-colors hover:bg-white/[0.06] hover:text-white">
-            <LogOut className="size-[19px]" />
-            <span className="pointer-events-none absolute left-[118%] z-30 whitespace-nowrap rounded-md bg-bank-navy px-2 py-1 text-[12px] font-medium text-white opacity-0 shadow-lg ring-1 ring-white/10 transition-opacity group-hover:opacity-100">
-              {t.common.logout}
-            </span>
-          </button>
+        {/* icon rail — hover-expands like the operator desk (68px → 238px) */}
+        <aside className="group/sb sticky top-0 z-40 hidden h-screen w-[68px] shrink-0 md:block">
+          <div className="absolute inset-y-0 left-0 flex w-[68px] flex-col overflow-hidden border-r border-bank-line bg-bank-navy py-5 text-white transition-[width] duration-200 ease-out group-hover/sb:w-[238px] group-hover/sb:shadow-2xl">
+            {/* one logo per state: { Z } mark collapsed, { zetlar } wordmark expanded */}
+            <div className="flex items-center pl-[18px] pr-3">
+              <BoltMark variant="blue" className="size-9 shrink-0 group-hover/sb:hidden" />
+              <Wordmark tone="light" className="hidden whitespace-nowrap text-[20px] group-hover/sb:inline-flex" />
+            </div>
+
+            <nav className="mt-8 flex flex-1 flex-col gap-1 px-3">
+              {NAV.map((n) => {
+                const active = route === n.key;
+                const Icon = n.icon;
+                return (
+                  <button
+                    key={n.key}
+                    onClick={() => go(n.key)}
+                    aria-label={n.label}
+                    title={n.label}
+                    className={cn(
+                      "relative flex items-center gap-3 rounded-lg py-2.5 pl-[11px] pr-3 text-left transition-colors",
+                      active ? "bg-white/[0.1] text-white" : "text-white/55 hover:bg-white/[0.06] hover:text-white",
+                    )}
+                  >
+                    {active && <span className="absolute left-0 top-1/2 h-5 w-[2.5px] -translate-y-1/2 rounded-r-full bg-bank-bronze" />}
+                    <Icon className={cn("size-[19px] shrink-0", active ? "text-bank-bronze" : "text-current")} strokeWidth={1.8} />
+                    <span className="whitespace-nowrap text-[13.5px] font-medium opacity-0 transition-opacity duration-150 group-hover/sb:opacity-100">
+                      {n.label}
+                    </span>
+                  </button>
+                );
+              })}
+            </nav>
+
+            <button onClick={onLogout} aria-label={t.common.logout} className="mx-3 flex items-center gap-3 rounded-lg py-2.5 pl-[11px] pr-3 text-left text-white/55 transition-colors hover:bg-white/[0.06] hover:text-white">
+              <LogOut className="size-[19px] shrink-0" />
+              <span className="whitespace-nowrap text-[13.5px] font-medium opacity-0 transition-opacity duration-150 group-hover/sb:opacity-100">
+                {t.common.logout}
+              </span>
+            </button>
+          </div>
         </aside>
 
         {/* main */}
@@ -114,6 +125,12 @@ function Shell({ tenantId, impersonating, onExitImpersonation, onLogout }: Props
               <div className="text-[12px] text-bank-muted">{t.status[tenant.status]} · {tenant.city} · RFC {tenant.rfc}</div>
             </div>
             <div className="flex flex-1 items-center justify-end gap-2">
+              <button onClick={() => go("home")} aria-label="Pendientes" className="relative grid size-9 place-items-center rounded-full text-bank-muted transition-colors hover:bg-bank-soft hover:text-bank-ink">
+                <Bell className="size-[18px]" />
+                {tasks.length > 0 && (
+                  <span className="absolute right-1 top-1 grid min-w-[15px] place-items-center rounded-full bg-bank-bronze px-1 text-[9px] font-bold leading-[15px] text-white">{tasks.length}</span>
+                )}
+              </button>
               <LangToggle />
               <span className="grid size-9 place-items-center rounded-full bg-bank-soft text-[12px] font-semibold text-bank-ink2">
                 {tenant.name.slice(0, 2).toUpperCase()}

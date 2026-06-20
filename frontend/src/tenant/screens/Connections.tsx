@@ -3,7 +3,7 @@ import {
   Banknote, Check, FileText, Landmark, Loader2, Lock, Plug, RefreshCw, ShieldCheck, X,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { BankButton, BankCard, SectionLabel } from "../components/bank";
+import { BankButton, BankCard, Modal, SectionLabel } from "../components/bank";
 import { getTenant } from "../../dashboard/data/mock";
 import {
   connectConnection, disconnectConnection, getBankAccounts, getBelvoWidgetToken,
@@ -263,7 +263,7 @@ function ConnectModal({
   }
 
   return (
-    <div className="fixed inset-0 z-50 grid place-items-center bg-bank-ink/40 p-4 backdrop-blur-sm">
+    <Modal onClose={onClose}>
       <div className="w-full max-w-md rounded-xl border border-bank-line bg-bank-surface p-6 shadow-xl">
         <div className="flex items-start justify-between">
           <div>
@@ -319,7 +319,7 @@ function ConnectModal({
           </form>
         )}
       </div>
-    </div>
+    </Modal>
   );
 }
 

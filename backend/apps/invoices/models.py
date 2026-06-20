@@ -267,3 +267,29 @@ class ConfirmationEmail(models.Model):
 
     def __str__(self) -> str:
         return f"Email({self.role} → {self.to_email})"
+
+
+class Conversion(models.Model):
+    """
+    A USD→MXN conversion of the exporter's available balance through the on-chain
+    AMM (XLS-30). Moves balance from USD-available into MXN-available at the AMM
+    rate (near-mid), beating a bank's ~3% spread.
+    """
+
+    creditor_name = models.CharField(max_length=200, db_index=True)
+    usd_amount = models.DecimalField(max_digits=20, decimal_places=2)
+    mxn_amount = models.DecimalField(max_digits=20, decimal_places=2)
+    rate = models.DecimalField(max_digits=12, decimal_places=4)   # MXN per USD applied
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def as_dict(self) -> dict:
+        return {
+            "id": self.id,
+            "usd_amount": str(self.usd_amount),
+            "mxn_amount": str(self.mxn_amount),
+            "rate": str(self.rate),
+            "created_at": self.created_at.isoformat(),
+        }

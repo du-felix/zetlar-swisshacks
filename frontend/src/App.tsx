@@ -6,12 +6,20 @@ import {
   Building2,
   Clock,
   Loader2,
+  ShieldAlert,
   ShieldCheck,
   Zap,
   type LucideIcon,
 } from "lucide-react";
-import { api, type Invoice, type FinanceResult } from "@/lib/api";
+import {
+  api,
+  type Invoice,
+  type FinanceResult,
+  type RiskAssessment,
+  type AssessResult,
+} from "@/lib/api";
 import { cn } from "@/lib/utils";
+import { RiskPanel } from "@/components/RiskPanel";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -100,21 +108,28 @@ function Stat({
 function InvoiceCard({
   invoice,
   result,
+  assessment,
   pending,
   onFinance,
+  onRiskUpdated,
 }: {
   invoice: Invoice;
   result?: FinanceResult;
+  assessment?: RiskAssessment;
   pending: boolean;
   onFinance: (id: number) => void;
+  onRiskUpdated: (result: AssessResult) => void;
 }) {
   const amount = Number(invoice.amount);
-  const advance = result
-    ? Number(result.advance_amount)
-    : amount * Number(invoice.advance_rate);
+  const effectiveRate =
+    assessment && Number(assessment.recommended_advance_rate) > 0
+      ? Number(assessment.recommended_advance_rate)
+      : Number(invoice.advance_rate);
+  const advance = result ? Number(result.advance_amount) : amount * effectiveRate;
   const fee = amount - advance;
-  const feePct = (1 - Number(invoice.advance_rate)) * 100;
+  const feePct = (1 - effectiveRate) * 100;
   const isFinanced = invoice.status === "financed";
+  const declined = assessment?.decision === "DECLINE";
   const receiptHash = result?.tx_hash || invoice.financing_tx_hash;
   const dueDate = invoice.due_date
     ? new Date(invoice.due_date).toLocaleDateString("en-US", {
@@ -152,17 +167,36 @@ function InvoiceCard({
           </div>
           <div className="flex flex-col gap-1 sm:items-end">
             <span className="text-sm text-muted-foreground">
-              {isFinanced ? "You received today" : "You receive today"}
+              {isFinanced
+                ? "You received today"
+                : declined
+                  ? "Eligibility"
+                  : "You receive today"}
             </span>
-            <span className="text-2xl font-semibold tabular-nums text-success">
-              {usd(advance)}
-            </span>
+            {declined ? (
+              <span className="text-2xl font-semibold tabular-nums text-destructive">
+                Not eligible
+              </span>
+            ) : (
+              <span className="text-2xl font-semibold tabular-nums text-success">
+                {usd(advance)}
+              </span>
+            )}
           </div>
         </div>
-        <p className="text-xs text-muted-foreground">
-          Fee {usd(fee)} ({feePct.toFixed(1)}%) · instead of waiting on a
-          cross-border payment, funds settle in seconds.
-        </p>
+        {!declined && (
+          <p className="text-xs text-muted-foreground">
+            Fee {usd(fee)} ({feePct.toFixed(1)}%) · rate set by the risk engine ·
+            funds settle in seconds.
+          </p>
+        )}
+        {assessment && !isFinanced && (
+          <RiskPanel
+            invoiceId={invoice.id}
+            assessment={assessment}
+            onUpdated={onRiskUpdated}
+          />
+        )}
       </CardContent>
 
       <CardFooter>
@@ -240,6 +274,11 @@ function InvoiceCard({
               </dl>
             </div>
           </div>
+        ) : declined ? (
+          <Button size="lg" variant="destructive" className="w-full sm:w-auto" disabled>
+            <ShieldAlert data-icon="inline-start" />
+            Not eligible for financing
+          </Button>
         ) : (
           <Button
             size="lg"
@@ -252,7 +291,11 @@ function InvoiceCard({
             ) : (
               <Zap data-icon="inline-start" />
             )}
-            {pending ? "Settling on XRPL…" : "Get paid today"}
+            {pending
+              ? "Settling on XRPL…"
+              : assessment?.decision === "REVIEW"
+                ? "Approve & get paid today"
+                : "Get paid today"}
           </Button>
         )}
       </CardFooter>
@@ -266,20 +309,73 @@ export default function App() {
   const [error, setError] = useState<string | null>(null);
   const [pendingId, setPendingId] = useState<number | null>(null);
   const [results, setResults] = useState<Record<number, FinanceResult>>({});
+  const [risk, setRisk] = useState<Record<number, RiskAssessment>>({});
 
   useEffect(() => {
     let active = true;
-    api
-      .listInvoices()
-      .then((d) => active && setInvoices(d))
-      .catch((e) => active && setError(e instanceof Error ? e.message : String(e)))
-      .finally(() => {
-        if (active) setLoading(false);
-      });
+    (async () => {
+      try {
+        const list = await api.listInvoices();
+        if (!active) return;
+        setInvoices(list);
+        setLoading(false);
+
+        // Underwrite each invoice. Drafts are (re)assessed so the risk-priced
+        // advance rate is synced onto the invoice the finance flow reads.
+        const entries = await Promise.all(
+          list.map(async (inv) => {
+            try {
+              if (inv.status === "draft") {
+                const res = await api.assessRisk(inv.id);
+                return [inv.id, res.assessment, res.advance_rate] as const;
+              }
+              const a = await api.getRisk(inv.id);
+              return [inv.id, a, a.recommended_advance_rate] as const;
+            } catch {
+              return null;
+            }
+          }),
+        );
+        if (!active) return;
+        const map: Record<number, RiskAssessment> = {};
+        const rates: Record<number, string> = {};
+        for (const e of entries) {
+          if (e) {
+            map[e[0]] = e[1];
+            rates[e[0]] = e[2];
+          }
+        }
+        setRisk(map);
+        setInvoices((prev) =>
+          prev.map((inv) =>
+            rates[inv.id] && inv.status === "draft"
+              ? { ...inv, advance_rate: rates[inv.id] }
+              : inv,
+          ),
+        );
+      } catch (e) {
+        if (active) {
+          setError(e instanceof Error ? e.message : String(e));
+          setLoading(false);
+        }
+      }
+    })();
     return () => {
       active = false;
     };
   }, []);
+
+  function onRiskUpdated(res: AssessResult) {
+    const id = res.assessment.invoice;
+    setRisk((prev) => ({ ...prev, [id]: res.assessment }));
+    setInvoices((prev) =>
+      prev.map((inv) =>
+        inv.id === id && inv.status === "draft"
+          ? { ...inv, advance_rate: res.advance_rate }
+          : inv,
+      ),
+    );
+  }
 
   async function onFinance(id: number) {
     setPendingId(id);
@@ -304,10 +400,15 @@ export default function App() {
 
   const drafts = invoices.filter((i) => i.status === "draft");
   const outstanding = drafts.reduce((s, i) => s + Number(i.amount), 0);
-  const available = drafts.reduce(
-    (s, i) => s + Number(i.amount) * Number(i.advance_rate),
-    0,
-  );
+  const available = drafts.reduce((s, i) => {
+    const a = risk[i.id];
+    if (a?.decision === "DECLINE") return s; // ineligible — not available
+    const rate =
+      a && Number(a.recommended_advance_rate) > 0
+        ? Number(a.recommended_advance_rate)
+        : Number(i.advance_rate);
+    return s + Number(i.amount) * rate;
+  }, 0);
 
   return (
     <div className="min-h-svh bg-background">
@@ -397,8 +498,10 @@ export default function App() {
                 key={inv.id}
                 invoice={inv}
                 result={results[inv.id]}
+                assessment={risk[inv.id]}
                 pending={pendingId === inv.id}
                 onFinance={onFinance}
+                onRiskUpdated={onRiskUpdated}
               />
             ))
           )}

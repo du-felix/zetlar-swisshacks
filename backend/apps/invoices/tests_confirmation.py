@@ -239,6 +239,23 @@ class EndpointTest(TestCase):
         self.assertEqual(by_role["buyer"]["invoice_reference"], self.inv.reference)
         self.assertFalse(by_role["buyer"]["signed"])
 
+    def test_outbox_surfaces_signer_name_and_signed_at(self):
+        self.client.post(f"/api/invoices/{self.inv.id}/confirmation/")
+        conf = self.inv.confirmation
+        self.client.post(
+            f"/api/confirm/{conf.buyer_token}/sign/",
+            {"signer_name": "Jane Buyer", "decision": "sign"}, format="json",
+        )
+        by_role = {e["role"]: e for e in self.client.get("/api/invoices/confirmation-outbox/").json()["emails"]}
+        # The signed party shows who signed and when.
+        self.assertTrue(by_role["buyer"]["signed"])
+        self.assertEqual(by_role["buyer"]["signer_name"], "Jane Buyer")
+        self.assertIsNotNone(by_role["buyer"]["signed_at"])
+        # The party that hasn't signed exposes the fields as empty/null, not missing.
+        self.assertFalse(by_role["bank"]["signed"])
+        self.assertEqual(by_role["bank"]["signer_name"], "")
+        self.assertIsNone(by_role["bank"]["signed_at"])
+
     def test_counterparty_get_is_fiat_only(self):
         self.client.post(f"/api/invoices/{self.inv.id}/confirmation/")
         conf = self.inv.confirmation

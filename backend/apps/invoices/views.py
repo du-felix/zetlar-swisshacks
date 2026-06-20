@@ -160,6 +160,7 @@ class InvoiceViewSet(viewsets.ModelViewSet):
             conf = e.confirmation
             inv = conf.invoice
             signed_at = conf.buyer_signed_at if e.role == "buyer" else conf.bank_signed_at
+            signer_name = conf.buyer_signer_name if e.role == "buyer" else conf.bank_signer_name
             out.append({
                 "id": e.id,
                 "role": e.role,
@@ -175,6 +176,8 @@ class InvoiceViewSet(viewsets.ModelViewSet):
                 "currency": inv.currency,
                 "confirmation_status": conf.status,
                 "signed": bool(signed_at),
+                "signed_at": signed_at.isoformat() if signed_at else None,
+                "signer_name": signer_name,
             })
         return Response({"emails": out})
 

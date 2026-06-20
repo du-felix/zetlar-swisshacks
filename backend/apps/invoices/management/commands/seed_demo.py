@@ -25,7 +25,7 @@ from apps.invoices.models import Invoice
 from apps.xrpl_gateway import services
 from apps.xrpl_gateway.models import Lender, LendingPool, XrplWallet
 
-DEMO_LABELS = ["issuer", "mm", "broker", "lender1", "lender2", "exporter", "buyer"]
+DEMO_LABELS = ["issuer", "mm", "broker", "lender1", "lender2", "exporter", "buyer", "bank"]
 DEMO_REFERENCES = [
     "INV-2026-0042", "INV-2026-0043", "INV-2026-0044", "INV-2026-0045", "INV-2026-0046",
 ]
@@ -78,6 +78,7 @@ class Command(BaseCommand):
         lender2 = make_wallet("lender2")
         exporter = make_wallet("exporter")
         buyer = make_wallet("buyer")
+        bank = make_wallet("bank")   # buyer's bank — XLS-70 confirmation credential issuer
 
         # 2. Trust lines (each holder must trust the issuer before holding a token).
         w("Setting trust lines…")

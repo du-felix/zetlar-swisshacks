@@ -64,6 +64,7 @@ INSTALLED_APPS = [
     "apps.agent",
     "apps.verification",
     "apps.integrations",
+    "apps.fund",
 ]
 
 # --- Verification gate (apps.verification) -------------------------------------

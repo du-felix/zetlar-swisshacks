@@ -1,4 +1,4 @@
-import { AlertCircle, ExternalLink, Loader2, Mail, MailCheck } from "lucide-react";
+import { AlertCircle, Copy, ExternalLink, Loader2, Mail, MailCheck } from "lucide-react";
 import { Panel, Pill } from "../components/primitives";
 import { listConfirmationOutbox, type OutboxEmail } from "../data/api";
 import { useAsync } from "../data/useApi";
@@ -86,11 +86,23 @@ export function Confirmations() {
                             <span className="capitalize">{e.role}</span> · {e.to_name}
                           </div>
                           <div className="truncate font-mono text-[11.5px] text-z-muted">{e.to_email}</div>
+                          {e.signed && e.signer_name && (
+                            <div className="text-[11.5px] text-z-mint">
+                              Signed by {e.signer_name}{e.signed_at ? ` · ${dateShort(e.signed_at)}` : ""}
+                            </div>
+                          )}
                         </div>
                       </div>
                       <div className="flex items-center gap-3">
                         <Pill tone={e.signed ? "mint" : "muted"}>{e.signed ? "Signed" : "Awaiting signature"}</Pill>
                         <span className="hidden text-[11.5px] text-z-muted sm:inline">{dateShort(e.sent_at)}</span>
+                        <button
+                          onClick={() => navigator.clipboard?.writeText(e.link)}
+                          title="Copy signing link"
+                          className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[12px] font-medium text-z-muted ring-1 ring-z-line transition-colors hover:bg-black/[0.04]"
+                        >
+                          Copy link <Copy className="size-3" />
+                        </button>
                         <a
                           href={e.link}
                           target="_blank"

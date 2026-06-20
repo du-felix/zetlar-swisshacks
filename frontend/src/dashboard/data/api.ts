@@ -635,6 +635,8 @@ export interface OutboxEmail {
   currency: string;
   confirmation_status: ConfirmationStatus["status"];
   signed: boolean;
+  signed_at: string | null;
+  signer_name: string;
 }
 
 export function listConfirmationOutbox() {

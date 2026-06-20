@@ -10,15 +10,15 @@ export function Login() {
   const [password, setPassword] = useState("");
 
   return (
-    <div className="z-mesh relative min-h-screen overflow-hidden bg-z-base text-z-ink">
+    <div className="onyx-canvas relative min-h-screen overflow-hidden text-z-ink">
       <div className="z-grid pointer-events-none absolute inset-0 opacity-30" />
       <div className="relative mx-auto grid min-h-screen max-w-6xl items-center gap-12 px-6 py-10 lg:grid-cols-2">
         {/* left — pitch */}
         <div className="hidden lg:block">
           <Wordmark />
-          <h1 className="mt-10 max-w-md text-[34px] font-semibold leading-[1.1] tracking-tight text-z-ink">
+          <h1 className="mt-10 max-w-md font-serif text-[38px] font-medium leading-[1.08] tracking-tight text-z-ink">
             The receivables ledger for the{" "}
-            <span className="text-z-mint">Mexico → US</span> corridor.
+            <span className="text-z-bronze">Mexico → US</span> corridor.
           </h1>
           <p className="mt-4 max-w-md text-[15px] leading-relaxed text-z-muted">
             Buyer-anchored reverse factoring. CFDI/SAT + RUG verified. Advanced in minutes,
@@ -40,7 +40,7 @@ export function Login() {
               <Wordmark />
               <div className="mt-6" />
             </div>
-            <h2 className="text-[20px] font-semibold text-z-ink">Sign in</h2>
+            <h2 className="font-serif text-[22px] font-medium text-z-ink">Sign in</h2>
             <p className="mt-1 text-[13px] text-z-muted">Operator & tenant access</p>
 
             <form
@@ -52,7 +52,7 @@ export function Login() {
                 <input
                   type="email" value={email} onChange={(e) => setEmail(e.target.value)}
                   placeholder="you@company.mx" autoComplete="email"
-                  className="w-full rounded-xl border border-z-line/70 bg-z-base/60 px-3.5 py-2.5 text-[14px] text-z-ink placeholder:text-z-muted/70 outline-none transition-colors focus:border-z-mint/60"
+                  className="w-full rounded-xl border border-z-line/70 bg-white/60 px-3.5 py-2.5 text-[14px] text-z-ink placeholder:text-z-muted/70 outline-none transition-colors focus:border-z-bronze/70"
                 />
               </label>
               <label className="block">
@@ -60,10 +60,10 @@ export function Login() {
                 <input
                   type="password" value={password} onChange={(e) => setPassword(e.target.value)}
                   placeholder="••••••••" autoComplete="current-password"
-                  className="w-full rounded-xl border border-z-line/70 bg-z-base/60 px-3.5 py-2.5 text-[14px] text-z-ink placeholder:text-z-muted/70 outline-none transition-colors focus:border-z-mint/60"
+                  className="w-full rounded-xl border border-z-line/70 bg-white/60 px-3.5 py-2.5 text-[14px] text-z-ink placeholder:text-z-muted/70 outline-none transition-colors focus:border-z-bronze/70"
                 />
               </label>
-              <button type="submit" className="flex w-full items-center justify-center gap-2 rounded-xl bg-z-mint py-2.5 text-[14px] font-semibold text-white transition-colors hover:bg-z-mint/90">
+              <button type="submit" className="flex w-full items-center justify-center gap-2 rounded-md bg-z-navy py-2.5 text-[14px] font-semibold text-white shadow-sm transition-colors hover:bg-[#0e1437]">
                 Sign in <ArrowRight className="size-4" />
               </button>
             </form>

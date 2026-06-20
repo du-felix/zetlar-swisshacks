@@ -31,7 +31,7 @@ export function Invoices({ tenantId, go }: { tenantId: string; go: (r: TenantRou
     <div className="space-y-5">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-[22px] font-semibold text-bank-ink">{t.invoices.title}</h1>
+          <h1 className="font-serif text-[27px] font-medium tracking-tight text-bank-ink">{t.invoices.title}</h1>
           <p className="text-[14px] text-bank-muted">{t.invoices.sub}</p>
         </div>
         <BankButton onClick={() => setCreating(true)}>

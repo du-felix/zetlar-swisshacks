@@ -174,12 +174,12 @@ export function TxTable({
 }
 
 const bandColor: Record<string, string> = {
-  A: "#0e9e7a",
-  B: "#0e9e7a",
-  C: "#2563eb",
-  D: "#d4900e",
-  E: "#e0533d",
-  F: "#e0533d",
+  A: "#2f7d5d",
+  B: "#2f7d5d",
+  C: "#3a53e0",
+  D: "#9a6b15",
+  E: "#b3402f",
+  F: "#b3402f",
 };
 
 /** Risk profile roll-up across the entity's invoices (face-weighted). */
@@ -212,7 +212,7 @@ export function RiskProfile({
       ) : (
         <div className="mt-5 grid gap-6 sm:grid-cols-[auto_1fr] sm:items-center">
           <div className="justify-self-center">
-            <Donut value={Math.max(0, Math.min(1, risk.avgScore / 100))} color={bandColor[risk.band] ?? "#2563eb"}>
+            <Donut value={Math.max(0, Math.min(1, risk.avgScore / 100))} color={bandColor[risk.band] ?? "#3a53e0"}>
               <div>
                 <div className="tnum font-mono text-[26px] font-semibold text-z-ink">{risk.avgScore.toFixed(0)}</div>
                 <div className="font-mono text-[10px] uppercase tracking-[0.18em] text-z-muted">band {risk.band}</div>

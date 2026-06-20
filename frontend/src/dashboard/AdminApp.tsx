@@ -7,7 +7,6 @@ import { Sidebar } from "./components/Sidebar";
 import { Topbar } from "./components/Topbar";
 import { Overview } from "./screens/Overview";
 import { Pipeline } from "./screens/Pipeline";
-import { InvoiceDetail } from "./screens/InvoiceDetail";
 import { RiskPortfolio } from "./screens/RiskPortfolio";
 import { CapitalVault } from "./screens/CapitalVault";
 import { Tenants } from "./screens/Tenants";
@@ -27,7 +26,6 @@ export function AdminApp() {
   const { logout, viewAs } = useAuth();
   const [route, setRoute] = useState<Route>({ name: "overview" });
   const go = (name: RouteName) => setRoute({ name });
-  const openInvoice = (invoiceId: string) => setRoute({ name: "invoice", invoiceId });
   const meta = ROUTE_META[route.name];
 
   return (
@@ -61,14 +59,11 @@ export function AdminApp() {
           <main className="mx-auto w-full max-w-[1320px] flex-1 px-4 py-6 sm:px-7">
             <div key={route.name + (route.invoiceId ?? "")} className="z-rise">
               {route.name === "overview" && <Overview />}
-              {route.name === "pipeline" && <Pipeline onOpen={openInvoice} />}
+              {route.name === "pipeline" && <Pipeline />}
               {route.name === "tenants" && <Tenants onViewAs={viewAs} />}
               {route.name === "risk" && <RiskPortfolio />}
               {route.name === "capital" && <CapitalVault />}
               {route.name === "integrations" && <Integrations />}
-              {route.name === "invoice" && route.invoiceId && (
-                <InvoiceDetail invoiceId={route.invoiceId} onBack={() => go("pipeline")} />
-              )}
             </div>
           </main>
 

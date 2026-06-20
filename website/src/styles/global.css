@@ -1,0 +1,66 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/inter';
+@import '@fontsource-variable/newsreader';
+
+/* ── Brand tokens (match the pitch deck) ────────────────────────────────── */
+@theme {
+  --color-ink: #0a1a2f; /* dark hero / footer */
+  --color-ink-700: #122a45; /* raised surfaces on dark */
+  --color-ink-600: #1c3a5c; /* hairlines on dark */
+  --color-mint: #0bc39a; /* primary accent */
+  --color-mint-600: #079e7d; /* hover */
+  --color-mint-050: #eafaf5; /* tint */
+  --color-coral: #ff7a59; /* sparingly */
+  --color-light: #f4f7fa; /* light section bg */
+
+  --font-sans: 'Inter Variable', ui-sans-serif, system-ui, -apple-system,
+    'Segoe UI', Roboto, sans-serif;
+  --font-serif: 'Newsreader Variable', Georgia, 'Times New Roman', serif;
+  --font-mono: ui-monospace, 'SF Mono', 'JetBrains Mono', 'Roboto Mono', Menlo,
+    monospace;
+
+  /* tight corners + restrained elevation */
+  --radius-DEFAULT: 4px;
+  --shadow-card: 0 1px 2px rgba(10, 26, 47, 0.04);
+  --shadow-card-lg: 0 18px 40px -24px rgba(10, 26, 47, 0.5);
+}
+
+html {
+  scroll-behavior: smooth;
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  font-family: var(--font-sans);
+  font-size: 1.0625rem;
+  color: theme(--color-slate-700);
+  background: #ffffff;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+/* Editorial serif headlines; functional sans elsewhere */
+h1,
+h2 {
+  font-family: var(--font-serif);
+  font-weight: 500;
+  letter-spacing: -0.015em;
+  line-height: 1.08;
+}
+
+/* Anchored sections shouldn't hide under the sticky nav */
+:where(section[id]) {
+  scroll-margin-top: 5rem;
+}
+
+/* Reveal is intentionally a no-op — content is solid, no fade-in choreography */
+[data-reveal] {
+  opacity: 1;
+  transform: none;
+}
+
+/* Focus visibility for keyboard users */
+:where(a, button, input, summary):focus-visible {
+  outline: 2px solid var(--color-mint);
+  outline-offset: 2px;
+}

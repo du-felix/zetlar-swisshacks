@@ -1,0 +1,92 @@
+---
+import type { Content, Lang } from '../i18n/content';
+interface Props {
+  t: Content;
+  lang: Lang;
+  source?: string;
+}
+const { t, lang, source = 'hero' } = Astro.props;
+const h = t.hero;
+---
+
+<form
+  class="email-capture w-full"
+  data-source={source}
+  data-lang={lang}
+  data-msg-success={h.formSuccess}
+  data-msg-error={h.formError}
+  data-msg-invalid={h.formInvalid}
+  data-msg-loading={h.formLoading}
+  novalidate
+>
+  <div class="flex flex-col gap-2 sm:flex-row sm:items-stretch">
+    <label class="sr-only" for={`email-${source}`}>{h.formLabel}</label>
+    <input
+      id={`email-${source}`}
+      name="email"
+      type="email"
+      inputmode="email"
+      autocomplete="email"
+      required
+      placeholder={h.formPlaceholder}
+      class="ec-input w-full flex-1 rounded border border-white/25 bg-white/[0.06] px-4 py-3 text-[0.95rem] text-white placeholder:text-white/45 focus:border-mint focus:bg-white/10 focus:outline-none"
+    />
+    <button
+      type="submit"
+      class="ec-submit shrink-0 rounded bg-mint px-6 py-3 text-[0.95rem] font-semibold text-ink transition-colors hover:bg-mint-600 hover:text-white disabled:cursor-not-allowed disabled:opacity-60"
+    >
+      {h.formCta}
+    </button>
+  </div>
+  <p class="ec-message mt-3 min-h-[1.25rem] text-sm" role="status" aria-live="polite"></p>
+</form>
+
+<script>
+  function setupForms() {
+    const forms = document.querySelectorAll<HTMLFormElement>('form.email-capture');
+    const valid = (v: string) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v.trim());
+
+    forms.forEach((form) => {
+      const input = form.querySelector<HTMLInputElement>('.ec-input')!;
+      const btn = form.querySelector<HTMLButtonElement>('.ec-submit')!;
+      const msg = form.querySelector<HTMLParagraphElement>('.ec-message')!;
+      const m = form.dataset;
+      const idleLabel = btn.textContent;
+
+      const show = (text: string, tone: 'ok' | 'err') => {
+        msg.textContent = text;
+        msg.classList.remove('text-mint', 'text-coral');
+        msg.classList.add(tone === 'ok' ? 'text-mint' : 'text-coral');
+      };
+
+      form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const email = input.value.trim();
+        if (!valid(email)) {
+          show(m.msgInvalid!, 'err');
+          input.focus();
+          return;
+        }
+        btn.disabled = true;
+        btn.textContent = m.msgLoading!;
+        msg.textContent = '';
+        try {
+          const res = await fetch('/api/waitlist', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ email, lang: m.lang, source: m.source }),
+          });
+          if (!res.ok) throw new Error(String(res.status));
+          show(m.msgSuccess!.replace('{email}', email), 'ok');
+          form.reset();
+        } catch {
+          show(m.msgError!, 'err');
+        } finally {
+          btn.disabled = false;
+          btn.textContent = idleLabel;
+        }
+      });
+    });
+  }
+  setupForms();
+</script>

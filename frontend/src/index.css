@@ -134,3 +134,111 @@
     @apply font-sans;
     }
 }
+
+/* ============================================================================
+   zetlar OPERATOR DASHBOARD — design system
+   Precision financial instrument: deep navy, tabular-mono money, mint signal.
+   ========================================================================== */
+@theme {
+  /* Operator console — light, neutral, professional (Stripe / Linear light). */
+  --color-z-base: #eef2f8;
+  --color-z-surface: #ffffff;
+  --color-z-panel: #ffffff;
+  --color-z-panel2: #f4f7fc;
+  --color-z-line: #e4eaf3;
+  --color-z-line2: #d3dded;
+  --color-z-mint: #0e9e7a;
+  --color-z-blue: #2563eb;
+  --color-z-coral: #e0533d;
+  --color-z-amber: #b7791f;
+  --color-z-ink: #111c2e;
+  --color-z-muted: #5d6b82;
+  --font-mono: "Geist Mono", ui-monospace, SFMono-Regular, monospace;
+}
+
+body {
+  background-color: #eef2f8;
+  color: #111c2e;
+}
+
+/* numbers read as instrument readouts */
+.tnum {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1;
+}
+
+/* Mature, restrained surfaces — flat professional dark (Linear/Stripe), no neon glow.
+   z-mesh / z-grid kept as no-ops so existing markup stays clean. */
+.z-mesh { background: none; }
+.z-grid { background: none; }
+.z-card {
+  background: #ffffff;
+  border: 1px solid #e4eaf3;
+  box-shadow: 0 1px 2px rgba(16, 28, 46, 0.04), 0 12px 30px -22px rgba(16, 28, 46, 0.22);
+}
+.z-glow-mint { box-shadow: 0 0 0 1px rgba(14, 158, 122, 0.4); }
+.z-ring { box-shadow: inset 0 0 0 1px #e4eaf3; }
+
+/* signal pass-through pulse */
+@keyframes z-pop {
+  0% { transform: scale(0.6); opacity: 0; }
+  60% { transform: scale(1.12); opacity: 1; }
+  100% { transform: scale(1); opacity: 1; }
+}
+.z-pop { animation: z-pop 0.5s cubic-bezier(0.2, 0.9, 0.3, 1.2) both; }
+
+/* the rails dissolve: fiat → hash */
+@keyframes z-dissolve-in {
+  from { opacity: 0; filter: blur(6px); transform: translateY(3px); }
+  to { opacity: 1; filter: blur(0); transform: none; }
+}
+.z-dissolve { animation: z-dissolve-in 0.42s ease both; }
+
+@keyframes z-pulse-dot {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.25; }
+}
+.z-live-dot { animation: z-pulse-dot 1.6s ease-in-out infinite; }
+
+@keyframes z-flow { to { stroke-dashoffset: -1000; } }
+.z-flow { stroke-dasharray: 6 10; animation: z-flow 22s linear infinite; }
+
+@keyframes z-rise {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: none; }
+}
+.z-rise { animation: z-rise 0.5s ease both; }
+
+/* sleek scrollbars */
+* { scrollbar-width: thin; scrollbar-color: #cdd7e6 transparent; }
+*::-webkit-scrollbar { width: 9px; height: 9px; }
+*::-webkit-scrollbar-thumb { background: #d4deea; border-radius: 9px; }
+*::-webkit-scrollbar-thumb:hover { background: #b9c7d8; }
+
+/* ============================================================================
+   TENANT "BANK" theme — calm, light, legible. BBVA / Mercury / Wise, not crypto.
+   ========================================================================== */
+@theme {
+  --color-bank-bg: #f5f8fc;
+  --color-bank-surface: #ffffff;
+  --color-bank-soft: #f3f6fb;
+  --color-bank-line: #e7edf5;
+  --color-bank-ink: #0f1c2e;
+  --color-bank-ink2: #33425a;
+  --color-bank-muted: #647489;
+  --color-bank-mint: #0e9e7a;
+  --color-bank-mintbg: #e6f6f0;
+  --color-bank-blue: #2563eb;
+  --color-bank-bluebg: #e9effe;
+  --color-bank-amber: #b7791f;
+  --color-bank-amberbg: #fdf4e3;
+  --color-bank-danger: #dc2626;
+  --color-bank-dangerbg: #fdeaea;
+}
+
+/* light root resets dark scrollbars + selection inside the tenant app */
+.bank { color: #0f1c2e; }
+.bank ::-webkit-scrollbar-thumb { background: #d4deea; }
+.bank ::-webkit-scrollbar-thumb:hover { background: #b9c7d8; }
+.bank ::selection { background: #cdeee2; }
+.bank-shadow { box-shadow: 0 1px 2px rgba(16, 28, 46, 0.05), 0 10px 28px -20px rgba(16, 28, 46, 0.22); }

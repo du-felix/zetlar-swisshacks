@@ -1,0 +1,42 @@
+---
+import type { Content } from '../i18n/content';
+interface Props {
+  t: Content;
+}
+const { t } = Astro.props;
+const f = t.faq;
+---
+
+<section id="faq" class="border-y border-slate-200 bg-light py-20 sm:py-26">
+  <div class="mx-auto max-w-3xl px-5 sm:px-8">
+    <div data-reveal>
+      <p class="text-[0.78rem] font-bold uppercase tracking-[0.12em] text-mint-600">{f.eyebrow}</p>
+      <h2 class="mt-4 text-3xl tracking-tight text-ink sm:text-[2.5rem]">
+        {f.title}
+      </h2>
+    </div>
+
+    <div class="mt-10 divide-y divide-slate-200 overflow-hidden rounded border border-slate-200 bg-white">
+      {
+        f.items.map((item) => (
+          <details class="group" name="faq">
+            <summary
+              class="flex cursor-pointer list-none items-center justify-between gap-4 px-6 py-5 text-left font-semibold text-ink transition-colors hover:bg-light"
+            >
+              <span>{item.q}</span>
+              <span
+                class="grid h-6 w-6 shrink-0 place-items-center text-slate-500 transition-transform duration-300 group-open:rotate-45 group-open:text-mint-600"
+                aria-hidden="true"
+              >
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
+                  <path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+                </svg>
+              </span>
+            </summary>
+            <p class="max-w-[44rem] px-6 pb-6 text-[0.95rem] leading-relaxed text-slate-600">{item.a}</p>
+          </details>
+        ))
+      }
+    </div>
+  </div>
+</section>

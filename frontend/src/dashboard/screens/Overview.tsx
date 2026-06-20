@@ -1,0 +1,165 @@
+import type { ReactNode } from "react";
+import { ArrowDownLeft, ArrowUpRight, Repeat, Timer, TrendingUp } from "lucide-react";
+import { Eyebrow, Metric, Panel, Pill, ProgressBar } from "../components/primitives";
+import { AreaSpark, RecyclingLoop } from "../components/charts";
+import { getOverview, getSettlementFeed } from "../data/mock";
+import { num, timeAgo, usd } from "../lib/format";
+import { useTick } from "../lib/hooks";
+
+function Kpi({
+  label,
+  children,
+  delta,
+  deltaTone = "mint",
+}: {
+  label: string;
+  children: ReactNode;
+  delta?: string;
+  deltaTone?: "mint" | "coral";
+}) {
+  return (
+    <Panel className="flex flex-col gap-3">
+      <div className="flex items-center justify-between">
+        <Eyebrow>{label}</Eyebrow>
+        {delta && (
+          <span className={deltaTone === "mint" ? "text-z-mint" : "text-z-coral"}>
+            <span className="font-mono text-[11px]">{delta}</span>
+          </span>
+        )}
+      </div>
+      <div className="text-[26px] font-semibold leading-none text-z-ink">{children}</div>
+    </Panel>
+  );
+}
+
+export function Overview() {
+  const o = getOverview();
+  const feed = getSettlementFeed();
+  const tick = useTick(1000);
+  const util = o.capitalDeployed / o.facility;
+
+  return (
+    <div className="space-y-5">
+      {/* hero row */}
+      <div className="grid gap-5 lg:grid-cols-3">
+        <Panel className="relative overflow-hidden lg:col-span-2">
+          <div className="z-mesh pointer-events-none absolute inset-0 opacity-70" />
+          <div className="relative">
+            <div className="flex items-start justify-between">
+              <div>
+                <Eyebrow>Capital deployed</Eyebrow>
+                <div className="mt-2 flex items-end gap-3">
+                  <Metric value={o.capitalDeployed} format="usd" className="text-[44px] font-semibold leading-none text-z-ink" />
+                  <Pill tone="mint" className="mb-1">
+                    <TrendingUp className="size-3" /> +18.4% MoM
+                  </Pill>
+                </div>
+                <p className="mt-2 max-w-md text-[13px] text-z-muted">
+                  Across {o.liveAdvances} live advances. Facility {usd(o.facility, { compact: true })} ·{" "}
+                  <span className="text-z-ink">{usd(o.vaultHeadroom, { compact: true })}</span> headroom available.
+                </p>
+              </div>
+            </div>
+
+            <div className="mt-5">
+              <AreaSpark values={o.deployedSeries.map((d) => d.value)} height={64} />
+              <div className="mt-1 flex justify-between font-mono text-[10px] text-z-muted">
+                {o.deployedSeries.map((d) => (
+                  <span key={d.label}>{d.label}</span>
+                ))}
+              </div>
+            </div>
+
+            <div className="mt-5 flex items-center gap-3">
+              <span className="font-mono text-[11px] text-z-muted">Facility utilization</span>
+              <div className="flex-1">
+                <ProgressBar value={util} tone="blue" />
+              </div>
+              <span className="tnum font-mono text-[12px] text-z-blue">{(util * 100).toFixed(0)}%</span>
+            </div>
+          </div>
+        </Panel>
+
+        {/* recycling */}
+        <Panel className="flex flex-col items-center justify-center text-center">
+          <Eyebrow className="self-start">
+            <Repeat className="mr-1 inline size-3" /> Capital recycling
+          </Eyebrow>
+          <div className="my-2">
+            <RecyclingLoop turns={o.recyclingPerYear} />
+          </div>
+          <p className="text-[12.5px] text-z-muted">
+            Each dollar finances <span className="text-z-ink">{o.recyclingPerYear.toFixed(1)} invoices a year</span> —
+            deployed, repaid in ~60 days, redeployed.
+          </p>
+          <div className="mt-3 w-full rounded-xl border border-z-line/50 bg-z-base/40 px-4 py-2.5">
+            <div className="flex items-center justify-between">
+              <span className="text-[12px] text-z-muted">Repaid this month</span>
+              <span className="tnum font-mono text-[15px] font-semibold text-z-mint">{usd(o.repaidThisMonth, { compact: true })}</span>
+            </div>
+          </div>
+        </Panel>
+      </div>
+
+      {/* kpi grid */}
+      <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-4">
+        <Kpi label="Weighted avg yield" delta="net of cost of capital">
+          <Metric value={o.weightedYield} format="pct" className="text-z-mint" />
+        </Kpi>
+        <Kpi label="Expected loss (book)" delta="71% insured" deltaTone="mint">
+          <Metric value={o.expectedLoss} format="usd" />
+        </Kpi>
+        <Kpi label="Outstanding" delta={`${o.liveAdvances} advances`}>
+          <Metric value={o.outstanding} format="usd-compact" />
+        </Kpi>
+        <Kpi label="Avg time-to-cash">
+          <span className="flex items-baseline gap-1.5">
+            <Metric value={o.avgTimeToCashMins} format="num" />
+            <span className="text-[15px] text-z-muted">min</span>
+          </span>
+        </Kpi>
+      </div>
+
+      {/* corridor pulse */}
+      <Panel pad={false} className="overflow-hidden">
+        <div className="flex items-center justify-between border-b border-z-line/50 px-5 py-3.5">
+          <div className="flex items-center gap-2">
+            <span className="size-2 rounded-full bg-z-mint z-live-dot" />
+            <span className="text-[14px] font-semibold text-z-ink">Corridor pulse</span>
+            <span className="text-[12px] text-z-muted">· live RLUSD / MXNB settlement</span>
+          </div>
+          <Pill tone="blue">
+            <Timer className="size-3" /> {o.avgTimeToCashMins} min avg
+          </Pill>
+        </div>
+        <div className="divide-y divide-z-line/40">
+          {feed.map((e) => {
+            const out = e.kind === "advance" || e.kind === "fx";
+            return (
+              <div key={e.id} className="z-rise flex items-center gap-4 px-5 py-3 transition-colors hover:bg-black/[0.03]">
+                <span
+                  className={
+                    "grid size-8 shrink-0 place-items-center rounded-lg ring-1 ring-inset " +
+                    (out ? "bg-z-blue/10 text-z-blue ring-z-blue/25" : "bg-z-mint/10 text-z-mint ring-z-mint/25")
+                  }
+                >
+                  {out ? <ArrowUpRight className="size-4" /> : <ArrowDownLeft className="size-4" />}
+                </span>
+                <div className="min-w-0 flex-1">
+                  <div className="truncate text-[13.5px] text-z-ink">
+                    <span className="capitalize text-z-ink">{e.kind}</span> · {e.from} → {e.to}
+                  </div>
+                  <div className="font-mono text-[11px] text-z-muted">{timeAgo(e.secondsAgo + tick)}</div>
+                </div>
+                <div className="text-right">
+                  <div className="tnum font-mono text-[14px] font-medium text-z-ink">{num(e.amount)}</div>
+                  <div className="font-mono text-[10.5px] text-z-muted">{e.asset}</div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </Panel>
+    </div>
+  );
+}

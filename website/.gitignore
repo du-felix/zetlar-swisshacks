@@ -1,0 +1,16 @@
+# build output
+dist/
+.vercel/
+.astro/
+
+# deps
+node_modules/
+
+# env
+.env
+.env.local
+.env.*.local
+
+# logs / os
+npm-debug.log*
+.DS_Store

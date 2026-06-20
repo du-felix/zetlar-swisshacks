@@ -1,0 +1,34 @@
+---
+import Base from '../layouts/Base.astro';
+import Nav from './Nav.astro';
+import Hero from './Hero.astro';
+import Problem from './Problem.astro';
+import HowItWorks from './HowItWorks.astro';
+import Ledger from './Ledger.astro';
+import Trust from './Trust.astro';
+import Partners from './Partners.astro';
+import FAQ from './FAQ.astro';
+import Footer from './Footer.astro';
+import { content, type Lang } from '../i18n/content';
+
+interface Props {
+  lang: Lang;
+}
+const { lang } = Astro.props;
+const t = content[lang];
+const altHref = lang === 'en' ? '/es/' : '/';
+---
+
+<Base lang={lang} title={t.meta.title} description={t.meta.description} altHref={altHref}>
+  <Nav t={t} />
+  <main id="main">
+    <Hero t={t} lang={lang} />
+    <Problem t={t} />
+    <HowItWorks t={t} />
+    <Ledger t={t} />
+    <Trust t={t} />
+    <Partners t={t} />
+    <FAQ t={t} />
+  </main>
+  <Footer t={t} lang={lang} />
+</Base>

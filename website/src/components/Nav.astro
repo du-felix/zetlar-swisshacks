@@ -1,0 +1,81 @@
+---
+import Logo from './Logo.astro';
+import type { Content } from '../i18n/content';
+interface Props {
+  t: Content;
+}
+const { t } = Astro.props;
+---
+
+<header
+  id="site-nav"
+  data-at-top="true"
+  class="fixed inset-x-0 top-0 z-40 border-b border-transparent transition-colors duration-200 data-[at-top=false]:border-slate-200 data-[at-top=false]:bg-white"
+>
+  <nav class="mx-auto flex h-16 max-w-6xl items-center justify-between px-5 sm:px-8">
+    <a href="#top" class="shrink-0">
+      <Logo variant="light" class="nav-logo" />
+    </a>
+
+    <div class="hidden items-center gap-7 lg:flex">
+      {
+        t.nav.links.map((l) => (
+          <a
+            href={l.href}
+            class="nav-link text-sm font-medium text-white/75 transition-colors hover:text-white"
+          >
+            {l.label}
+          </a>
+        ))
+      }
+    </div>
+
+    <div class="flex items-center gap-3">
+      <a
+        href={t.nav.langHref}
+        class="nav-link px-1 py-1.5 text-sm font-semibold tracking-wide text-white/80 transition-colors hover:text-white"
+        aria-label={t.nav.langLabel}
+      >
+        {t.nav.langTo}
+      </a>
+      <a
+        href="https://app.zetlar.com"
+        class="nav-link px-1 py-1.5 text-sm font-semibold text-white/80 transition-colors hover:text-white"
+      >
+        {t.nav.login}
+      </a>
+      <a
+        href="#early-access"
+        class="rounded bg-mint px-4 py-2 text-sm font-semibold text-ink transition-colors hover:bg-mint-600 hover:text-white"
+      >
+        {t.nav.cta}
+      </a>
+    </div>
+  </nav>
+</header>
+
+<script>
+  // Swap the nav from transparent-on-hero to solid-on-light past the fold.
+  const nav = document.getElementById('site-nav');
+  const links = nav?.querySelectorAll<HTMLElement>('.nav-link');
+  const logoText = nav?.querySelector<HTMLElement>('.nav-logo span:last-child');
+
+  const apply = () => {
+    const solid = window.scrollY > 24;
+    if (!nav) return;
+    nav.dataset.atTop = solid ? 'false' : 'true';
+    links?.forEach((l) => {
+      l.classList.toggle('text-white/75', !solid);
+      l.classList.toggle('text-white/80', !solid);
+      l.classList.toggle('hover:text-white', !solid);
+      l.classList.toggle('text-slate-600', solid);
+      l.classList.toggle('hover:text-ink', solid);
+    });
+    if (logoText) {
+      logoText.classList.toggle('text-white', !solid);
+      logoText.classList.toggle('text-ink', solid);
+    }
+  };
+  apply();
+  window.addEventListener('scroll', apply, { passive: true });
+</script>

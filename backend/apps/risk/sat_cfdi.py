@@ -33,9 +33,23 @@ SOAP_ACTION = "http://tempuri.org/IConsultaCFDIService/Consulta"
 DEFAULT_TIMEOUT = 8  # seconds; never block the assessment on a slow SAT call
 
 
-def build_expression(issuer_rfc: str, receiver_rfc: str, total: str, uuid: str) -> str:
-    """The SAT 'expresión impresa' query string embedded in every CFDI's QR."""
-    return f"?re={issuer_rfc.strip()}&rr={receiver_rfc.strip()}&tt={total}&id={uuid.strip()}"
+def build_expression(
+    issuer_rfc: str,
+    receiver_rfc: str,
+    total: str,
+    uuid: str,
+    seal_last8: str = "",
+) -> str:
+    """
+    The SAT 'expresión impresa' query string embedded in every CFDI's QR.
+
+    ``seal_last8`` is ``fe`` — the last 8 characters of the CFDI's digital seal
+    (sello). SAT expects it for CFDI 3.3+; passing it tightens the match.
+    """
+    expr = f"?re={issuer_rfc.strip()}&rr={receiver_rfc.strip()}&tt={total}&id={uuid.strip()}"
+    if seal_last8 and seal_last8.strip():
+        expr += f"&fe={seal_last8.strip()}"
+    return expr
 
 
 def _envelope(expression: str) -> bytes:
@@ -73,6 +87,7 @@ def consulta_cfdi(
     total: str,
     uuid: str,
     *,
+    seal_last8: str = "",
     timeout: int = DEFAULT_TIMEOUT,
 ) -> dict:
     """
@@ -80,7 +95,7 @@ def consulta_cfdi(
     ``ok=True``, or ``{"ok": False, "error": ...}`` on any network/parse failure
     so callers can fall back gracefully.
     """
-    expression = build_expression(issuer_rfc, receiver_rfc, total, uuid)
+    expression = build_expression(issuer_rfc, receiver_rfc, total, uuid, seal_last8)
     request = urllib.request.Request(
         ENDPOINT,
         data=_envelope(expression),

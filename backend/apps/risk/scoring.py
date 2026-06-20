@@ -24,13 +24,16 @@ from decimal import ROUND_HALF_UP, Decimal
 
 
 # --- Tunable model constants --------------------------------------------------
-# Factor weights (must sum to 1.0). Buyer credit dominates non-recourse factoring.
+# Factor weights (must sum to 1.0). Buyer credit dominates non-recourse factoring;
+# the borrower's own on-chain track record with us is the second new pillar — a
+# proven repayer is cheaper to fund, a prior defaulter is priced worse.
 WEIGHTS = {
-    "buyer_credit": 0.35,
-    "seller": 0.25,
-    "invoice": 0.15,
-    "concentration": 0.10,
+    "buyer_credit": 0.30,
+    "seller": 0.20,
+    "invoice": 0.12,
+    "concentration": 0.08,
     "macro": 0.15,
+    "track_record": 0.15,
 }
 
 APPROVE_THRESHOLD = 70.0   # score ≥ → APPROVE
@@ -81,6 +84,16 @@ class RiskInputs:
     sector_risk: float = 0.2               # 0–1, higher = more cyclical/fragile
     tariff_exposure: float = 0.2           # 0–1, exposure to tariff/trade-policy shocks
     fx_volatility: float = 0.2             # 0–1, peso volatility over the hold period
+
+    # --- On-chain track record — 15% | source: encrypted credit history on XRPL ---
+    # The borrower's OWN history on Float, read back off the ledger (see
+    # connectors.fetch_platform_history). A clean repayment record earns a better
+    # rate; a prior default is penalised hard — that is the whole point of writing
+    # this history to a permanent shared ledger only we can fully read.
+    platform_prior_deals: int = 0          # advances we have booked for this seller
+    platform_prior_repaid: int = 0         # of those, repaid in full at maturity
+    platform_prior_defaults: int = 0       # of those, defaulted on us
+    platform_defaulted_amount: float = 0.0  # USD lost to those defaults
 
 
 @dataclass
@@ -178,6 +191,31 @@ def _score_macro(i: RiskInputs) -> FactorScore:
                        WEIGHTS["macro"] * score, note)
 
 
+def _score_track_record(i: RiskInputs) -> FactorScore:
+    """
+    The borrower's on-chain history with Float. First-timers score at a cautious
+    neutral (we have no evidence either way); proven repayers climb toward 100;
+    each prior default is a severe, deliberately rate-moving penalty.
+    """
+    settled = i.platform_prior_repaid + i.platform_prior_defaults
+    if i.platform_prior_deals == 0 and settled == 0:
+        return FactorScore(
+            "track_record", "On-chain track record", WEIGHTS["track_record"], 65.0,
+            WEIGHTS["track_record"] * 65.0, "No prior Float history — first-time borrower",
+        )
+    base = 70.0 + min(i.platform_prior_repaid, 5) * 6.0   # up to +30 for a clean record
+    penalty = i.platform_prior_defaults * 45.0            # each default is a severe hit
+    score = _clamp(base - penalty)
+    total = max(i.platform_prior_deals, settled)
+    repaid_note = f"{i.platform_prior_repaid}/{total} repaid" if total else "no settled deals"
+    if i.platform_prior_defaults:
+        note = f"{i.platform_prior_defaults} prior default(s) on Float — {repaid_note}"
+    else:
+        note = f"Clean Float track record — {repaid_note}"
+    return FactorScore("track_record", "On-chain track record", WEIGHTS["track_record"], score,
+                       WEIGHTS["track_record"] * score, note)
+
+
 def _band(score: float) -> str:
     if score >= 80:
         return "A"
@@ -222,6 +260,7 @@ def score_invoice(inputs: RiskInputs) -> RiskResult:
         _score_invoice(inputs),
         _score_concentration(inputs),
         _score_macro(inputs),
+        _score_track_record(inputs),
     ]
     score = sum(f.contribution for f in factors)
     band = _band(score)
@@ -247,6 +286,19 @@ def score_invoice(inputs: RiskInputs) -> RiskResult:
         decision = "DECLINE"
         advance = Decimal("0")
         reasons.append(f"Score {score:.0f}/100 is below the financeable floor ({REVIEW_THRESHOLD:.0f}).")
+
+    # On-chain credit memory: make the borrower's own history explicit — it is the
+    # part of the score a defaulter can't argue with, because it lives on the ledger.
+    if inputs.platform_prior_defaults > 0:
+        reasons.append(
+            f"On-chain history: {inputs.platform_prior_defaults} prior default(s) on Float "
+            f"(${inputs.platform_defaulted_amount:,.0f}) — advance rate priced down."
+        )
+    elif inputs.platform_prior_repaid > 0:
+        reasons.append(
+            f"On-chain history: {inputs.platform_prior_repaid} prior repayment(s) on Float — "
+            "proven track record rewarded."
+        )
 
     # Lowest-scoring factor, surfaced as the headline risk driver.
     if factors:

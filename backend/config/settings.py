@@ -217,3 +217,11 @@ XRPL_FX_PEG = os.getenv("XRPL_FX_PEG", "18")
 
 XRPL_EXPLORER_TX_BASE = os.getenv("XRPL_EXPLORER_TX_BASE", "https://devnet.xrpl.org/transactions/")
 XRPL_EXPLORER_ACCOUNT_BASE = os.getenv("XRPL_EXPLORER_ACCOUNT_BASE", "https://devnet.xrpl.org/accounts/")
+
+# Symmetric key that encrypts the business records we anchor on-chain — an
+# exporter's credit history, the invoice, the financing contract. The ledger
+# entry is public and permanent (anyone can prove it exists and verify its
+# integrity hash); only holders of this key can decrypt the contents. The Devnet
+# default is fine for the demo — set a real secret in the environment for
+# anything shared, and hold it in a KMS/HSM on Mainnet. See apps/xrpl_gateway/crypto.py.
+PLATFORM_DATA_KEY = os.getenv("PLATFORM_DATA_KEY", "float-devnet-platform-key-change-me")

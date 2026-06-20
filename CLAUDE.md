@@ -113,12 +113,15 @@ Currency codes are the 3-char self-issued tokens **`USD`** (RLUSD stand-in) and
 | GET | `/xrpl/fx/?usd=N` | USD→MXN AMM quote vs. a typical bank rate |
 | GET | `/xrpl/credentials/<address>/` | On-chain KYC status (XLS-70 Credentials) |
 | CRUD | `/invoices/` | Invoice business records (DRF; `creditor_address` defaults to the exporter) |
-| POST | `/invoices/<id>/finance/` | Originate the advance: XLS-66 loan → exporter, optional USD→MXN via AMM |
-| POST | `/invoices/<id>/settle/` | Buyer pays, exporter repays the loan → principal+interest = lender yield |
+| POST | `/invoices/<id>/finance/` | Originate the advance: XLS-66 loan → exporter, optional USD→MXN via AMM; also anchors the invoice + contract + a FINANCED credit event on-chain |
+| POST | `/invoices/<id>/settle/` | Buyer pays, exporter repays the loan → principal+interest = lender yield; records a REPAID credit event on-chain |
+| POST | `/invoices/<id>/accept-contract/` | US buyer accepts the financing contract on-chain (XLS-70 CredentialAccept) |
+| POST | `/invoices/<id>/default/` | Mark a financed invoice defaulted on-chain → recorded in the exporter's credit history |
 | GET | `/risk/invoices/<id>/` | Underwriting assessment (get-or-compute) |
-| POST | `/risk/invoices/<id>/assess/` | (Re)score; sets the risk-priced advance rate |
+| POST | `/risk/invoices/<id>/assess/` | (Re)score; sets the risk-priced advance rate (reads on-chain credit history live) |
 | POST | `/risk/invoices/<id>/import-cfdi/` | Re-pull CFDI feed, validate vs SAT, rescore |
 | POST | `/risk/invoices/<id>/refresh-credit/` | Re-pull credit bureau, rescore |
+| GET | `/risk/exporters/<address>/history/` | Decrypted on-chain credit history (advances/repayments/defaults) + track-record summary |
 | GET | `/agent/status/` | Autonomous agent: policy guardrails + stats + latest decisions |
 | GET | `/agent/decisions/` | Full agent decision audit log |
 | POST | `/agent/tick/` | Run one agent cycle now (funds eligible invoices on-chain) |

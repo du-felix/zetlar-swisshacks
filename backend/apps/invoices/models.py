@@ -89,6 +89,18 @@ class Invoice(models.Model):
 
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
+    # Audit timestamps: when the advance was originated / when the invoice settled.
+    financed_at = models.DateTimeField(null=True, blank=True)
+    settled_at = models.DateTimeField(null=True, blank=True)
+
+    def save(self, *args, **kwargs):
+        from django.utils import timezone
+
+        if self.status == "financed" and self.financed_at is None:
+            self.financed_at = timezone.now()
+        if self.status == "settled" and self.settled_at is None:
+            self.settled_at = timezone.now()
+        super().save(*args, **kwargs)
 
     def __str__(self) -> str:
         return f"{self.reference} — {self.amount} {self.currency} ({self.status})"

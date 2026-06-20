@@ -29,6 +29,8 @@ class InvoiceSerializer(serializers.ModelSerializer):
             "default_tx_hash",
             "created_at",
             "updated_at",
+            "financed_at",
+            "settled_at",
         ]
 
 

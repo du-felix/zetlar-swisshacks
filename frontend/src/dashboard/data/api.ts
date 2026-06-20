@@ -10,9 +10,13 @@ export interface ApiInvoice {
   debtor_name: string;
   debtor_country: string;
   creditor_name: string;
+  creditor_address?: string; // exporter payout wallet (XRPL)
   creditor_country: string;
   amount: string;
   currency: string;
+  cfdi_uuid?: string;
+  issuer_rfc?: string; // exporter's Mexican tax ID
+  receiver_rfc?: string; // buyer's tax ID
   status: "draft" | "financed" | "settled" | "defaulted" | "cancelled";
   due_date: string | null;
   advance_rate: string;
@@ -36,6 +40,11 @@ export interface ApiInvoice {
   contract_accept_tx_hash?: string;
   default_tx_hash?: string;
   created_at: string;
+  updated_at?: string;
+  /** Stamped when status → financed (server-side). Falls back to updated_at on older rows. */
+  financed_at?: string | null;
+  /** Stamped when status → settled. */
+  settled_at?: string | null;
 }
 
 async function req<T>(path: string, init?: RequestInit): Promise<T> {
@@ -85,6 +94,22 @@ function qstring(query: InvoiceQuery): string {
 /** Paginated, filterable invoice list. Never returns the full table. */
 export function listInvoices(query: InvoiceQuery = {}): Promise<Page<ApiInvoice>> {
   return req<Page<ApiInvoice>>(`/invoices/${qstring(query)}`);
+}
+
+/**
+ * Walk pagination to get every matching invoice — needed for the cross-entity
+ * roll-ups on the tenant/buyer 360 pages (the only place we deliberately read
+ * the whole set). Honours the same filters; capped to avoid runaway loops.
+ */
+export async function fetchAllInvoices(query: InvoiceQuery = {}): Promise<ApiInvoice[]> {
+  const out: ApiInvoice[] = [];
+  const limit = query.limit ?? 200;
+  for (let page = 1; page <= 50; page++) {
+    const res = await listInvoices({ ...query, page, limit });
+    out.push(...res.results);
+    if (!res.next) break;
+  }
+  return out;
 }
 
 export interface InvoiceStats {
@@ -467,6 +492,66 @@ export function getConfirmation(invoiceId: number) {
 
 export function getConfirmDoc(token: string) {
   return req<ConfirmDocument>(`/confirm/${token}/`);
+}
+
+// --- Risk assessments + on-chain KYC (operator 360 pages) --------------------
+
+export interface BreakdownFactor {
+  key: string;
+  label: string;
+  weight: number;
+  score: number;
+  contribution?: number;
+  note?: string;
+}
+
+export interface RiskAssessmentRow {
+  invoice: number; // invoice id
+  invoice_reference: string;
+  invoice_status: string;
+  score: string; // "72.50"
+  band: string; // "A".."F"
+  decision: "APPROVE" | "REVIEW" | "DECLINE";
+  recommended_advance_rate: string;
+  default_probability: string; // "0.0340"
+  implied_apr: string | null;
+  breakdown: BreakdownFactor[];
+  reasons: string[];
+  created_at: string;
+}
+
+function unwrap<T>(d: T[] | Page<T>): T[] {
+  return Array.isArray(d) ? d : d?.results ?? [];
+}
+
+/** Every saved risk assessment (handles array or paginated). Join by `invoice` id. */
+export async function listAssessments(): Promise<RiskAssessmentRow[]> {
+  return unwrap(await req<RiskAssessmentRow[] | Page<RiskAssessmentRow>>("/risk/assessments/"));
+}
+
+export interface CredentialStatus {
+  address: string;
+  verified: boolean;
+  type?: string;
+  issuer?: string;
+}
+
+/** On-chain KYC status (XLS-70) for an exporter wallet. Best-effort. */
+export function getCredentials(address: string): Promise<CredentialStatus> {
+  return req<CredentialStatus>(`/xrpl/credentials/${address}/`);
+}
+
+export interface KycIssueResult extends CredentialStatus {
+  issue_tx?: string;
+  accept_tx?: string;
+  explorer_url?: string | null;
+  simulated?: boolean;
+  detail?: string;
+}
+
+/** Run on-chain KYC issuance (XLS-70): issuer attests, exporter accepts. */
+export function issueKyc(address: string): Promise<KycIssueResult> {
+  return req<KycIssueResult>(`/xrpl/credentials/${address}/issue/`, { method: "POST" });
 }
 
 export function signConfirmation(

@@ -10,10 +10,14 @@ export interface ApiInvoice {
   debtor_name: string;
   debtor_country: string;
   creditor_name: string;
+  creditor_address?: string; // exporter payout wallet (XRPL)
   creditor_country: string;
   amount: string;
   currency: string;
-  status: "draft" | "financed" | "settled" | "cancelled";
+  cfdi_uuid?: string;
+  issuer_rfc?: string; // exporter's Mexican tax ID
+  receiver_rfc?: string; // buyer's tax ID
+  status: "draft" | "financed" | "settled" | "defaulted" | "cancelled";
   due_date: string | null;
   advance_rate: string;
   payout_currency: string;
@@ -27,7 +31,20 @@ export interface ApiInvoice {
   receivable_mint_tx_hash: string;
   financed_by: string;
   settlement_tx_hash: string;
+  // --- on-chain credit memory (encrypted attestations on XRPL) ---
+  attestation_tx_hash?: string;       // the invoice, anchored on-chain
+  attestation_hash?: string;          // public integrity commitment
+  contract_tx_hash?: string;          // financing contract offered to the buyer
+  contract_hash?: string;
+  contract_accepted?: boolean;        // buyer accepted the contract on-chain
+  contract_accept_tx_hash?: string;
+  default_tx_hash?: string;
   created_at: string;
+  updated_at?: string;
+  /** Stamped when status → financed (server-side). Falls back to updated_at on older rows. */
+  financed_at?: string | null;
+  /** Stamped when status → settled. */
+  settled_at?: string | null;
 }
 
 async function req<T>(path: string, init?: RequestInit): Promise<T> {
@@ -79,6 +96,22 @@ export function listInvoices(query: InvoiceQuery = {}): Promise<Page<ApiInvoice>
   return req<Page<ApiInvoice>>(`/invoices/${qstring(query)}`);
 }
 
+/**
+ * Walk pagination to get every matching invoice — needed for the cross-entity
+ * roll-ups on the tenant/buyer 360 pages (the only place we deliberately read
+ * the whole set). Honours the same filters; capped to avoid runaway loops.
+ */
+export async function fetchAllInvoices(query: InvoiceQuery = {}): Promise<ApiInvoice[]> {
+  const out: ApiInvoice[] = [];
+  const limit = query.limit ?? 200;
+  for (let page = 1; page <= 50; page++) {
+    const res = await listInvoices({ ...query, page, limit });
+    out.push(...res.results);
+    if (!res.next) break;
+  }
+  return out;
+}
+
 export interface InvoiceStats {
   total: number;
   open_count: number;
@@ -120,6 +153,15 @@ export interface PaymentSignal { state?: string; method?: string; complemento_fo
 export interface Layer { score: number; weight: number; note?: string; flags?: string[] }
 export interface Economics { face_value?: number; advance?: number; discount_fee?: number; funding_cost?: number; insurance_cost?: number; expected_loss?: number; net_profit?: number; net_spread_annualized?: number; term_days?: number; insured?: boolean }
 export interface ELDetail { pd?: number; lgd?: number; ead?: number; expected_loss?: number; el_rate?: number; insured?: boolean }
+export interface TrackRecord {
+  prior_deals: number;
+  prior_repaid: number;
+  prior_defaults: number;
+  defaulted_amount: number;
+  pd_add: number;
+  advance_adjustment: number;
+  source: string;
+}
 export interface Breakdown {
   pd?: number;
   advance_rate_base_uninsured?: number;
@@ -128,6 +170,7 @@ export interface Breakdown {
   layers?: { buyer?: Layer; invoice_behavior?: Layer; exporter?: Layer };
   economics?: Economics;
   expected_loss?: ELDetail;
+  track_record?: TrackRecord;     // on-chain credit history, read off XRPL
   blocked_at?: string;
 }
 export interface UnderwriteResult {
@@ -159,6 +202,20 @@ export function getUnderwriting(invoiceId: number): Promise<UnderwriteResult> {
   return req<UnderwriteResult>(`/underwrite/invoices/${invoiceId}/`);
 }
 
+/** One on-chain artifact reference (tx hash + explorer link). */
+export interface OnChainRef {
+  tx_hash: string;
+  explorer_url: string;
+  hash?: string;
+}
+
+/** The encrypted-on-chain credit memory written alongside an advance/settlement. */
+export interface CreditMemory {
+  invoice_attestation?: OnChainRef;
+  contract?: OnChainRef & { buyer_address?: string; accepted?: boolean };
+  credit_event?: { event: string; tx_hash: string; explorer_url: string };
+}
+
 /** Result of originating an advance — the updated invoice + the on-chain loan. */
 export interface FinanceResult {
   invoice: ApiInvoice;
@@ -172,6 +229,7 @@ export interface FinanceResult {
     broker_id: string;
     vault_id: string;
   };
+  credit_memory?: CreditMemory;
 }
 
 /** Originate the advance on-chain (XLS-66 loan via the vault). Slow + real. */
@@ -202,6 +260,71 @@ export interface SettleResult {
 /** Settle a financed invoice on-chain (XLS-66 loan repayment → lender yield). */
 export function settleInvoice(id: number): Promise<SettleResult> {
   return req<SettleResult>(`/invoices/${id}/settle/`, { method: "POST" });
+}
+
+// --- On-chain credit memory (apps/xrpl_gateway + apps/risk) -------------------
+// The US buyer accepts the financing contract on-chain; an operator can mark a
+// default (which is then remembered in the exporter's on-chain credit history);
+// and the underwriter can read that decrypted history back.
+
+export interface ContractAcceptResult {
+  invoice: ApiInvoice;
+  accepted: boolean;
+  buyer_address: string;
+  tx_hash: string;
+  explorer_url: string;
+  contract_hash: string;
+  network: string;
+}
+
+/** The US buyer accepts the on-chain financing contract (XLS-70 CredentialAccept). */
+export function acceptContract(id: number): Promise<ContractAcceptResult> {
+  return req<ContractAcceptResult>(`/invoices/${id}/accept-contract/`, emptyPost);
+}
+
+export interface DefaultResult {
+  invoice: ApiInvoice;
+  defaulted: boolean;
+  loss_usd: string;
+  default_tx_hash: string;
+  explorer_url: string;
+  credit_memory?: CreditMemory;
+  network: string;
+  validated: boolean;
+}
+
+/** Mark a financed invoice defaulted on-chain → recorded in the credit history. */
+export function defaultInvoice(id: number): Promise<DefaultResult> {
+  return req<DefaultResult>(`/invoices/${id}/default/`, emptyPost);
+}
+
+/** One decrypted credit event off the exporter's on-chain history. */
+export interface CreditHistoryEvent {
+  event: string;            // FINANCED | REPAID | DEFAULTED
+  ref?: string;
+  amount?: string;
+  currency?: string;
+  at?: string;
+  tx_hash?: string;
+  ledger_index?: number;
+  explorer_url?: string | null;
+}
+
+export interface ExporterHistory {
+  address: string;
+  summary: {
+    prior_deals: number;
+    repaid: number;
+    defaults: number;
+    defaulted_amount: number;
+    verdict: string;
+  };
+  events: CreditHistoryEvent[];
+}
+
+/** Read an exporter's decrypted on-chain credit history (platform-only view). */
+export function getExporterHistory(address: string): Promise<ExporterHistory> {
+  return req<ExporterHistory>(`/risk/exporters/${address}/history/`);
 }
 
 /** Live lender-pool state, read straight from the XRPL ledger (XLS-65 vault +
@@ -325,9 +448,14 @@ export function updateAgentPolicy(
   });
 }
 
+export type ConfirmationMode = "buyer_only" | "buyer_and_bank";
+
 export interface ConfirmationStatus {
   status: "pending" | "partially_signed" | "confirmed" | "declined" | "expired";
+  mode: ConfirmationMode;
   both_signed: boolean;
+  is_complete: boolean;
+  bank_required: boolean;
   buyer_signer_name: string;
   buyer_signed_at: string | null;
   bank_signer_name: string;
@@ -351,19 +479,168 @@ export interface ConfirmDocument {
   };
 }
 
-export function openConfirmation(invoiceId: number) {
-  return req<{ confirmation: ConfirmationStatus; buyer_link: string; bank_link: string }>(
-    `/invoices/${invoiceId}/confirmation/`,
-    { method: "POST" },
-  );
+export interface EmailReceipt {
+  role: "buyer" | "bank";
+  to_name: string;
+  to_email: string;
+  subject: string;
+}
+
+export function openConfirmation(invoiceId: number, mode?: ConfirmationMode) {
+  return req<{
+    confirmation: ConfirmationStatus;
+    buyer_link: string;
+    bank_link: string;
+    emails: EmailReceipt[];
+  }>(`/invoices/${invoiceId}/confirmation/`, {
+    method: "POST",
+    body: JSON.stringify(mode ? { mode } : {}),
+  });
+}
+
+// Operator-only outbox: every signing e-mail sent to a counterparty, WITH the
+// signing link. The super-admin holds all the codes here.
+export interface OutboxEmail {
+  id: number;
+  role: "buyer" | "bank";
+  to_name: string;
+  to_email: string;
+  subject: string;
+  link: string;
+  sent_at: string;
+  invoice_reference: string;
+  buyer_name: string;
+  seller_name: string;
+  amount: string;
+  currency: string;
+  confirmation_status: ConfirmationStatus["status"];
+  signed: boolean;
+}
+
+export function listConfirmationOutbox() {
+  return req<{ emails: OutboxEmail[] }>(`/invoices/confirmation-outbox/`);
 }
 
 export function getConfirmation(invoiceId: number) {
-  return req<{ confirmation: ConfirmationStatus }>(`/invoices/${invoiceId}/confirmation/`);
+  // no-store: this is polled for live signing status — never serve a cached copy.
+  return req<{ confirmation: ConfirmationStatus }>(
+    `/invoices/${invoiceId}/confirmation/`,
+    { cache: "no-store" },
+  );
 }
 
 export function getConfirmDoc(token: string) {
   return req<ConfirmDocument>(`/confirm/${token}/`);
+}
+
+// --- Risk assessments + on-chain KYC (operator 360 pages) --------------------
+
+export interface BreakdownFactor {
+  key: string;
+  label: string;
+  weight: number;
+  score: number;
+  contribution?: number;
+  note?: string;
+}
+
+export interface RiskAssessmentRow {
+  invoice: number; // invoice id
+  invoice_reference: string;
+  invoice_status: string;
+  score: string; // "72.50"
+  band: string; // "A".."F"
+  decision: "APPROVE" | "REVIEW" | "DECLINE";
+  recommended_advance_rate: string;
+  default_probability: string; // "0.0340"
+  implied_apr: string | null;
+  breakdown: BreakdownFactor[];
+  reasons: string[];
+  created_at: string;
+}
+
+function unwrap<T>(d: T[] | Page<T>): T[] {
+  return Array.isArray(d) ? d : d?.results ?? [];
+}
+
+/** Every saved risk assessment (handles array or paginated). Join by `invoice` id. */
+export async function listAssessments(): Promise<RiskAssessmentRow[]> {
+  return unwrap(await req<RiskAssessmentRow[] | Page<RiskAssessmentRow>>("/risk/assessments/"));
+}
+
+export interface CredentialStatus {
+  address: string;
+  verified: boolean;
+  type?: string;
+  issuer?: string;
+}
+
+/** On-chain KYC status (XLS-70) for an exporter wallet. Best-effort. */
+export function getCredentials(address: string): Promise<CredentialStatus> {
+  return req<CredentialStatus>(`/xrpl/credentials/${address}/`);
+}
+
+export interface KycIssueResult extends CredentialStatus {
+  issue_tx?: string;
+  accept_tx?: string;
+  explorer_url?: string | null;
+  simulated?: boolean;
+  detail?: string;
+}
+
+/** Run on-chain KYC issuance (XLS-70): issuer attests, exporter accepts. */
+export function issueKyc(address: string): Promise<KycIssueResult> {
+  return req<KycIssueResult>(`/xrpl/credentials/${address}/issue/`, { method: "POST" });
+}
+
+// --- KYC documents (uploaded to object storage; Supabase Storage in prod) -----
+
+export interface KycDocument {
+  id: number;
+  subject: string;
+  exporter_name: string;
+  doc_type: string;
+  original_name: string;
+  content_type: string;
+  size: number;
+  uploaded_at: string;
+  url: string | null; // public file URL
+}
+
+/** List uploaded KYC documents for an exporter (keyed by wallet address or name). */
+export function listKycDocuments(subject: string): Promise<KycDocument[]> {
+  return req<KycDocument[]>(`/kyc/${encodeURIComponent(subject)}/documents/`);
+}
+
+/** Upload one KYC document (multipart → object storage). */
+export async function uploadKycDocument(
+  subject: string,
+  docType: string,
+  file: File,
+  exporterName?: string,
+): Promise<KycDocument> {
+  const fd = new FormData();
+  fd.append("file", file);
+  fd.append("doc_type", docType);
+  if (exporterName) fd.append("exporter_name", exporterName);
+  // Note: no Content-Type header — the browser sets the multipart boundary.
+  const res = await fetch(`${BASE}/kyc/${encodeURIComponent(subject)}/documents/`, {
+    method: "POST",
+    body: fd,
+  });
+  if (!res.ok) {
+    let detail = `${res.status} ${res.statusText}`;
+    try {
+      const b = await res.json();
+      detail = b.detail || detail;
+    } catch { /* ignore */ }
+    throw new Error(detail);
+  }
+  return (await res.json()) as KycDocument;
+}
+
+export function deleteKycDocument(subject: string, id: number): Promise<void> {
+  return req<void>(`/kyc/${encodeURIComponent(subject)}/documents/${id}/`, { method: "DELETE" });
 }
 
 export function signConfirmation(

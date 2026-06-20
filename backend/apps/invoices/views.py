@@ -1,3 +1,4 @@
+from django.conf import settings
 from django.db.models import Count, DecimalField, Q, Sum
 from django.db.models.functions import Coalesce
 from rest_framework import status, viewsets
@@ -6,9 +7,9 @@ from rest_framework.response import Response
 
 from apps.xrpl_gateway.models import XrplWallet
 
-from . import confirmation, financing
+from . import confirmation, financing, notifications
 from .financing import FinancingError
-from .models import Invoice
+from .models import ConfirmationEmail, Invoice
 from .pagination import InvoicePagination
 from .serializers import InvoiceConfirmationSerializer, InvoiceSerializer
 
@@ -110,13 +111,30 @@ class InvoiceViewSet(viewsets.ModelViewSet):
         """GET current confirmation status, or POST to open/refresh the envelope."""
         invoice = self.get_object()
         if request.method == "POST":
-            conf = confirmation.open_envelope(invoice)
-            base = request.build_absolute_uri("/").rstrip("/")
+            mode = request.data.get("mode")
+            try:
+                conf = (
+                    confirmation.open_envelope(invoice, mode)
+                    if mode
+                    else confirmation.open_envelope(invoice)
+                )
+            except confirmation.ConfirmationError as exc:
+                return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+            # The /confirm/<token> portal is served by the FRONTEND, not this API.
+            base = settings.FRONTEND_BASE_URL
+            buyer_link = f"{base}/confirm/{conf.buyer_token}"
+            bank_link = f"{base}/confirm/{conf.bank_token}"
+            # Auto-deliver each party's link to their own (mock) inbox. The seller
+            # never sees these links — only that the requests were sent.
+            emails = notifications.send_confirmation_requests(
+                invoice, conf, buyer_link=buyer_link, bank_link=bank_link
+            )
             return Response(
                 {
                     "confirmation": InvoiceConfirmationSerializer(conf).data,
-                    "buyer_link": f"{base}/confirm/{conf.buyer_token}",
-                    "bank_link": f"{base}/confirm/{conf.bank_token}",
+                    "buyer_link": buyer_link,
+                    "bank_link": bank_link,
+                    "emails": emails,
                 },
                 status=status.HTTP_201_CREATED,
             )
@@ -124,6 +142,41 @@ class InvoiceViewSet(viewsets.ModelViewSet):
         if conf is None:
             return Response({"detail": "No confirmation opened."}, status=status.HTTP_404_NOT_FOUND)
         return Response({"confirmation": InvoiceConfirmationSerializer(conf).data})
+
+    @action(detail=False, methods=["get"], url_path="confirmation-outbox")
+    def confirmation_outbox(self, request):
+        """
+        Operator-only view of every (mock) signing e-mail sent to a counterparty,
+        including the signing link. The super-admin holds all the codes here — the
+        seller only ever sees that the requests went out (see InvoiceDetail).
+        """
+        emails = (
+            ConfirmationEmail.objects.select_related("confirmation__invoice")
+            .all()
+            .order_by("-sent_at")
+        )
+        out = []
+        for e in emails:
+            conf = e.confirmation
+            inv = conf.invoice
+            signed_at = conf.buyer_signed_at if e.role == "buyer" else conf.bank_signed_at
+            out.append({
+                "id": e.id,
+                "role": e.role,
+                "to_name": e.to_name,
+                "to_email": e.to_email,
+                "subject": e.subject,
+                "link": e.link,
+                "sent_at": e.sent_at.isoformat(),
+                "invoice_reference": inv.reference,
+                "buyer_name": inv.debtor_name,
+                "seller_name": inv.creditor_name,
+                "amount": str(inv.amount),
+                "currency": inv.currency,
+                "confirmation_status": conf.status,
+                "signed": bool(signed_at),
+            })
+        return Response({"emails": out})
 
     @action(detail=True, methods=["post"])
     def finance(self, request, pk=None):
@@ -151,6 +204,36 @@ class InvoiceViewSet(viewsets.ModelViewSet):
         except Exception as exc:
             return Response(
                 {"detail": f"Settlement failed: {exc}"},
+                status=status.HTTP_503_SERVICE_UNAVAILABLE,
+            )
+        return Response({"invoice": InvoiceSerializer(invoice).data, **result})
+
+    @action(detail=True, methods=["post"], url_path="accept-contract")
+    def accept_contract(self, request, pk=None):
+        """The US buyer accepts the on-chain financing contract (XLS-70 CredentialAccept)."""
+        invoice = self.get_object()
+        try:
+            result = financing.accept_invoice_contract(invoice)
+        except FinancingError as exc:
+            return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+        except Exception as exc:
+            return Response(
+                {"detail": f"Contract acceptance failed: {exc}"},
+                status=status.HTTP_503_SERVICE_UNAVAILABLE,
+            )
+        return Response({"invoice": InvoiceSerializer(invoice).data, **result})
+
+    @action(detail=True, methods=["post"])
+    def default(self, request, pk=None):
+        """Mark a financed invoice defaulted on-chain → recorded in credit history."""
+        invoice = self.get_object()
+        try:
+            result = financing.default_invoice(invoice)
+        except FinancingError as exc:
+            return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+        except Exception as exc:
+            return Response(
+                {"detail": f"Default failed: {exc}"},
                 status=status.HTTP_503_SERVICE_UNAVAILABLE,
             )
         return Response({"invoice": InvoiceSerializer(invoice).data, **result})

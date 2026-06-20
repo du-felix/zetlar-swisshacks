@@ -29,6 +29,43 @@ def _thin_exporter():
     return Exporter(name="Nueva PyME", tenure_months=5, exports_per_year=6, cfdi_history_depth=8)
 
 
+class OnChainTrackRecordTests(SimpleTestCase):
+    """The exporter's on-chain history must reprice the buyer-anchored advance."""
+
+    def _assess(self, **track):
+        buyer = Buyer(name="Walmart", credit_score=82, financials_available=True,
+                      payment_history_dbt=3, confirmed=True)
+        exporter = Exporter(name="Aguacates", tenure_months=24, exports_per_year=12,
+                            cfdi_history_depth=50, **track)
+        return assess_invoice(InvoiceForAssessment(amount=Decimal("50000")), buyer, exporter, Context())
+
+    def test_prior_default_lowers_advance_and_thins_spread(self):
+        clean = self._assess()
+        defaulter = self._assess(prior_deals=2, prior_repaid=1, prior_defaults=1, defaulted_amount=42000.0)
+        self.assertLess(defaulter.advance_rate, clean.advance_rate)
+        self.assertGreater(defaulter.expected_loss, clean.expected_loss)
+        self.assertLess(defaulter.priced_spread, clean.priced_spread)
+        self.assertEqual(defaulter.breakdown["track_record"]["prior_defaults"], 1)
+        self.assertTrue(any("prior default" in r.lower() for r in defaulter.reasons))
+
+    def test_more_defaults_price_progressively_worse(self):
+        one = self._assess(prior_deals=2, prior_repaid=1, prior_defaults=1, defaulted_amount=42000.0)
+        two = self._assess(prior_deals=3, prior_repaid=1, prior_defaults=2, defaulted_amount=90000.0)
+        self.assertLess(two.advance_rate, one.advance_rate)
+        self.assertGreater(two.expected_loss, one.expected_loss)
+
+    def test_proven_repayer_is_rewarded_over_first_timer(self):
+        first = self._assess()
+        proven = self._assess(prior_deals=4, prior_repaid=4)
+        self.assertGreater(proven.advance_rate, first.advance_rate)
+
+    def test_no_history_is_neutral(self):
+        # A first-time borrower must not be penalised for lacking on-chain history.
+        r = self._assess()
+        self.assertEqual(r.breakdown["track_record"]["advance_adjustment"], 0.0)
+        self.assertEqual(r.breakdown["track_record"]["prior_defaults"], 0)
+
+
 class ArchetypeTests(SimpleTestCase):
     def test_a_thin_exporter_strong_confirmed_buyer_insured_approves_high(self):
         r = assess_invoice(

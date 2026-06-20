@@ -1,10 +1,10 @@
 import { useEffect, useState } from "react";
-import { AlertCircle, Check, ChevronLeft, CircleCheck, Clock, ExternalLink, Layers, Loader2, Lock, Shield } from "lucide-react";
+import { AlertCircle, Check, ChevronLeft, CircleCheck, Clock, ExternalLink, Layers, Loader2, Lock, Mail, Shield } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { BankButton, BankCard } from "../components/bank";
 import { RailsReveal } from "../components/RailsReveal";
 import { getTenant } from "../../dashboard/data/mock";
-import { financeInvoice, listInvoices, underwrite, openConfirmation, getConfirmation, type ApiInvoice, type ConfirmationStatus, type FinanceResult, type UnderwriteResult } from "../../dashboard/data/api";
+import { acceptContract, financeInvoice, listInvoices, underwrite, openConfirmation, getConfirmation, type ApiInvoice, type ConfirmationStatus, type ConfirmationMode, type EmailReceipt, type FinanceResult, type UnderwriteResult } from "../../dashboard/data/api";
 import { mapStatus, STATUS_LABEL_EN, STATUS_LABEL_ES, type DisplayStatus } from "../../dashboard/data/clients";
 import { useAsync } from "../../dashboard/data/useApi";
 import { usd } from "../../dashboard/lib/format";
@@ -32,7 +32,8 @@ function RailsBlock({ invoice }: { invoice: ApiInvoice }) {
   const { t } = useLang();
   const [open, setOpen] = useState(false);
   const hasRails = Boolean(
-    invoice.financing_tx_hash || invoice.receivable_mint_tx_hash || invoice.receivable_mpt_id || invoice.settlement_tx_hash,
+    invoice.financing_tx_hash || invoice.receivable_mint_tx_hash || invoice.receivable_mpt_id ||
+    invoice.settlement_tx_hash || invoice.attestation_tx_hash || invoice.contract_tx_hash,
   );
   if (!hasRails) return null;
   return (
@@ -70,8 +71,12 @@ export function InvoiceDetail({ tenantId, invoiceId, go }: Props) {
   const [done, setDone] = useState<FinanceResult | null>(null);
   const [financeError, setFinanceError] = useState<string | null>(null);
   const [conf, setConf] = useState<ConfirmationStatus | null>(null);
-  const [confLinks, setConfLinks] = useState<{ buyer: string; bank: string } | null>(null);
+  const [confEmails, setConfEmails] = useState<EmailReceipt[] | null>(null);
   const [confBusy, setConfBusy] = useState(false);
+  // Local overlay so a buyer's on-chain contract acceptance reflects immediately.
+  const [override, setOverride] = useState<ApiInvoice | null>(null);
+  const [accepting, setAccepting] = useState(false);
+  const [acceptError, setAcceptError] = useState<string | null>(null);
 
   const isDraft = fetched?.status === "draft" && !done;
 
@@ -86,7 +91,7 @@ export function InvoiceDetail({ tenantId, invoiceId, go }: Props) {
   }, [fetched]);
 
   useEffect(() => {
-    if (!fetched || fetched.status !== "draft") { setConf(null); setConfLinks(null); return; }
+    if (!fetched || fetched.status !== "draft") { setConf(null); setConfEmails(null); return; }
     getConfirmation(fetched.id)
       .then((r) => setConf(r.confirmation))
       .catch(() => setConf(null)); // 404 = no envelope opened yet
@@ -104,13 +109,13 @@ export function InvoiceDetail({ tenantId, invoiceId, go }: Props) {
     }
   };
 
-  const requestConfirmation = async () => {
+  const requestConfirmation = async (mode: ConfirmationMode) => {
     if (!fetched) return;
     setConfBusy(true);
     try {
-      const r = await openConfirmation(fetched.id);
+      const r = await openConfirmation(fetched.id, mode);
       setConf(r.confirmation);
-      setConfLinks({ buyer: r.buyer_link, bank: r.bank_link });
+      setConfEmails(r.emails);
     } catch (e) {
       setFinanceError(e instanceof Error ? e.message : "Could not open confirmation");
     } finally {
@@ -120,10 +125,31 @@ export function InvoiceDetail({ tenantId, invoiceId, go }: Props) {
 
   const refreshConfirmation = async () => {
     if (!fetched) return;
-    try { const r = await getConfirmation(fetched.id); setConf(r.confirmation); } catch { /* none yet */ }
+    setConfBusy(true); setFinanceError(null);
+    try {
+      const r = await getConfirmation(fetched.id);
+      setConf(r.confirmation);
+    } catch (e) {
+      setFinanceError(e instanceof Error ? e.message : "Could not refresh confirmation");
+    } finally {
+      setConfBusy(false);
+    }
   };
 
   const confirmed = conf?.status === "confirmed";
+
+  const acceptContractAction = async (id: number) => {
+    setAccepting(true); setAcceptError(null);
+    try {
+      const res = await acceptContract(id);
+      setOverride(res.invoice);
+    } catch (e) {
+      setAcceptError(e instanceof Error ? e.message : "Contract acceptance failed");
+    } finally {
+      setAccepting(false);
+    }
+  };
+
 
   const back = (
     <button onClick={() => go("invoices")} className="flex items-center gap-1 text-[13px] font-medium text-bank-muted hover:text-bank-ink">
@@ -139,11 +165,11 @@ export function InvoiceDetail({ tenantId, invoiceId, go }: Props) {
       <div className="mx-auto max-w-lg space-y-4 py-2">
         {back}
         <BankCard className="z-rise overflow-hidden bg-gradient-to-b from-bank-mintbg to-bank-surface p-8 text-center">
-          <span className="z-pop mx-auto grid size-16 place-items-center rounded-full bg-[#0a8063] text-white"><CircleCheck className="size-9" /></span>
-          <h1 className="mt-5 text-[22px] font-semibold text-bank-ink">{t.fin.confirmed}</h1>
+          <span className="z-pop mx-auto grid size-16 place-items-center rounded-full bg-bank-mint text-white"><CircleCheck className="size-9" /></span>
+          <h1 className="mt-5 font-serif text-[24px] font-medium text-bank-ink">{t.fin.confirmed}</h1>
           <p className="mt-2 text-[14px] text-bank-muted">{t.fin.confirmedSub}</p>
-          <div className="z-pop tnum mt-5 text-[44px] font-semibold leading-none text-bank-ink">+{usd(net)}</div>
-          <div className="mt-2 inline-flex items-center gap-1.5 text-[13px] text-bank-muted"><Clock className="size-3.5 text-bank-blue" /> {t.fin.arrivesVal}</div>
+          <div className="z-pop tnum mt-5 font-serif text-[46px] font-medium leading-none text-bank-mint">+{usd(net)}</div>
+          <div className="mt-2 inline-flex items-center gap-1.5 text-[13px] text-bank-muted"><Clock className="size-3.5 text-bank-bronze" /> {t.fin.arrivesVal}</div>
           <div className="mt-1 text-[13px] text-bank-muted">{done.invoice.reference} · {done.invoice.debtor_name}</div>
           {holdback > 0 && (
             <div className="mt-4 flex items-center justify-center gap-1.5 rounded-lg bg-bank-surface/70 px-3 py-2 text-[12.5px] text-bank-muted">
@@ -184,7 +210,7 @@ export function InvoiceDetail({ tenantId, invoiceId, go }: Props) {
     );
   }
 
-  const invoice = fetched;
+  const invoice = override ?? fetched;
   const face = Number(invoice.amount);
   const rate = (offer?.advance_rate ?? 0) || Number(invoice.advance_rate);
   const advance = Number(invoice.financed_amount ?? Math.round(face * rate));
@@ -194,6 +220,11 @@ export function InvoiceDetail({ tenantId, invoiceId, go }: Props) {
   const total = face - fee;
   const ds = mapStatus(invoice.status);
   const fundable = offer?.decision === "APPROVE" && offer.fundable;
+
+  // Tier preview: adding the bank's signature unlocks a higher advance.
+  const BUYER_ONLY_PENALTY = 0.1; // mirrors backend confirmation.BUYER_ONLY_ADVANCE_PENALTY
+  const bankNet = Math.round(face * rate) - fee;
+  const onlyNet = Math.round(face * Math.max(0.5, rate - BUYER_ONLY_PENALTY)) - fee;
 
   const steps: { key: "created" | "financed" | "settled"; done: boolean }[] = [
     { key: "created", done: true },
@@ -283,27 +314,51 @@ export function InvoiceDetail({ tenantId, invoiceId, go }: Props) {
 
             {fundable && !confirmed && (
               <BankCard className="px-5 py-4 space-y-3">
-                <div className="text-[14px] font-semibold text-bank-ink">Buyer &amp; bank confirmation required</div>
-                <p className="text-[12.5px] text-bank-muted">
-                  Before financing, the buyer and their bank must confirm this invoice is genuine.
-                </p>
+                <div className="text-[14px] font-semibold text-bank-ink">Confirm this invoice to unlock financing</div>
                 {!conf ? (
-                  <BankButton className="w-full" onClick={requestConfirmation} disabled={confBusy}>
-                    {confBusy ? <><Loader2 className="size-4 animate-spin" /> Sending…</> : <>Request confirmation</>}
-                  </BankButton>
+                  <>
+                    <p className="text-[12.5px] text-bank-muted">
+                      Your buyer confirms the invoice is genuine. Adding their bank's co-signature is a little
+                      more legwork for them — and advances you more.
+                    </p>
+                    <BankButton className="w-full" onClick={() => requestConfirmation("buyer_and_bank")} disabled={confBusy}>
+                      {confBusy ? <><Loader2 className="size-4 animate-spin" /> Sending…</> : <>Buyer + bank — get {usd(bankNet)}</>}
+                    </BankButton>
+                    <BankButton variant="secondary" className="w-full" onClick={() => requestConfirmation("buyer_only")} disabled={confBusy}>
+                      Buyer only — get {usd(onlyNet)}
+                    </BankButton>
+                  </>
                 ) : (
                   <div className="space-y-2 text-[13px]">
+                    <div className="text-[12.5px] text-bank-muted">
+                      {conf.bank_required ? "Buyer + bank confirmation" : "Buyer-only confirmation"}
+                    </div>
                     <div className="flex items-center gap-3 text-bank-muted">
                       <span>Buyer {conf.buyer_signed_at ? "✓" : "· pending"}</span>
-                      <span>Bank {conf.bank_signed_at ? "✓" : "· pending"}</span>
+                      {conf.bank_required && <span>Bank {conf.bank_signed_at ? "✓" : "· pending"}</span>}
                     </div>
-                    {confLinks && (
-                      <div className="flex gap-3 text-[12.5px]">
-                        <a className="text-bank-blue hover:underline" href={confLinks.buyer} target="_blank" rel="noreferrer">Buyer signing link</a>
-                        <a className="text-bank-blue hover:underline" href={confLinks.bank} target="_blank" rel="noreferrer">Bank signing link</a>
+                    {confEmails && (
+                      <div className="rounded-lg bg-bank-soft px-3 py-2.5 text-[12.5px]">
+                        <div className="font-medium text-bank-ink">Signing requests sent</div>
+                        <ul className="mt-1 space-y-0.5 text-bank-muted">
+                          {confEmails.map((e) => (
+                            <li key={e.role} className="flex items-start gap-1.5">
+                              <Mail className="mt-0.5 size-3.5 shrink-0 text-bank-mint" />
+                              <span>
+                                <span className="capitalize text-bank-ink">{e.role}</span> · {e.to_name}{" "}
+                                <span className="font-mono text-[11.5px]">&lt;{e.to_email}&gt;</span>
+                              </span>
+                            </li>
+                          ))}
+                        </ul>
+                        <p className="mt-1.5 text-[11.5px] text-bank-muted">
+                          Each party signs from their own link — you never see their codes.
+                        </p>
                       </div>
                     )}
-                    <BankButton variant="secondary" className="w-full" onClick={refreshConfirmation}>Refresh status</BankButton>
+                    <BankButton variant="secondary" className="w-full" onClick={refreshConfirmation} disabled={confBusy}>
+                      {confBusy ? <><Loader2 className="size-4 animate-spin" /> Refreshing…</> : <>Refresh status</>}
+                    </BankButton>
                   </div>
                 )}
               </BankCard>
@@ -336,6 +391,34 @@ export function InvoiceDetail({ tenantId, invoiceId, go }: Props) {
               </div>
             </div>
           </BankCard>
+
+          {/* On-chain financing contract — the US buyer accepts it on-chain. */}
+          {invoice.contract_tx_hash && (
+            <BankCard className="px-5 py-4">
+              <div className="flex items-start gap-2.5">
+                <Shield className="mt-0.5 size-4 shrink-0 text-bank-mint" />
+                <div className="flex-1">
+                  <div className="text-[13.5px] font-semibold text-bank-ink">Financing contract</div>
+                  <div className="mt-0.5 text-[12.5px] text-bank-muted">
+                    {invoice.contract_accepted
+                      ? `${invoice.debtor_name} accepted the contract on-chain — a trust-minimised agreement on a shared ledger.`
+                      : `Offered to ${invoice.debtor_name} as an on-chain credential, awaiting acceptance.`}
+                  </div>
+                  {acceptError && <div className="mt-2 rounded-lg bg-bank-dangerbg px-3 py-2 text-[12.5px] text-bank-danger">{acceptError}</div>}
+                </div>
+                {invoice.contract_accepted ? (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-bank-mintbg px-2.5 py-1 text-[12px] font-medium text-bank-mint">
+                    <Check className="size-3.5" /> Accepted
+                  </span>
+                ) : (
+                  <BankButton onClick={() => acceptContractAction(invoice.id)} disabled={accepting}>
+                    {accepting ? <><Loader2 className="size-4 animate-spin" /> …</> : <>Buyer accepts</>}
+                  </BankButton>
+                )}
+              </div>
+            </BankCard>
+          )}
+
           <RailsBlock invoice={invoice} />
         </>
       )}

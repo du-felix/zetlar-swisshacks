@@ -9,6 +9,7 @@ REST API for the risk engine. Thin views over :func:`services.assess_invoice`.
 """
 from __future__ import annotations
 
+from django.conf import settings
 from django.shortcuts import get_object_or_404
 from rest_framework import generics, status
 from rest_framework.response import Response
@@ -118,3 +119,65 @@ class ImportCfdiView(APIView):
 
 class RefreshCreditView(_RefreshFeedView):
     feed = "buyer_credit"
+
+
+class ExporterHistoryView(APIView):
+    """
+    The exporter's on-chain credit history, decrypted — a platform-only view.
+
+        GET /api/risk/exporters/<address>/history/
+
+    Reads back the encrypted credit events Float anchored to this exporter's XRPL
+    account (advances, repayments, defaults), decrypts them, and summarises the
+    track record the underwriter reads. Proves the "shared ledger only we can fully
+    read" story: the events are public and permanent on-chain, their contents are
+    ours alone, and they directly move the score.
+    """
+
+    def get(self, request, address: str):
+        from apps.xrpl_gateway import services
+
+        try:
+            events = services.read_credit_history(address)
+        except Exception as exc:  # ledger unreachable
+            return Response(
+                {"detail": f"Could not read on-chain history: {exc}"},
+                status=status.HTTP_503_SERVICE_UNAVAILABLE,
+            )
+
+        financed = [e for e in events if str(e["payload"].get("event", "")).upper() == "FINANCED"]
+        repaid = [e for e in events if str(e["payload"].get("event", "")).upper() == "REPAID"]
+        defaults = [e for e in events if str(e["payload"].get("event", "")).upper() == "DEFAULTED"]
+        defaulted_amount = 0.0
+        for e in defaults:
+            try:
+                defaulted_amount += float(e["payload"].get("amount") or 0)
+            except (TypeError, ValueError):
+                pass
+
+        explorer = settings.XRPL_EXPLORER_TX_BASE
+        return Response(
+            {
+                "address": address,
+                "summary": {
+                    "prior_deals": len(financed),
+                    "repaid": len(repaid),
+                    "defaults": len(defaults),
+                    "defaulted_amount": round(defaulted_amount, 2),
+                    "verdict": (
+                        "prior default on record"
+                        if defaults
+                        else "clean track record" if repaid else "first-time borrower"
+                    ),
+                },
+                "events": [
+                    {
+                        **e["payload"],
+                        "tx_hash": e.get("tx_hash"),
+                        "ledger_index": e.get("ledger_index"),
+                        "explorer_url": f"{explorer}{e.get('tx_hash')}" if e.get("tx_hash") else None,
+                    }
+                    for e in events
+                ],
+            }
+        )

@@ -200,6 +200,45 @@ class EndpointTest(TestCase):
         self.assertIn("/confirm/", body["bank_link"])
         self.assertEqual(body["confirmation"]["status"], "pending")
 
+    def test_opening_emails_buyer_and_bank(self):
+        from django.core import mail
+
+        from .models import ConfirmationEmail
+
+        r = self.client.post(f"/api/invoices/{self.inv.id}/confirmation/")
+        body = r.json()
+        # Receipts returned to the seller name each party — but not their tokens/links.
+        roles = sorted(e["role"] for e in body["emails"])
+        self.assertEqual(roles, ["bank", "buyer"])
+        for e in body["emails"]:
+            self.assertNotIn("token", json.dumps(e).lower())
+        # Two messages "sent" (console backend) and two rows persisted to the outbox.
+        self.assertEqual(len(mail.outbox), 2)
+        conf = self.inv.confirmation
+        emails = ConfirmationEmail.objects.filter(confirmation=conf)
+        self.assertEqual(emails.count(), 2)
+        # The buyer's link reaches the buyer's inbox, the bank's link the bank's.
+        buyer = emails.get(role=ConfirmationEmail.Role.BUYER)
+        self.assertIn(conf.buyer_token, buyer.link)
+        bank = emails.get(role=ConfirmationEmail.Role.BANK)
+        self.assertIn(conf.bank_token, bank.link)
+        self.assertNotIn(conf.bank_token, buyer.link)
+
+    def test_operator_outbox_lists_sent_emails_with_links(self):
+        self.client.post(f"/api/invoices/{self.inv.id}/confirmation/")
+        r = self.client.get("/api/invoices/confirmation-outbox/")
+        self.assertEqual(r.status_code, 200, r.content)
+        emails = r.json()["emails"]
+        self.assertEqual(len(emails), 2)
+        conf = self.inv.confirmation
+        by_role = {e["role"]: e for e in emails}
+        # Operator (super-admin) sees the actual signing links — the codes.
+        self.assertIn(conf.buyer_token, by_role["buyer"]["link"])
+        self.assertIn(conf.bank_token, by_role["bank"]["link"])
+        # And the surrounding context to act on it.
+        self.assertEqual(by_role["buyer"]["invoice_reference"], self.inv.reference)
+        self.assertFalse(by_role["buyer"]["signed"])
+
     def test_counterparty_get_is_fiat_only(self):
         self.client.post(f"/api/invoices/{self.inv.id}/confirmation/")
         conf = self.inv.confirmation
@@ -229,3 +268,55 @@ class EndpointTest(TestCase):
     def test_unknown_token_404(self):
         r = self.client.get("/api/confirm/nope/")
         self.assertEqual(r.status_code, 404)
+
+
+from apps.invoices import confirmation as Ctier
+from apps.invoices.confirmation import BUYER_ONLY_ADVANCE_PENALTY, effective_advance_rate
+
+
+class TierModeTest(TestCase):
+    def test_buyer_only_confirms_with_buyer_alone_no_anchor(self):
+        inv = make_invoice(reference="INV-BO")
+        conf = Ctier.open_envelope(inv, InvoiceConfirmation.Mode.BUYER_ONLY)
+        self.assertEqual(conf.mode, InvoiceConfirmation.Mode.BUYER_ONLY)
+        with mock.patch.object(Ctier, "_anchor_on_chain") as anchor:
+            c, role = Ctier.sign(conf.buyer_token, "Jane Buyer")
+        self.assertEqual(role, "buyer")
+        self.assertEqual(c.status, InvoiceConfirmation.Status.CONFIRMED)
+        anchor.assert_not_called()  # buyer-only carries no bank attestation to anchor
+
+    def test_buyer_and_bank_needs_both_and_anchors(self):
+        inv = make_invoice(reference="INV-BB")
+        conf = Ctier.open_envelope(inv, InvoiceConfirmation.Mode.BUYER_AND_BANK)
+        with mock.patch.object(Ctier, "_anchor_on_chain") as anchor:
+            c1, _ = Ctier.sign(conf.buyer_token, "Jane Buyer")
+            self.assertEqual(c1.status, InvoiceConfirmation.Status.PARTIALLY_SIGNED)
+            anchor.assert_not_called()
+            c2, _ = Ctier.sign(conf.bank_token, "Bank Desk")
+        self.assertEqual(c2.status, InvoiceConfirmation.Status.CONFIRMED)
+        anchor.assert_called_once()
+
+    def test_effective_advance_rate_rewards_bank(self):
+        inv = make_invoice(reference="INV-RATE")  # advance_rate default 0.95
+        Ctier.open_envelope(inv, InvoiceConfirmation.Mode.BUYER_AND_BANK)
+        inv.refresh_from_db()
+        bank_rate = effective_advance_rate(inv)
+        conf = inv.confirmation
+        conf.mode = InvoiceConfirmation.Mode.BUYER_ONLY
+        conf.save()
+        inv.refresh_from_db()
+        only_rate = effective_advance_rate(inv)
+        self.assertGreater(bank_rate, only_rate)
+        self.assertEqual(bank_rate - only_rate, BUYER_ONLY_ADVANCE_PENALTY)
+
+    def test_invalid_mode_raises(self):
+        inv = make_invoice(reference="INV-BADMODE")
+        with self.assertRaises(Ctier.ConfirmationError):
+            Ctier.open_envelope(inv, "platinum")
+
+    def test_mode_switch_while_pending(self):
+        inv = make_invoice(reference="INV-SWITCH")
+        c1 = Ctier.open_envelope(inv, InvoiceConfirmation.Mode.BUYER_AND_BANK)
+        c2 = Ctier.open_envelope(inv, InvoiceConfirmation.Mode.BUYER_ONLY)
+        self.assertEqual(c1.pk, c2.pk)
+        self.assertEqual(c2.mode, InvoiceConfirmation.Mode.BUYER_ONLY)

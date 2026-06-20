@@ -1,16 +1,16 @@
 import { useState } from "react";
-import { CreditCard, FileText, Home as HomeIcon, LogOut, Plug, Zap } from "lucide-react";
+import { CreditCard, FileText, Home as HomeIcon, LogOut, Plug } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { BoltMark } from "../dashboard/components/Brand";
 import { getTenant } from "../dashboard/data/mock";
 import { LangProvider, useLang } from "./i18n";
 import { Home } from "./screens/Home";
 import { Invoices } from "./screens/Invoices";
-import { Financing } from "./screens/Financing";
+import { InvoiceDetail } from "./screens/InvoiceDetail";
 import { Payments } from "./screens/Payments";
 import { Connections } from "./screens/Connections";
 
-export type TenantRoute = "home" | "invoices" | "financing" | "payments" | "connections";
+export type TenantRoute = "home" | "invoices" | "invoiceDetail" | "payments" | "connections";
 
 interface Props {
   tenantId: string;
@@ -39,18 +39,18 @@ function LangToggle() {
 function Shell({ tenantId, impersonating, onExitImpersonation, onLogout }: Props) {
   const { t } = useLang();
   const [route, setRoute] = useState<TenantRoute>("home");
-  const [financeId, setFinanceId] = useState<string | undefined>();
+  const [detailId, setDetailId] = useState<string | undefined>();
   const tenant = getTenant(tenantId)!;
 
   const go = (r: TenantRoute, opts?: { invoiceId?: string }) => {
-    if (opts?.invoiceId) setFinanceId(opts.invoiceId);
+    if (opts?.invoiceId) setDetailId(opts.invoiceId);
     setRoute(r);
   };
 
+  // Invoice detail is reached from Home / the invoice list, not the main nav.
   const NAV: { key: TenantRoute; label: string; icon: typeof HomeIcon }[] = [
     { key: "home", label: t.nav.home, icon: HomeIcon },
     { key: "invoices", label: t.nav.invoices, icon: FileText },
-    { key: "financing", label: t.nav.financing, icon: Zap },
     { key: "payments", label: t.nav.payments, icon: CreditCard },
     { key: "connections", label: t.nav.connections, icon: Plug },
   ];
@@ -134,7 +134,7 @@ function Shell({ tenantId, impersonating, onExitImpersonation, onLogout }: Props
             <div key={route} className="z-rise">
               {route === "home" && <Home tenantId={tenantId} go={go} />}
               {route === "invoices" && <Invoices tenantId={tenantId} go={go} />}
-              {route === "financing" && <Financing tenantId={tenantId} initialInvoiceId={financeId} go={go} />}
+              {route === "invoiceDetail" && <InvoiceDetail tenantId={tenantId} invoiceId={detailId} go={go} />}
               {route === "payments" && <Payments tenantId={tenantId} />}
               {route === "connections" && <Connections tenantId={tenantId} />}
             </div>

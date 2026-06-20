@@ -41,7 +41,7 @@ export function Payments({ tenantId }: { tenantId: string }) {
     <div className="space-y-5">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-[22px] font-semibold text-bank-ink">{t.pay.title}</h1>
+          <h1 className="font-serif text-[27px] font-medium tracking-tight text-bank-ink">{t.pay.title}</h1>
           <p className="text-[14px] text-bank-muted">{t.pay.incoming}</p>
         </div>
         <BankButton variant="secondary" onClick={exportCsv}><Download className="size-4" /> {t.pay.export}</BankButton>
@@ -61,7 +61,7 @@ export function Payments({ tenantId }: { tenantId: string }) {
       </div>
 
       <BankCard>
-        <div className="border-b border-bank-line px-5 py-4"><h3 className="text-[15px] font-semibold text-bank-ink">{t.pay.txns}</h3></div>
+        <div className="border-b border-bank-line px-5 py-4"><h3 className="text-[15px] font-semibold tracking-tight text-bank-ink">{t.pay.txns}</h3></div>
         {loading ? (
           <div className="flex items-center justify-center gap-2 px-5 py-12 text-[14px] text-bank-muted"><Loader2 className="size-4 animate-spin" /> {t.states.loading}</div>
         ) : rows.length === 0 ? (
@@ -72,13 +72,13 @@ export function Payments({ tenantId }: { tenantId: string }) {
               const positive = tx.amount > 0;
               return (
                 <div key={tx.id} className="flex items-center gap-4 px-5 py-3.5">
-                  <span className={`grid size-9 place-items-center rounded-full ${positive ? "bg-bank-mintbg text-bank-mint" : "bg-bank-soft text-bank-muted"}`}>{positive ? <ArrowDownLeft className="size-4" /> : <ArrowUpRight className="size-4" />}</span>
+                  <span className={`grid size-9 place-items-center rounded-full ${positive ? "bg-bank-mintbg text-bank-mint" : "bg-bank-dangerbg text-bank-danger"}`}>{positive ? <ArrowDownLeft className="size-4" /> : <ArrowUpRight className="size-4" />}</span>
                   <div className="min-w-0 flex-1">
                     <div className="truncate text-[14px] font-medium text-bank-ink">{tx.description}</div>
                     <div className="text-[12.5px] text-bank-muted">{tx.counterparty} · {dateShort(tx.date)}</div>
                   </div>
                   <div className="text-right">
-                    <div className={`tnum text-[14.5px] font-semibold ${positive ? "text-bank-mint" : "text-bank-ink"}`}>{positive ? "+" : "−"}{usd(Math.abs(tx.amount))}</div>
+                    <div className={`tnum text-[14.5px] font-semibold ${positive ? "text-bank-mint" : "text-bank-danger"}`}>{positive ? "+" : "−"}{usd(Math.abs(tx.amount))}</div>
                     <div className={`text-[11px] ${tx.status === "pending" ? "text-bank-amber" : "text-bank-muted"}`}>{tx.status === "pending" ? t.pay.pending : t.pay.completed}</div>
                   </div>
                 </div>

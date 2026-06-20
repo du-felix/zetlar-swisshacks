@@ -165,11 +165,11 @@ export function InvoiceDetail({ tenantId, invoiceId, go }: Props) {
       <div className="mx-auto max-w-lg space-y-4 py-2">
         {back}
         <BankCard className="z-rise overflow-hidden bg-gradient-to-b from-bank-mintbg to-bank-surface p-8 text-center">
-          <span className="z-pop mx-auto grid size-16 place-items-center rounded-full bg-[#0a8063] text-white"><CircleCheck className="size-9" /></span>
-          <h1 className="mt-5 text-[22px] font-semibold text-bank-ink">{t.fin.confirmed}</h1>
+          <span className="z-pop mx-auto grid size-16 place-items-center rounded-full bg-bank-mint text-white"><CircleCheck className="size-9" /></span>
+          <h1 className="mt-5 font-serif text-[24px] font-medium text-bank-ink">{t.fin.confirmed}</h1>
           <p className="mt-2 text-[14px] text-bank-muted">{t.fin.confirmedSub}</p>
-          <div className="z-pop tnum mt-5 text-[44px] font-semibold leading-none text-bank-ink">+{usd(net)}</div>
-          <div className="mt-2 inline-flex items-center gap-1.5 text-[13px] text-bank-muted"><Clock className="size-3.5 text-bank-blue" /> {t.fin.arrivesVal}</div>
+          <div className="z-pop tnum mt-5 font-serif text-[46px] font-medium leading-none text-bank-mint">+{usd(net)}</div>
+          <div className="mt-2 inline-flex items-center gap-1.5 text-[13px] text-bank-muted"><Clock className="size-3.5 text-bank-bronze" /> {t.fin.arrivesVal}</div>
           <div className="mt-1 text-[13px] text-bank-muted">{done.invoice.reference} · {done.invoice.debtor_name}</div>
           {holdback > 0 && (
             <div className="mt-4 flex items-center justify-center gap-1.5 rounded-lg bg-bank-surface/70 px-3 py-2 text-[12.5px] text-bank-muted">

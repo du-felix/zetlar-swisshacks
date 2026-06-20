@@ -223,6 +223,15 @@ CORS_ALLOWED_ORIGIN_REGEXES = [
 # Safe here — the API uses no cookies/credentials (see frontend/src/lib/api.ts).
 CORS_ALLOW_ALL_ORIGINS = env_bool("CORS_ALLOW_ALL_ORIGINS", False)
 
+# Where the React signing portal lives. The /confirm/<token> route is served by
+# the FRONTEND, not this API, so counterparty confirmation links must point at the
+# frontend origin — never the API host. In prod set FRONTEND_BASE_URL explicitly
+# (e.g. the Vercel/app domain); in dev it falls back to the first CORS origin.
+FRONTEND_BASE_URL = (
+    os.getenv("FRONTEND_BASE_URL")
+    or (CORS_ALLOWED_ORIGINS[0] if CORS_ALLOWED_ORIGINS else "http://localhost:5173")
+).rstrip("/")
+
 # Trusted origins for unsafe methods over HTTPS (Django admin / any future cookies).
 CSRF_TRUSTED_ORIGINS = env_list(
     "CSRF_TRUSTED_ORIGINS",

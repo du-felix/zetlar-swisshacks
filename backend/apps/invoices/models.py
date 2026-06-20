@@ -1,3 +1,5 @@
+import os
+import re
 from decimal import Decimal
 
 from django.db import models
@@ -106,10 +108,30 @@ class Invoice(models.Model):
         return f"{self.reference} — {self.amount} {self.currency} ({self.status})"
 
 
+_UNSAFE_SEGMENT_CHARS = re.compile(r"[^A-Za-z0-9._-]")
+
+
+def _safe_segment(value: str, fallback: str) -> str:
+    """One storage-path segment that cannot escape its parent.
+
+    Takes the basename only (drops any directory parts), replaces separators,
+    control chars and anything exotic with `_`, and strips leading dots so a
+    segment can never become `.`/`..` or a hidden traversal token. Falls back to
+    a constant when nothing usable remains. The original value is kept verbatim
+    in the model field — only the on-disk key is sanitized.
+    """
+    raw = str(value or "").replace("\\", "/")
+    seg = os.path.basename(raw).strip()
+    seg = _UNSAFE_SEGMENT_CHARS.sub("_", seg).lstrip(".")
+    return seg or fallback
+
+
 def kyc_document_path(instance, filename: str) -> str:
     """Object key for an uploaded KYC document: kyc/<subject>/<doc_type>/<file>."""
-    safe = filename.replace("/", "_").replace("\\", "_")
-    return f"kyc/{instance.subject}/{instance.doc_type}/{safe}"
+    subject = _safe_segment(instance.subject, "unknown")
+    doc_type = _safe_segment(instance.doc_type, "document")
+    name = _safe_segment(filename, "file")
+    return f"kyc/{subject}/{doc_type}/{name}"
 
 
 class KycDocument(models.Model):

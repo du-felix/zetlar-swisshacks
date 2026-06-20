@@ -11,10 +11,29 @@ from .serializers import KycDocumentSerializer
 
 MAX_BYTES = 25 * 1024 * 1024  # 25 MB per document
 
+# The fixed set of documents the KYC drawer collects. Anything else is rejected
+# so doc_type can never carry a crafted storage path.
+ALLOWED_DOC_TYPES = {"constancia", "acta", "rep_id", "address", "bank"}
+
+
+def _bad_subject(subject: str) -> bool:
+    """A subject is the exporter's wallet address or a free-text name key, so we
+    don't over-restrict it — but it must never carry path-traversal tokens."""
+    return (
+        not subject
+        or len(subject) > 128
+        or ".." in subject
+        or "/" in subject
+        or "\\" in subject
+        or any(ord(c) < 32 for c in subject)
+    )
+
 
 @api_view(["GET", "POST"])
 @parser_classes([MultiPartParser, FormParser])
 def kyc_documents(request, subject: str):
+    if _bad_subject(subject):
+        return Response({"detail": "Invalid subject."}, status=status.HTTP_400_BAD_REQUEST)
     if request.method == "GET":
         qs = KycDocument.objects.filter(subject=subject)
         return Response(KycDocumentSerializer(qs, many=True).data)
@@ -25,10 +44,14 @@ def kyc_documents(request, subject: str):
     if upload.size and upload.size > MAX_BYTES:
         return Response({"detail": "File exceeds 25 MB."}, status=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE)
 
+    doc_type = (request.data.get("doc_type") or "").strip()
+    if doc_type not in ALLOWED_DOC_TYPES:
+        return Response({"detail": "Invalid doc_type."}, status=status.HTTP_400_BAD_REQUEST)
+
     doc = KycDocument.objects.create(
         subject=subject,
         exporter_name=(request.data.get("exporter_name") or "")[:200],
-        doc_type=(request.data.get("doc_type") or "document")[:64],
+        doc_type=doc_type,
         file=upload,
         original_name=(getattr(upload, "name", "") or "")[:255],
         content_type=(getattr(upload, "content_type", "") or "")[:120],

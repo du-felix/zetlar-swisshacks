@@ -20,13 +20,13 @@ function RailsToggle() {
       <span
         className={cn(
           "relative h-4 w-7 rounded-full transition-colors",
-          rails ? "bg-z-blue/40" : "bg-white/10",
+          rails ? "bg-z-blue/40" : "bg-black/[0.07]",
         )}
       >
         <span
           className={cn(
-            "absolute top-0.5 size-3 rounded-full bg-white transition-all duration-300",
-            rails ? "left-3.5 bg-z-blue shadow-[0_0_8px_rgba(61,168,255,0.9)]" : "left-0.5",
+            "absolute top-0.5 size-3 rounded-full bg-z-muted transition-all duration-300",
+            rails ? "left-3.5 bg-z-blue" : "left-0.5",
           )}
         />
       </span>
@@ -41,14 +41,14 @@ export function Topbar({ title, sub }: { title: string; sub?: string }) {
   return (
     <header className="sticky top-0 z-20 flex items-center gap-4 border-b border-z-line/60 bg-z-base/80 px-5 py-3.5 backdrop-blur-xl sm:px-7">
       <div className="min-w-0 flex-1">
-        <h1 className="truncate text-[17px] font-semibold tracking-tight text-white">{title}</h1>
+        <h1 className="truncate text-[17px] font-semibold tracking-tight text-z-ink">{title}</h1>
         {sub && <p className="truncate text-[12.5px] text-z-muted">{sub}</p>}
       </div>
 
       <div className="hidden items-center gap-2 rounded-lg border border-z-line/60 bg-z-panel/50 px-3 py-2 text-z-muted md:flex">
         <Search className="size-3.5" />
         <span className="text-[12px]">Search deals, buyers…</span>
-        <kbd className="ml-2 rounded bg-white/6 px-1.5 py-0.5 font-mono text-[10px] text-z-muted">⌘K</kbd>
+        <kbd className="ml-2 rounded bg-black/[0.045] px-1.5 py-0.5 font-mono text-[10px] text-z-muted">⌘K</kbd>
       </div>
 
       <div className="flex items-center gap-2">

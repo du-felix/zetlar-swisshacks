@@ -18,7 +18,7 @@ function Stat({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="rounded-xl border border-z-line/50 bg-z-base/40 p-3.5">
       <Eyebrow>{label}</Eyebrow>
-      <div className="mt-1.5 text-[17px] font-semibold text-white">{children}</div>
+      <div className="mt-1.5 text-[17px] font-semibold text-z-ink">{children}</div>
     </div>
   );
 }
@@ -49,7 +49,7 @@ export function InvoiceDetail({ invoiceId, onBack }: { invoiceId: string; onBack
             <ArrowLeft className="size-3" /> Pipeline
           </button>
           <div className="flex items-center gap-3">
-            <h2 className="text-[22px] font-semibold tracking-tight text-white">{inv.exporter}</h2>
+            <h2 className="text-[22px] font-semibold tracking-tight text-z-ink">{inv.exporter}</h2>
             <span className="text-z-muted">→</span>
             <span className="text-[16px] text-z-ink">{inv.buyer}</span>
           </div>
@@ -78,7 +78,7 @@ export function InvoiceDetail({ invoiceId, onBack }: { invoiceId: string; onBack
               <div className="flex flex-col justify-center rounded-xl border border-z-line/50 bg-z-base/40 p-4">
                 <ShieldCheck className="size-5 text-z-mint" />
                 <p className="mt-2 text-[13.5px] leading-relaxed text-z-ink">
-                  We underwrite the <span className="font-semibold text-white">buyer</span>, not the exporter.
+                  We underwrite the <span className="font-semibold text-z-ink">buyer</span>, not the exporter.
                 </p>
                 <p className="mt-1.5 text-[12.5px] leading-relaxed text-z-muted">
                   {inv.buyer} ({inv.buyerRating}) confirmed this receivable. A strong, confirmed buyer overrides a
@@ -92,7 +92,7 @@ export function InvoiceDetail({ invoiceId, onBack }: { invoiceId: string; onBack
           <Panel>
             <div className="flex items-center justify-between">
               <Eyebrow>Risk score · buyer-anchored</Eyebrow>
-              <span className="tnum font-mono text-[15px] font-semibold text-white">{inv.riskScore}<span className="text-z-muted">/100</span></span>
+              <span className="tnum font-mono text-[15px] font-semibold text-z-ink">{inv.riskScore}<span className="text-z-muted">/100</span></span>
             </div>
             <div className="mt-4 space-y-4">
               {LAYERS.map((l) => {
@@ -105,7 +105,7 @@ export function InvoiceDetail({ invoiceId, onBack }: { invoiceId: string; onBack
                         <span className="text-[13.5px] font-medium text-z-ink">{l.label}</span>
                         <span className="font-mono text-[10.5px] text-z-muted">w {(l.weight * 100).toFixed(0)}%</span>
                       </div>
-                      <span className="tnum font-mono text-[12.5px] text-white">{score}</span>
+                      <span className="tnum font-mono text-[12.5px] text-z-ink">{score}</span>
                     </div>
                     <ProgressBar value={score / 100} tone={tone as "mint"} />
                     <p className="mt-1 text-[11px] text-z-muted">{l.note}</p>
@@ -125,7 +125,7 @@ export function InvoiceDetail({ invoiceId, onBack }: { invoiceId: string; onBack
                 <>
                   <span className="size-2 rounded-full bg-z-blue" />
                   <span className="text-[12.5px] text-z-ink">
-                    Trade-credit insured via <span className="font-medium text-white">{inv.insurer}</span> — LGD wrapped ~90%, lifting the advance.
+                    Trade-credit insured via <span className="font-medium text-z-ink">{inv.insurer}</span> — LGD wrapped ~90%, lifting the advance.
                   </span>
                 </>
               ) : (
@@ -141,7 +141,7 @@ export function InvoiceDetail({ invoiceId, onBack }: { invoiceId: string; onBack
         {/* right: on-chain trail */}
         <Panel pad={false} className="self-start overflow-hidden">
           <div className="flex items-center justify-between border-b border-z-line/50 px-5 py-3.5">
-            <span className="text-[14px] font-semibold text-white">On-chain trail</span>
+            <span className="text-[14px] font-semibold text-z-ink">On-chain trail</span>
             <Pill tone="blue">{rails ? "machine" : "human"}</Pill>
           </div>
           <div className="relative px-5 py-4">
@@ -161,7 +161,7 @@ export function InvoiceDetail({ invoiceId, onBack }: { invoiceId: string; onBack
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-[13px] font-medium text-z-ink">{step.label}</span>
                       {step.amount != null && (
-                        <Money amount={step.amount} asset={step.asset === "MXNB" ? "MXNB" : "RLUSD"} className="text-[12.5px] font-medium text-white" />
+                        <Money amount={step.amount} asset={step.asset === "MXNB" ? "MXNB" : "RLUSD"} className="text-[12.5px] font-medium text-z-ink" />
                       )}
                     </div>
                     <p key={String(rails)} className="z-dissolve mt-0.5 text-[11.5px] text-z-muted">

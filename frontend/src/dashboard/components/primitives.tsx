@@ -48,7 +48,7 @@ const toneClasses: Record<Tone, string> = {
   blue: "text-z-blue bg-z-blue/10 ring-z-blue/30",
   coral: "text-z-coral bg-z-coral/10 ring-z-coral/30",
   amber: "text-z-amber bg-z-amber/10 ring-z-amber/30",
-  muted: "text-z-muted bg-white/5 ring-white/10",
+  muted: "text-z-muted bg-black/[0.035] ring-black/10",
 };
 
 export function Pill({
@@ -148,7 +148,7 @@ export function ProgressBar({
     muted: "bg-z-muted",
   };
   return (
-    <div className={cn("h-1.5 w-full overflow-hidden rounded-full bg-white/6", className)}>
+    <div className={cn("h-1.5 w-full overflow-hidden rounded-full bg-black/[0.045]", className)}>
       <div
         className={cn("h-full rounded-full transition-[width] duration-700", fill[tone])}
         style={{ width: `${Math.max(2, Math.min(100, value * 100))}%` }}

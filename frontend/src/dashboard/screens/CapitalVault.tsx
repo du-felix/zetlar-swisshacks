@@ -22,7 +22,7 @@ export function CapitalVault() {
             <div className="mt-3 flex flex-wrap items-end gap-x-8 gap-y-3">
               <div>
                 <div className="text-[12px] text-z-muted">Facility</div>
-                <Metric value={c.facility} format="usd-compact" className="text-[36px] font-semibold text-white" />
+                <Metric value={c.facility} format="usd-compact" className="text-[36px] font-semibold text-z-ink" />
               </div>
               <div>
                 <div className="text-[12px] text-z-muted">Deployed</div>
@@ -36,7 +36,7 @@ export function CapitalVault() {
 
             {/* deployed vs headroom bar */}
             <div className="mt-5">
-              <div className="flex h-3 w-full overflow-hidden rounded-full bg-white/6">
+              <div className="flex h-3 w-full overflow-hidden rounded-full bg-black/[0.045]">
                 <div className="h-full bg-gradient-to-r from-z-blue to-z-blue/70" style={{ width: `${utilization * 100}%` }} />
                 <div className="h-full bg-z-mint/30" style={{ width: `${(1 - utilization) * 100}%` }} />
               </div>
@@ -48,7 +48,7 @@ export function CapitalVault() {
 
             <div className="mt-5">
               <div className="mb-1 text-[11px] text-z-muted">Utilization · last 7 weeks</div>
-              <AreaSpark values={c.utilization.map((u) => u.value)} color="#3da8ff" height={52} />
+              <AreaSpark values={c.utilization.map((u) => u.value)} color="#2563eb" height={52} />
             </div>
           </div>
         </Panel>
@@ -71,7 +71,7 @@ export function CapitalVault() {
             ))}
             <div className="mt-1 border-t border-z-line/50 pt-3">
               <div className="flex items-center justify-between">
-                <span className="text-[13px] font-semibold text-white">Net spread</span>
+                <span className="text-[13px] font-semibold text-z-ink">Net spread</span>
                 <Metric value={c.netSpread} format="pct" className="text-[22px] font-semibold text-z-mint" />
               </div>
             </div>
@@ -85,7 +85,7 @@ export function CapitalVault() {
       {/* lenders / LP view */}
       <Panel pad={false} className="overflow-hidden">
         <div className="flex items-center justify-between border-b border-z-line/50 px-5 py-3.5">
-          <span className="text-[14px] font-semibold text-white">Capital contributors</span>
+          <span className="text-[14px] font-semibold text-z-ink">Capital contributors</span>
           <span className="text-[12px] text-z-muted">{c.lenders.length} LPs · senior + mezzanine</span>
         </div>
         <div className="grid grid-cols-[1.6fr_1fr_1fr_0.8fr] gap-2 border-b border-z-line/40 px-5 py-2.5 font-mono text-[10.5px] uppercase tracking-[0.16em] text-z-muted">
@@ -103,7 +103,7 @@ export function CapitalVault() {
                   <ProgressBar value={l.deployed / l.committed} tone="blue" />
                 </div>
               </div>
-              <span className="tnum text-right font-mono text-[13px] text-white">{usd(l.committed, { compact: true })}</span>
+              <span className="tnum text-right font-mono text-[13px] text-z-ink">{usd(l.committed, { compact: true })}</span>
               <span className="tnum text-right font-mono text-[13px] text-z-blue">{usd(l.deployed, { compact: true })}</span>
               <span className="tnum text-right font-mono text-[13px] text-z-mint">{pct(l.apy)}</span>
             </div>

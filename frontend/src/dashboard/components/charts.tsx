@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 
 export function AreaSpark({
   values,
-  color = "#16d9a6",
+  color = "#0e9e7a",
   height = 56,
   className,
 }: {
@@ -43,8 +43,8 @@ export function Donut({
   value,
   size = 120,
   stroke = 12,
-  color = "#16d9a6",
-  track = "rgba(40,64,106,0.5)",
+  color = "#0e9e7a",
+  track = "#e4eaf3",
   children,
 }: {
   value: number; // 0..1
@@ -98,15 +98,15 @@ export function LossCurve({
     <svg viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none" className={className} style={{ width: "100%", height: h }}>
       <defs>
         <linearGradient id="loss" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor="#ff7a59" stopOpacity="0.28" />
-          <stop offset="100%" stopColor="#ff7a59" stopOpacity="0" />
+          <stop offset="0%" stopColor="#e0533d" stopOpacity="0.28" />
+          <stop offset="100%" stopColor="#e0533d" stopOpacity="0" />
         </linearGradient>
       </defs>
       {[0.25, 0.5, 0.75].map((g) => (
-        <line key={g} x1="0" x2={w} y1={h * g} y2={h * g} stroke="rgba(40,64,106,0.35)" strokeWidth="1" />
+        <line key={g} x1="0" x2={w} y1={h * g} y2={h * g} stroke="#eef2f8" strokeWidth="1" />
       ))}
       <path d={area} fill="url(#loss)" />
-      <path d={line} fill="none" stroke="#ff7a59" strokeWidth="2" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+      <path d={line} fill="none" stroke="#e0533d" strokeWidth="2" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
     </svg>
   );
 }
@@ -121,14 +121,14 @@ export function RecyclingLoop({ turns = 6.1, size = 188 }: { turns?: number; siz
     <svg width={s} height={s} viewBox={`0 0 ${s} ${s}`}>
       <defs>
         <linearGradient id="loopgrad" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0%" stopColor="#16d9a6" />
-          <stop offset="100%" stopColor="#3da8ff" />
+          <stop offset="0%" stopColor="#0e9e7a" />
+          <stop offset="100%" stopColor="#2563eb" />
         </linearGradient>
         <marker id="arrow" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-          <path d="M0 0 L10 5 L0 10 z" fill="#16d9a6" />
+          <path d="M0 0 L10 5 L0 10 z" fill="#0e9e7a" />
         </marker>
       </defs>
-      <circle cx={cx} cy={cy} r={r} fill="none" stroke="rgba(40,64,106,0.5)" strokeWidth="2" />
+      <circle cx={cx} cy={cy} r={r} fill="none" stroke="#e4eaf3" strokeWidth="2" />
       <circle
         cx={cx} cy={cy} r={r} fill="none" stroke="url(#loopgrad)" strokeWidth="3"
         strokeLinecap="round" className="z-flow" markerEnd="url(#arrow)"
@@ -136,12 +136,12 @@ export function RecyclingLoop({ turns = 6.1, size = 188 }: { turns?: number; siz
       />
       {[0, 120, 240].map((deg) => {
         const a = ((deg - 90) * Math.PI) / 180;
-        return <circle key={deg} cx={cx + r * Math.cos(a)} cy={cy + r * Math.sin(a)} r="4.5" fill="#0a1528" stroke="#16d9a6" strokeWidth="2" />;
+        return <circle key={deg} cx={cx + r * Math.cos(a)} cy={cy + r * Math.sin(a)} r="4.5" fill="#ffffff" stroke="#0e9e7a" strokeWidth="2" />;
       })}
-      <text x={cx} y={cy - 6} textAnchor="middle" className="fill-white font-mono" style={{ fontSize: 30, fontVariantNumeric: "tabular-nums" }}>
+      <text x={cx} y={cy - 6} textAnchor="middle" className="font-mono" fill="#111c2e" style={{ fontSize: 30, fontVariantNumeric: "tabular-nums" }}>
         {turns.toFixed(1)}×
       </text>
-      <text x={cx} y={cy + 16} textAnchor="middle" className="fill-[#6e8098]" style={{ fontSize: 10, letterSpacing: 2, textTransform: "uppercase" }}>
+      <text x={cx} y={cy + 16} textAnchor="middle" fill="#5d6b82" style={{ fontSize: 10, letterSpacing: 2, textTransform: "uppercase" }}>
         recycled / yr
       </text>
     </svg>

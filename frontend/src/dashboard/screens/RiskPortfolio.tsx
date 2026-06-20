@@ -22,16 +22,16 @@ function ConcentrationList({ title, items }: { title: string; items: Concentrati
                 <span className="truncate text-[13px] text-z-ink">{c.name}</span>
                 <span className={cn("tnum font-mono text-[12px]", txt)}>{(c.pct * 100).toFixed(1)}%</span>
               </div>
-              <div className="relative h-2 w-full overflow-hidden rounded-full bg-white/6">
+              <div className="relative h-2 w-full overflow-hidden rounded-full bg-black/[0.045]">
                 <div className={cn("h-full rounded-full transition-[width] duration-700", fill)} style={{ width: `${(c.pct / scale) * 100}%` }} />
                 {/* policy cap marker */}
-                <div className="absolute top-1/2 h-3 w-[2px] -translate-y-1/2 bg-white/45" style={{ left: `${(c.cap / scale) * 100}%` }} title={`Cap ${(c.cap * 100).toFixed(0)}%`} />
+                <div className="absolute top-1/2 h-3 w-[2px] -translate-y-1/2 bg-z-muted/50" style={{ left: `${(c.cap / scale) * 100}%` }} title={`Cap ${(c.cap * 100).toFixed(0)}%`} />
               </div>
             </div>
           );
         })}
         <div className="flex items-center gap-2 pt-0.5 font-mono text-[10px] text-z-muted">
-          <span className="h-2.5 w-[2px] bg-white/45" /> policy cap
+          <span className="h-2.5 w-[2px] bg-z-muted/50" /> policy cap
         </div>
       </div>
     </div>
@@ -45,9 +45,9 @@ export function RiskPortfolio() {
       {/* top stats + insured split */}
       <div className="grid gap-5 lg:grid-cols-3">
         <Panel className="flex items-center gap-5 lg:col-span-1">
-          <Donut value={p.insuredPct} color="#3da8ff">
+          <Donut value={p.insuredPct} color="#2563eb">
             <div className="text-center">
-              <div className="tnum font-mono text-[22px] font-semibold text-white">{(p.insuredPct * 100).toFixed(0)}%</div>
+              <div className="tnum font-mono text-[22px] font-semibold text-z-ink">{(p.insuredPct * 100).toFixed(0)}%</div>
               <div className="text-[10px] text-z-muted">insured</div>
             </div>
           </Donut>
@@ -71,7 +71,7 @@ export function RiskPortfolio() {
         <Panel className="flex flex-col justify-between">
           <Eyebrow>Expected loss · book</Eyebrow>
           <div className="mt-2">
-            <Metric value={9230} format="usd" className="text-[34px] font-semibold text-white" />
+            <Metric value={9230} format="usd" className="text-[34px] font-semibold text-z-ink" />
             <p className="mt-1 text-[12.5px] text-z-muted">
               <span className="text-z-mint">0.18%</span> of outstanding — buyer-anchored, mostly insured
             </p>
@@ -82,7 +82,7 @@ export function RiskPortfolio() {
       {/* concentration */}
       <Panel>
         <div className="mb-1 flex items-center justify-between">
-          <span className="text-[14px] font-semibold text-white">Concentration</span>
+          <span className="text-[14px] font-semibold text-z-ink">Concentration</span>
           <span className="text-[12px] text-z-muted">structural de-risking — caps per obligor & sector</span>
         </div>
         <div className="mt-4 grid gap-8 lg:grid-cols-3">

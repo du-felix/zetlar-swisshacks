@@ -27,7 +27,7 @@ function Kpi({
           </span>
         )}
       </div>
-      <div className="text-[26px] font-semibold leading-none text-white">{children}</div>
+      <div className="text-[26px] font-semibold leading-none text-z-ink">{children}</div>
     </Panel>
   );
 }
@@ -49,7 +49,7 @@ export function Overview() {
               <div>
                 <Eyebrow>Capital deployed</Eyebrow>
                 <div className="mt-2 flex items-end gap-3">
-                  <Metric value={o.capitalDeployed} format="usd" className="text-[44px] font-semibold leading-none text-white" />
+                  <Metric value={o.capitalDeployed} format="usd" className="text-[44px] font-semibold leading-none text-z-ink" />
                   <Pill tone="mint" className="mb-1">
                     <TrendingUp className="size-3" /> +18.4% MoM
                   </Pill>
@@ -125,7 +125,7 @@ export function Overview() {
         <div className="flex items-center justify-between border-b border-z-line/50 px-5 py-3.5">
           <div className="flex items-center gap-2">
             <span className="size-2 rounded-full bg-z-mint z-live-dot" />
-            <span className="text-[14px] font-semibold text-white">Corridor pulse</span>
+            <span className="text-[14px] font-semibold text-z-ink">Corridor pulse</span>
             <span className="text-[12px] text-z-muted">· live RLUSD / MXNB settlement</span>
           </div>
           <Pill tone="blue">
@@ -136,7 +136,7 @@ export function Overview() {
           {feed.map((e) => {
             const out = e.kind === "advance" || e.kind === "fx";
             return (
-              <div key={e.id} className="z-rise flex items-center gap-4 px-5 py-3 transition-colors hover:bg-white/3">
+              <div key={e.id} className="z-rise flex items-center gap-4 px-5 py-3 transition-colors hover:bg-black/[0.03]">
                 <span
                   className={
                     "grid size-8 shrink-0 place-items-center rounded-lg ring-1 ring-inset " +
@@ -147,12 +147,12 @@ export function Overview() {
                 </span>
                 <div className="min-w-0 flex-1">
                   <div className="truncate text-[13.5px] text-z-ink">
-                    <span className="capitalize text-white">{e.kind}</span> · {e.from} → {e.to}
+                    <span className="capitalize text-z-ink">{e.kind}</span> · {e.from} → {e.to}
                   </div>
                   <div className="font-mono text-[11px] text-z-muted">{timeAgo(e.secondsAgo + tick)}</div>
                 </div>
                 <div className="text-right">
-                  <div className="tnum font-mono text-[14px] font-medium text-white">{num(e.amount)}</div>
+                  <div className="tnum font-mono text-[14px] font-medium text-z-ink">{num(e.amount)}</div>
                   <div className="font-mono text-[10.5px] text-z-muted">{e.asset}</div>
                 </div>
               </div>

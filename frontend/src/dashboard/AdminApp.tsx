@@ -30,7 +30,6 @@ export function AdminApp() {
 
   return (
     <RailsProvider>
-      <div className="z-grid pointer-events-none fixed inset-0 -z-10 opacity-[0.35]" />
       <div className="flex min-h-screen bg-z-base text-z-ink">
         <Sidebar active={route.name} onSelect={go} onLogout={logout} />
 
@@ -56,7 +55,7 @@ export function AdminApp() {
             })}
           </nav>
 
-          <main className="mx-auto w-full max-w-[1320px] flex-1 px-4 py-6 sm:px-7">
+          <main className="w-full flex-1 px-5 py-6 sm:px-8 2xl:px-10">
             <div key={route.name + (route.invoiceId ?? "")} className="z-rise">
               {route.name === "overview" && <Overview />}
               {route.name === "pipeline" && <Pipeline />}
@@ -67,7 +66,7 @@ export function AdminApp() {
             </div>
           </main>
 
-          <footer className="mx-auto w-full max-w-[1320px] px-4 py-5 sm:px-7">
+          <footer className="w-full px-5 py-5 sm:px-8 2xl:px-10">
             <div className="flex flex-wrap items-center justify-between gap-2 border-t border-z-line/50 pt-4 font-mono text-[10.5px] text-z-muted">
               <span>zetlar operator cockpit · MX → US receivables ledger</span>
               <span>Mock data · settlement on RLUSD + MXNB (XRPL) · IBAN via AMINA — integration points labelled</span>

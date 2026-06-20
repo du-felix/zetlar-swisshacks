@@ -22,12 +22,12 @@ function Card({ it }: { it: Integration }) {
   return (
     <Panel className="flex flex-col">
       <div className="flex items-start justify-between">
-        <span className="grid size-10 place-items-center rounded-xl bg-white/5 text-z-ink ring-1 ring-inset ring-z-line/60">
+        <span className="grid size-10 place-items-center rounded-xl bg-black/[0.035] text-z-ink ring-1 ring-inset ring-z-line/60">
           <Plug className="size-5" />
         </span>
         <Pill tone={statusTone[it.status]} dot={it.status === "connected"}>{it.status}</Pill>
       </div>
-      <div className="mt-3 text-[15px] font-semibold text-white">{it.name}</div>
+      <div className="mt-3 text-[15px] font-semibold text-z-ink">{it.name}</div>
       <p className="mt-1 flex-1 text-[12.5px] leading-relaxed text-z-muted">{it.blurb}</p>
       <div className="mt-3 flex items-center justify-between border-t border-z-line/50 pt-3">
         <span className="flex items-center gap-1.5 font-mono text-[10.5px] text-z-muted">
@@ -66,7 +66,7 @@ export function Integrations() {
           <div key={cat}>
             <div className="mb-3 flex items-center gap-2">
               <Icon className="size-4 text-z-muted" />
-              <h3 className="text-[14px] font-semibold text-white">{cat}</h3>
+              <h3 className="text-[14px] font-semibold text-z-ink">{cat}</h3>
               <span className="font-mono text-[11px] text-z-muted">{items.length}</span>
             </div>
             <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">

@@ -13,7 +13,7 @@ export interface ApiInvoice {
   creditor_country: string;
   amount: string;
   currency: string;
-  status: "draft" | "financed" | "settled" | "cancelled";
+  status: "draft" | "financed" | "settled" | "defaulted" | "cancelled";
   due_date: string | null;
   advance_rate: string;
   payout_currency: string;
@@ -27,6 +27,14 @@ export interface ApiInvoice {
   receivable_mint_tx_hash: string;
   financed_by: string;
   settlement_tx_hash: string;
+  // --- on-chain credit memory (encrypted attestations on XRPL) ---
+  attestation_tx_hash?: string;       // the invoice, anchored on-chain
+  attestation_hash?: string;          // public integrity commitment
+  contract_tx_hash?: string;          // financing contract offered to the buyer
+  contract_hash?: string;
+  contract_accepted?: boolean;        // buyer accepted the contract on-chain
+  contract_accept_tx_hash?: string;
+  default_tx_hash?: string;
   created_at: string;
 }
 
@@ -120,6 +128,15 @@ export interface PaymentSignal { state?: string; method?: string; complemento_fo
 export interface Layer { score: number; weight: number; note?: string; flags?: string[] }
 export interface Economics { face_value?: number; advance?: number; discount_fee?: number; funding_cost?: number; insurance_cost?: number; expected_loss?: number; net_profit?: number; net_spread_annualized?: number; term_days?: number; insured?: boolean }
 export interface ELDetail { pd?: number; lgd?: number; ead?: number; expected_loss?: number; el_rate?: number; insured?: boolean }
+export interface TrackRecord {
+  prior_deals: number;
+  prior_repaid: number;
+  prior_defaults: number;
+  defaulted_amount: number;
+  pd_add: number;
+  advance_adjustment: number;
+  source: string;
+}
 export interface Breakdown {
   pd?: number;
   advance_rate_base_uninsured?: number;
@@ -128,6 +145,7 @@ export interface Breakdown {
   layers?: { buyer?: Layer; invoice_behavior?: Layer; exporter?: Layer };
   economics?: Economics;
   expected_loss?: ELDetail;
+  track_record?: TrackRecord;     // on-chain credit history, read off XRPL
   blocked_at?: string;
 }
 export interface UnderwriteResult {
@@ -159,6 +177,20 @@ export function getUnderwriting(invoiceId: number): Promise<UnderwriteResult> {
   return req<UnderwriteResult>(`/underwrite/invoices/${invoiceId}/`);
 }
 
+/** One on-chain artifact reference (tx hash + explorer link). */
+export interface OnChainRef {
+  tx_hash: string;
+  explorer_url: string;
+  hash?: string;
+}
+
+/** The encrypted-on-chain credit memory written alongside an advance/settlement. */
+export interface CreditMemory {
+  invoice_attestation?: OnChainRef;
+  contract?: OnChainRef & { buyer_address?: string; accepted?: boolean };
+  credit_event?: { event: string; tx_hash: string; explorer_url: string };
+}
+
 /** Result of originating an advance — the updated invoice + the on-chain loan. */
 export interface FinanceResult {
   invoice: ApiInvoice;
@@ -172,6 +204,7 @@ export interface FinanceResult {
     broker_id: string;
     vault_id: string;
   };
+  credit_memory?: CreditMemory;
 }
 
 /** Originate the advance on-chain (XLS-66 loan via the vault). Slow + real. */
@@ -202,6 +235,71 @@ export interface SettleResult {
 /** Settle a financed invoice on-chain (XLS-66 loan repayment → lender yield). */
 export function settleInvoice(id: number): Promise<SettleResult> {
   return req<SettleResult>(`/invoices/${id}/settle/`, { method: "POST" });
+}
+
+// --- On-chain credit memory (apps/xrpl_gateway + apps/risk) -------------------
+// The US buyer accepts the financing contract on-chain; an operator can mark a
+// default (which is then remembered in the exporter's on-chain credit history);
+// and the underwriter can read that decrypted history back.
+
+export interface ContractAcceptResult {
+  invoice: ApiInvoice;
+  accepted: boolean;
+  buyer_address: string;
+  tx_hash: string;
+  explorer_url: string;
+  contract_hash: string;
+  network: string;
+}
+
+/** The US buyer accepts the on-chain financing contract (XLS-70 CredentialAccept). */
+export function acceptContract(id: number): Promise<ContractAcceptResult> {
+  return req<ContractAcceptResult>(`/invoices/${id}/accept-contract/`, emptyPost);
+}
+
+export interface DefaultResult {
+  invoice: ApiInvoice;
+  defaulted: boolean;
+  loss_usd: string;
+  default_tx_hash: string;
+  explorer_url: string;
+  credit_memory?: CreditMemory;
+  network: string;
+  validated: boolean;
+}
+
+/** Mark a financed invoice defaulted on-chain → recorded in the credit history. */
+export function defaultInvoice(id: number): Promise<DefaultResult> {
+  return req<DefaultResult>(`/invoices/${id}/default/`, emptyPost);
+}
+
+/** One decrypted credit event off the exporter's on-chain history. */
+export interface CreditHistoryEvent {
+  event: string;            // FINANCED | REPAID | DEFAULTED
+  ref?: string;
+  amount?: string;
+  currency?: string;
+  at?: string;
+  tx_hash?: string;
+  ledger_index?: number;
+  explorer_url?: string | null;
+}
+
+export interface ExporterHistory {
+  address: string;
+  summary: {
+    prior_deals: number;
+    repaid: number;
+    defaults: number;
+    defaulted_amount: number;
+    verdict: string;
+  };
+  events: CreditHistoryEvent[];
+}
+
+/** Read an exporter's decrypted on-chain credit history (platform-only view). */
+export function getExporterHistory(address: string): Promise<ExporterHistory> {
+  return req<ExporterHistory>(`/risk/exporters/${address}/history/`);
 }
 
 /** Live lender-pool state, read straight from the XRPL ledger (XLS-65 vault +

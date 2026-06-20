@@ -23,6 +23,15 @@ from typing import Optional
 
 from . import economics, weights
 
+# On-chain track-record repricing. A prior default — a realised loss anchored on a
+# tamper-evident shared ledger — raises the borrower's PD and cuts their advance;
+# a proven repayment record does the opposite (capped). Deliberately rate-moving:
+# this is the user-visible payoff of writing credit history to the chain.
+TRACK_RECORD_DEFAULT_PD_ADD = 0.06        # +6pp PD per prior default
+TRACK_RECORD_DEFAULT_ADVANCE_CUT = 0.03   # −3pp advance per prior default
+TRACK_RECORD_REPAID_ADVANCE_BONUS = 0.005  # +0.5pp advance per clean repayment…
+TRACK_RECORD_REPAID_BONUS_CAP = 0.02      # …capped at +2pp
+
 
 # --------------------------------------------------------------------------- #
 # Inputs                                                                       #
@@ -49,6 +58,14 @@ class Exporter:
     exports_per_year: int = 0
     cfdi_history_depth: int = 0          # count of historical CFDIs we can see
     country: str = "MX"
+
+    # On-chain credit history with Float, read off the XRP Ledger (see
+    # apps.risk.connectors.fetch_platform_history). A prior default is a realised
+    # loss recorded on a permanent shared ledger — it must reprice the advance.
+    prior_deals: int = 0
+    prior_repaid: int = 0
+    prior_defaults: int = 0
+    defaulted_amount: float = 0.0
 
 
 @dataclass
@@ -270,9 +287,36 @@ def assess_invoice(
     score = lw["buyer"] * b_score + lw["invoice_behavior"] * f_score + lw["exporter"] * e_score
 
     # --- Pricing ------------------------------------------------------------- #
+    # Buyer-driven PD anchors the insurance + base-advance decision (so a prior
+    # default doesn't get silently papered over by auto-required insurance).
     pd = _pd_from_buyer(b_score)
 
-    # Insurance: required if the UNINSURED expected-loss rate is too high.
+    # On-chain credit memory: the exporter's OWN track record with us, read off the
+    # ledger. A prior default raises the PRICED PD (→ higher expected loss, thinner
+    # spread) and cuts the advance LAST so the headline rate always drops; a clean
+    # repeat record is rewarded on the advance.
+    track_reasons: list[str] = []
+    pd_add = exporter.prior_defaults * TRACK_RECORD_DEFAULT_PD_ADD
+    if exporter.prior_defaults > 0:
+        track_advance_adj = -exporter.prior_defaults * TRACK_RECORD_DEFAULT_ADVANCE_CUT
+        track_reasons.append(
+            f"On-chain history: {exporter.prior_defaults} prior default(s) on Float "
+            f"(${exporter.defaulted_amount:,.0f}) — PD raised, advance cut."
+        )
+    elif exporter.prior_repaid > 0:
+        track_advance_adj = min(
+            exporter.prior_repaid * TRACK_RECORD_REPAID_ADVANCE_BONUS,
+            TRACK_RECORD_REPAID_BONUS_CAP,
+        )
+        track_reasons.append(
+            f"On-chain history: {exporter.prior_repaid} prior repayment(s) on Float — "
+            "proven track record rewarded."
+        )
+    else:
+        track_advance_adj = 0.0
+
+    # Insurance: required if the UNINSURED expected-loss rate (on the BUYER PD) is
+    # too high. Decided before the track-record adjustments.
     base_adv = min(_base_advance(b_score), weights.ADVANCE_CAP)
     el_uninsured = economics.expected_loss(face_value=face, advance_rate=base_adv,
                                            pd=pd, insured=False)
@@ -281,9 +325,13 @@ def assess_invoice(
     use_insurance = ctx.insured or requires_insurance
     advance_rate = base_adv + (weights.INSURANCE_ADVANCE_BONUS if use_insurance else 0.0)
     advance_rate = min(advance_rate, weights.ADVANCE_CAP)
+    # Track-record repricing applied LAST → a prior default always lowers the rate.
+    advance_rate = min(max(advance_rate + track_advance_adj, 0.0), weights.ADVANCE_CAP)
 
+    # The PRICED PD (buyer PD + on-chain default penalty) drives expected loss + economics.
+    pd_priced = min(0.5, pd + pd_add)
     el = economics.expected_loss(
-        face_value=face, advance_rate=advance_rate, pd=pd,
+        face_value=face, advance_rate=advance_rate, pd=pd_priced,
         insured=use_insurance, insurance_coverage=ctx.insurance_coverage,
     )
     econ = economics.unit_economics(
@@ -324,6 +372,9 @@ def assess_invoice(
         reasons.append("Buyer-anchored: confirmed strong buyer overrides the thin exporter file.")
     if f_flags:
         reasons.append("Fraud flags: " + ", ".join(f_flags) + ".")
+    # On-chain credit history (surfaced after the structural reasons) — the part a
+    # defaulter can't argue with, because it lives on the ledger.
+    reasons.extend(track_reasons)
 
     return AssessmentResult(
         decision=decision,
@@ -340,11 +391,20 @@ def assess_invoice(
                 "invoice_behavior": {"score": round(f_score, 1), "weight": lw["invoice_behavior"], "flags": f_flags},
                 "exporter": {"score": round(e_score, 1), "weight": lw["exporter"], "note": e_note},
             },
-            "pd": round(pd, 4),
+            "pd": round(pd_priced, 4),
             "advance_rate_base_uninsured": round(base_adv, 4),
             "insurance_used": use_insurance,
             "expected_loss": el.to_dict(),
             "economics": econ.to_dict(),
             "portfolio_reserve_rate": round(reserve, 4),
+            "track_record": {
+                "prior_deals": exporter.prior_deals,
+                "prior_repaid": exporter.prior_repaid,
+                "prior_defaults": exporter.prior_defaults,
+                "defaulted_amount": round(exporter.defaulted_amount, 2),
+                "pd_add": round(pd_add, 4),
+                "advance_adjustment": round(track_advance_adj, 4),
+                "source": "xrpl",
+            },
         },
     )

@@ -17,8 +17,9 @@ import json
 from decimal import ROUND_UP, Decimal
 
 from django.conf import settings
+from django.utils import timezone
 
-from apps.xrpl_gateway import services
+from apps.xrpl_gateway import crypto, services
 from apps.xrpl_gateway.models import LendingPool, XrplWallet
 
 from .models import Invoice
@@ -94,6 +95,131 @@ def tokenize_receivable(invoice: Invoice, pool: LendingPool, band: str | None = 
         invoice.receivable_mpt_id = res.created_id
         invoice.receivable_mint_tx_hash = res.tx_hash
         invoice.save(update_fields=["receivable_mpt_id", "receivable_mint_tx_hash", "updated_at"])
+
+
+def _platform_signer() -> XrplWallet | None:
+    """The platform account that signs on-chain attestations (the token issuer)."""
+    return XrplWallet.objects.filter(label="issuer").first()
+
+
+def anchor_credit_memory(invoice: Invoice, principal: Decimal) -> dict:
+    """
+    Write the permanent, Float-only credit record for this advance to the ledger.
+
+    Three on-chain artifacts, all encrypted-but-publicly-verifiable:
+      1. the invoice itself (anti-double-pledge on a shared ledger),
+      2. the financing contract, OFFERED to the US buyer as a credential they can
+         accept on-chain, and
+      3. a FINANCED event appended to the exporter's on-chain credit history — the
+         data the risk engine reads back to price repeat borrowers.
+
+    Best-effort by design: a hiccup writing the credit memory must never undo a
+    funded loan, so every artifact is attempted independently and failures are
+    swallowed (the on-chain loan + MPToken remain the source of truth).
+    """
+    out: dict = {}
+    issuer = _platform_signer()
+    if not issuer or not invoice.creditor_address:
+        return out
+    saved_fields: list[str] = []
+
+    # 1. Anchor the invoice — public integrity hash, encrypted body.
+    record = {
+        "ref": invoice.reference,
+        "seller": invoice.creditor_name,
+        "buyer": invoice.debtor_name,
+        "face": str(invoice.amount),
+        "ccy": invoice.currency,
+        "due": invoice.due_date.isoformat() if invoice.due_date else None,
+        "advance_rate": str(invoice.advance_rate),
+        "principal_usd": str(principal),
+    }
+    try:
+        att = services.attest_invoice(
+            issuer.seed, invoice.creditor_address, reference=invoice.reference, record=record
+        )
+        if att.validated:
+            invoice.attestation_tx_hash = att.tx_hash
+            invoice.attestation_hash = crypto.content_hash(record)
+            saved_fields += ["attestation_tx_hash", "attestation_hash"]
+            out["invoice_attestation"] = {
+                "tx_hash": att.tx_hash,
+                "hash": invoice.attestation_hash,
+                "explorer_url": _tx_url(att.tx_hash),
+            }
+    except Exception:
+        pass
+
+    # 2. Offer the financing contract to the buyer as an on-chain credential.
+    buyer = XrplWallet.objects.filter(label="buyer").first()
+    if buyer:
+        terms = {
+            "ref": invoice.reference,
+            "lender": "Float USD liquidity vault",
+            "borrower": invoice.creditor_name,
+            "obligor": invoice.debtor_name,
+            "principal_usd": str(principal),
+            "advance_rate": str(invoice.advance_rate),
+            "face_value": str(invoice.amount),
+            "currency": invoice.currency,
+            "due_date": invoice.due_date.isoformat() if invoice.due_date else None,
+            "terms": "Buyer pays invoice face at maturity; exporter repays loan "
+                     "principal + interest to the vault.",
+        }
+        try:
+            con = services.issue_contract(
+                issuer.seed, buyer.address, reference=invoice.reference, terms=terms
+            )
+            if con.validated:
+                invoice.contract_tx_hash = con.tx_hash
+                invoice.contract_hash = crypto.content_hash(terms)
+                saved_fields += ["contract_tx_hash", "contract_hash"]
+                out["contract"] = {
+                    "tx_hash": con.tx_hash,
+                    "hash": invoice.contract_hash,
+                    "buyer_address": buyer.address,
+                    "accepted": invoice.contract_accepted,
+                    "explorer_url": _tx_url(con.tx_hash),
+                }
+        except Exception:
+            pass
+
+    # 3. Append the FINANCED event to the exporter's on-chain credit history.
+    out.update(_record_credit_event(invoice, "FINANCED", principal))
+
+    if saved_fields:
+        invoice.save(update_fields=[*saved_fields, "updated_at"])
+    return out
+
+
+def _record_credit_event(invoice: Invoice, event: str, amount: Decimal) -> dict:
+    """Append one credit-lifecycle event to the exporter's on-chain history (best-effort)."""
+    issuer = _platform_signer()
+    if not issuer or not invoice.creditor_address:
+        return {}
+    try:
+        res = services.record_credit_event(
+            issuer.seed,
+            invoice.creditor_address,
+            {
+                "event": event,
+                "ref": invoice.reference,
+                "amount": str(amount),
+                "currency": "USD",
+                "at": timezone.now().isoformat(timespec="seconds"),
+            },
+        )
+        if res.validated:
+            return {
+                "credit_event": {
+                    "event": event,
+                    "tx_hash": res.tx_hash,
+                    "explorer_url": _tx_url(res.tx_hash),
+                }
+            }
+    except Exception:
+        pass
+    return {}
 
 
 def finance_invoice(invoice: Invoice, *, financed_by: str = "manual") -> dict:
@@ -178,6 +304,10 @@ def finance_invoice(invoice: Invoice, *, financed_by: str = "manual") -> dict:
     invoice.financed_by = financed_by
     invoice.save()
 
+    # 4. On-chain credit memory: anchor the invoice + contract and append the
+    #    FINANCED event to the exporter's permanent, Float-only credit history.
+    credit_memory = anchor_credit_memory(invoice, principal)
+
     return {
         "principal_usd": str(principal),
         "payout_currency": invoice.payout_currency,
@@ -195,6 +325,7 @@ def finance_invoice(invoice: Invoice, *, financed_by: str = "manual") -> dict:
             "tx_hash": invoice.receivable_mint_tx_hash or None,
             "explorer_url": _tx_url(invoice.receivable_mint_tx_hash) if invoice.receivable_mint_tx_hash else None,
         },
+        "credit_memory": credit_memory,
         "exporter_address": exporter.address,
         "exporter_balance_usd": str(exporter_usd),
         "exporter_balance_mxn": str(exporter_mxn),
@@ -264,6 +395,10 @@ def settle_invoice(invoice: Invoice) -> dict:
     invoice.settlement_tx_hash = rep.tx_hash
     invoice.save()
 
+    # Append the REPAID event to the exporter's on-chain credit history — this is
+    # what earns a repeat borrower a better rate next time.
+    credit_memory = _record_credit_event(invoice, "REPAID", repay)
+
     def _f(v, key):
         return v.get(key) if v else None
 
@@ -279,6 +414,85 @@ def settle_invoice(invoice: Invoice) -> dict:
         "pool_available_before": _f(vault_before, "assets_available"),
         "pool_available_after": _f(vault_after, "assets_available"),
         "pool_tvl_after": _f(vault_after, "assets_total"),
+        "credit_memory": credit_memory,
         "network": settings.XRPL_NETWORK,
         "validated": rep.validated,
+    }
+
+
+def accept_invoice_contract(invoice: Invoice) -> dict:
+    """
+    The US buyer accepts the financing contract on-chain (XLS-70 CredentialAccept).
+
+    This is the buyer's cryptographic signature that they acknowledge the
+    receivable and its terms — a trust-minimised agreement between parties who
+    don't share a database. Records the acceptance on the invoice.
+    """
+    if not invoice.contract_tx_hash:
+        raise FinancingError("No on-chain contract has been offered for this invoice yet.")
+    if invoice.contract_accepted:
+        return {
+            "already_accepted": True,
+            "tx_hash": invoice.contract_accept_tx_hash,
+            "explorer_url": _tx_url(invoice.contract_accept_tx_hash) if invoice.contract_accept_tx_hash else None,
+        }
+    issuer = _platform_signer()
+    buyer = XrplWallet.objects.filter(label="buyer").first()
+    if not issuer or not buyer:
+        raise FinancingError("Issuer or buyer wallet not managed here.")
+
+    res = services.accept_contract(buyer.seed, issuer.address, invoice.reference)
+    if not res.validated or res.engine_result != "tesSUCCESS":
+        raise FinancingError(f"Contract acceptance not validated: {res.engine_result}")
+
+    invoice.contract_accepted = True
+    invoice.contract_accept_tx_hash = res.tx_hash
+    invoice.save(update_fields=["contract_accepted", "contract_accept_tx_hash", "updated_at"])
+    return {
+        "accepted": True,
+        "buyer_address": buyer.address,
+        "tx_hash": res.tx_hash,
+        "explorer_url": _tx_url(res.tx_hash),
+        "contract_hash": invoice.contract_hash,
+        "network": settings.XRPL_NETWORK,
+    }
+
+
+def default_invoice(invoice: Invoice) -> dict:
+    """
+    Mark a financed invoice as defaulted on-chain (XLS-66 LoanManage tfLoanDefault)
+    and append a DEFAULTED event to the exporter's permanent credit history.
+
+    The next time this exporter seeks financing, the risk engine reads that
+    on-chain default back and prices their advance worse — the loss is remembered
+    on a shared ledger, not just in our database.
+    """
+    if invoice.status != Invoice.Status.FINANCED:
+        raise FinancingError(f"Only a financed invoice can default (status: {invoice.status}).")
+    if not invoice.loan_id:
+        raise FinancingError("Invoice has no on-chain loan to default.")
+
+    pool = LendingPool.current()
+    broker = XrplWallet.objects.filter(label="broker").first()
+    if not pool or not broker:
+        raise FinancingError("Broker wallet / pool not available.")
+
+    res = services.loan_default(broker.seed, invoice.loan_id)
+    if not res.validated or res.engine_result != "tesSUCCESS":
+        raise FinancingError(f"Loan default not validated: {res.engine_result}")
+
+    invoice.status = Invoice.Status.DEFAULTED
+    invoice.default_tx_hash = res.tx_hash
+    invoice.save(update_fields=["status", "default_tx_hash", "updated_at"])
+
+    amount = invoice.financed_amount or (invoice.amount * invoice.advance_rate)
+    credit_memory = _record_credit_event(invoice, "DEFAULTED", amount)
+    return {
+        "defaulted": True,
+        "loss_usd": str(amount),
+        "default_tx_hash": res.tx_hash,
+        "explorer_url": _tx_url(res.tx_hash),
+        "credit_memory": credit_memory,
+        "network": settings.XRPL_NETWORK,
+        "validated": res.validated,
     }

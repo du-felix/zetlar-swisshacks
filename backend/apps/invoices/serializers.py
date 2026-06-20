@@ -20,6 +20,13 @@ class InvoiceSerializer(serializers.ModelSerializer):
             "receivable_mpt_id",
             "receivable_mint_tx_hash",
             "financed_by",
+            "attestation_tx_hash",
+            "attestation_hash",
+            "contract_tx_hash",
+            "contract_hash",
+            "contract_accepted",
+            "contract_accept_tx_hash",
+            "default_tx_hash",
             "created_at",
             "updated_at",
         ]

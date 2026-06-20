@@ -134,3 +134,33 @@ class InvoiceViewSet(viewsets.ModelViewSet):
                 status=status.HTTP_503_SERVICE_UNAVAILABLE,
             )
         return Response({"invoice": InvoiceSerializer(invoice).data, **result})
+
+    @action(detail=True, methods=["post"], url_path="accept-contract")
+    def accept_contract(self, request, pk=None):
+        """The US buyer accepts the on-chain financing contract (XLS-70 CredentialAccept)."""
+        invoice = self.get_object()
+        try:
+            result = financing.accept_invoice_contract(invoice)
+        except FinancingError as exc:
+            return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+        except Exception as exc:
+            return Response(
+                {"detail": f"Contract acceptance failed: {exc}"},
+                status=status.HTTP_503_SERVICE_UNAVAILABLE,
+            )
+        return Response({"invoice": InvoiceSerializer(invoice).data, **result})
+
+    @action(detail=True, methods=["post"])
+    def default(self, request, pk=None):
+        """Mark a financed invoice defaulted on-chain → recorded in credit history."""
+        invoice = self.get_object()
+        try:
+            result = financing.default_invoice(invoice)
+        except FinancingError as exc:
+            return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+        except Exception as exc:
+            return Response(
+                {"detail": f"Default failed: {exc}"},
+                status=status.HTTP_503_SERVICE_UNAVAILABLE,
+            )
+        return Response({"invoice": InvoiceSerializer(invoice).data, **result})

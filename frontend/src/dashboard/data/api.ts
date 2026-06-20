@@ -219,7 +219,25 @@ export interface Balance {
   in_transit: string;
   received: string;
   paid_out: string;
+  mxn_available: string;
   currency: string;
+}
+export interface FxQuote {
+  pair: string; mid_price: string; our_rate: string; our_fee_pct: string;
+  bank_rate: string; bank_spread_pct: string; usd_in: string;
+  our_mxn_out: string; bank_mxn_out: string; you_keep_extra_mxn: string;
+}
+export interface Conversion {
+  id: number; usd_amount: string; mxn_amount: string; rate: string; created_at: string;
+}
+export function getFxQuote(usd: number): Promise<FxQuote> {
+  return req<FxQuote>(`/xrpl/fx/?usd=${usd}`);
+}
+export function getConversions(creditor: string): Promise<{ conversions: Conversion[] }> {
+  return req(`/conversions/?creditor=${encodeURIComponent(creditor)}`);
+}
+export function convertCurrency(creditor: string, usd: string): Promise<{ conversion: Conversion; balance: Balance }> {
+  return req("/conversions/", { method: "POST", body: JSON.stringify({ creditor_name: creditor, usd }) });
 }
 export interface Payout {
   id: number;

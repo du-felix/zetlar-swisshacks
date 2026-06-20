@@ -1,15 +1,15 @@
 import { useState } from "react";
-import { ArrowDownLeft, ArrowUpRight, ChevronRight, Copy, Download, Loader2, Send, X } from "lucide-react";
+import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, ChevronRight, Copy, Download, Loader2, Send, X } from "lucide-react";
 import { BankButton, BankCard } from "../components/bank";
 import { getTenant } from "../../dashboard/data/mock";
-import { getPayouts, listInvoices } from "../../dashboard/data/api";
+import { getConversions, getPayouts, listInvoices } from "../../dashboard/data/api";
 import { useAsync } from "../../dashboard/data/useApi";
 import { dateShort, usd } from "../../dashboard/lib/format";
 import { useLang } from "../i18n";
 
 interface Row {
   id: string; date: string; description: string; counterparty: string;
-  amount: number; status: "completed" | "pending"; kind?: "payout"; balance?: number;
+  amount: number; status: "completed" | "pending"; kind?: "payout" | "convert"; balance?: number;
 }
 
 export function Payments({ tenantId }: { tenantId: string }) {
@@ -18,8 +18,10 @@ export function Payments({ tenantId }: { tenantId: string }) {
   const [selected, setSelected] = useState<Row | null>(null);
   const { data, loading } = useAsync(() => listInvoices({ creditor: tenant.name }));
   const { data: payoutData } = useAsync(() => getPayouts(tenant.name));
+  const { data: convData } = useAsync(() => getConversions(tenant.name));
   const mine = data?.results ?? [];
   const payouts = payoutData?.payouts ?? [];
+  const convs = convData?.conversions ?? [];
 
   // Derive bank-style transactions from invoices + payouts.
   const rows: Row[] = [];
@@ -37,6 +39,9 @@ export function Payments({ tenantId }: { tenantId: string }) {
   });
   payouts.forEach((p) => {
     rows.push({ id: "po-" + p.id, date: p.created_at, description: `Transferencia a tu banco · ${p.institution || "SPEI"}`, counterparty: p.spei_ref, amount: -Number(p.amount), status: "completed", kind: "payout" });
+  });
+  convs.forEach((c) => {
+    rows.push({ id: "cv-" + c.id, date: c.created_at, description: `Conversión USD → MXN · ${usd(Number(c.mxn_amount))} MXN`, counterparty: `AMM · ${c.rate} MXN/USD`, amount: -Number(c.usd_amount), status: "completed", kind: "convert" });
   });
 
   // Running balance over completed cash movements (oldest → newest), then show newest first.
@@ -88,10 +93,11 @@ export function Payments({ tenantId }: { tenantId: string }) {
           <div className="divide-y divide-bank-line">
             {rows.map((tx) => {
               const positive = tx.amount > 0;
-              const Icon = tx.kind === "payout" ? Send : positive ? ArrowDownLeft : ArrowUpRight;
+              const Icon = tx.kind === "convert" ? ArrowLeftRight : tx.kind === "payout" ? Send : positive ? ArrowDownLeft : ArrowUpRight;
+              const avatar = tx.kind === "convert" ? "bg-bank-bluebg text-bank-blue" : tx.kind === "payout" ? "bg-bank-navybg text-bank-navy" : positive ? "bg-bank-mintbg text-bank-mint" : "bg-bank-dangerbg text-bank-danger";
               return (
                 <button key={tx.id} onClick={() => setSelected(tx)} className="flex w-full items-center gap-4 px-5 py-3.5 text-left transition-colors hover:bg-bank-soft">
-                  <span className={`grid size-9 shrink-0 place-items-center rounded-full ${tx.kind === "payout" ? "bg-bank-navybg text-bank-navy" : positive ? "bg-bank-mintbg text-bank-mint" : "bg-bank-dangerbg text-bank-danger"}`}><Icon className="size-4" /></span>
+                  <span className={`grid size-9 shrink-0 place-items-center rounded-full ${avatar}`}><Icon className="size-4" /></span>
                   <div className="min-w-0 flex-1">
                     <div className="truncate text-[14px] font-medium text-bank-ink">{tx.description}</div>
                     <div className="font-mono text-[11.5px] text-bank-muted">{dateShort(tx.date)} · {tx.counterparty}</div>

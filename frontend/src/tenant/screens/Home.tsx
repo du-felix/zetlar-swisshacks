@@ -1,8 +1,8 @@
-import { useState } from "react";
-import { ArrowUpRight, Banknote, ChevronRight, Clock, Loader2, Plug, Send, ShieldCheck, X, Zap } from "lucide-react";
+import { useEffect, useState } from "react";
+import { ArrowLeftRight, ArrowUpRight, Banknote, ChevronRight, Clock, Loader2, Plug, Send, ShieldCheck, X, Zap } from "lucide-react";
 import { BankButton, BankCard } from "../components/bank";
 import { getTenant } from "../../dashboard/data/mock";
-import { createPayout, getBalance, getBankAccounts, listInvoices, type BankAccount } from "../../dashboard/data/api";
+import { convertCurrency, createPayout, getBalance, getBankAccounts, getFxQuote, listInvoices, type BankAccount, type FxQuote } from "../../dashboard/data/api";
 import { useAsync } from "../../dashboard/data/useApi";
 import { usd } from "../../dashboard/lib/format";
 import { useLang } from "../i18n";
@@ -26,7 +26,9 @@ export function Home({ tenantId, go }: { tenantId: string; go: (r: TenantRoute, 
   const accounts = acctData?.accounts ?? [];
   const mine = data?.results ?? [];
   const [withdraw, setWithdraw] = useState(false);
+  const [convert, setConvert] = useState(false);
   const { tasks } = useTenantTasks(tenantId, tenant.name);
+  const mxnAvail = bal ? Number(bal.mxn_available) : 0;
 
   const advances = mine.filter((i) => ["financed", "settled"].includes(i.status));
   const available = bal ? Number(bal.available) : 0;
@@ -52,13 +54,23 @@ export function Home({ tenantId, go }: { tenantId: string; go: (r: TenantRoute, 
               <div className="tnum mt-2 flex items-center gap-3 font-serif text-[46px] font-medium leading-none text-bank-ink">
                 {!bal ? <Loader2 className="size-7 animate-spin text-bank-muted" /> : usd(available)}
               </div>
-              <div className="mt-3 flex items-center gap-2 text-[13.5px] text-bank-muted">
-                <Clock className="size-4 text-bank-bronze" />
-                <span className="tnum font-medium text-bank-ink">{usd(inTransit)}</span> {t.home.inTransit.toLowerCase()}
+              <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-[13.5px] text-bank-muted">
+                <span className="flex items-center gap-2">
+                  <Clock className="size-4 text-bank-bronze" />
+                  <span className="tnum font-medium text-bank-ink">{usd(inTransit)}</span> {t.home.inTransit.toLowerCase()}
+                </span>
+                {mxnAvail > 0 && (
+                  <span className="flex items-center gap-1.5 border-l border-bank-line pl-4">
+                    <span className="tnum font-medium text-bank-ink">{usd(mxnAvail)}</span> en MXN
+                  </span>
+                )}
               </div>
-              <div className="mt-4">
+              <div className="mt-4 flex flex-wrap gap-2">
                 <BankButton onClick={() => setWithdraw(true)} disabled={available <= 0} className="px-4 py-2.5 text-[13.5px]">
                   <Send className="size-4" /> Transferir a tu banco
+                </BankButton>
+                <BankButton variant="secondary" onClick={() => setConvert(true)} disabled={available <= 0} className="px-4 py-2.5 text-[13.5px]">
+                  <ArrowLeftRight className="size-4" /> Convertir a MXN
                 </BankButton>
               </div>
             </div>
@@ -151,6 +163,93 @@ export function Home({ tenantId, go }: { tenantId: string; go: (r: TenantRoute, 
           onDone={() => refetchBal()}
         />
       )}
+
+      {convert && (
+        <ConvertModal
+          creditorName={tenant.name}
+          available={available}
+          onClose={() => setConvert(false)}
+          onDone={() => refetchBal()}
+        />
+      )}
+    </div>
+  );
+}
+
+function ConvertModal({
+  creditorName, available, onClose, onDone,
+}: {
+  creditorName: string;
+  available: number;
+  onClose: () => void;
+  onDone: () => void;
+}) {
+  const [amount, setAmount] = useState(String(Math.round(available)));
+  const [quote, setQuote] = useState<FxQuote | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [done, setDone] = useState<{ mxn: string; rate: string } | null>(null);
+  const [err, setErr] = useState("");
+  const n = Number(amount);
+
+  useEffect(() => {
+    if (!(n > 0)) { setQuote(null); return; }
+    let alive = true;
+    const id = setTimeout(() => { getFxQuote(n).then((q) => { if (alive) setQuote(q); }).catch(() => {}); }, 250);
+    return () => { alive = false; clearTimeout(id); };
+  }, [n]);
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy(true); setErr("");
+    try {
+      const r = await convertCurrency(creditorName, String(n));
+      setDone({ mxn: r.conversion.mxn_amount, rate: r.conversion.rate });
+      onDone();
+    } catch { setErr("No se pudo convertir. Revisa el monto disponible."); }
+    finally { setBusy(false); }
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 grid place-items-center bg-bank-ink/40 p-4 backdrop-blur-sm">
+      <div className="w-full max-w-md rounded-xl border border-bank-line bg-bank-surface p-6 shadow-xl">
+        <div className="flex items-start justify-between">
+          <h2 className="font-serif text-[19px] font-medium text-bank-ink">Convertir USD → MXN</h2>
+          <button onClick={onClose} className="rounded-lg p-1 text-bank-muted hover:bg-bank-soft hover:text-bank-ink"><X className="size-4" /></button>
+        </div>
+
+        {done ? (
+          <div className="mt-6 grid place-items-center gap-2 py-4 text-center">
+            <span className="grid size-14 place-items-center rounded-full bg-bank-mintbg text-bank-mint"><ArrowLeftRight className="size-7" /></span>
+            <div className="tnum font-serif text-[28px] font-medium text-bank-ink">{usd(Number(done.mxn))} <span className="text-[18px] text-bank-muted">MXN</span></div>
+            <div className="text-[13px] text-bank-muted">A {done.rate} MXN/USD vía AMM on-chain (XRPL)</div>
+            <BankButton onClick={onClose} className="mt-2 w-full">Listo</BankButton>
+          </div>
+        ) : (
+          <form className="mt-5 space-y-3" onSubmit={submit}>
+            <label className="block">
+              <span className="mb-1 block text-[12.5px] font-medium text-bank-ink">Monto (USD)</span>
+              <input value={amount} onChange={(e) => setAmount(e.target.value.replace(/[^\d.]/g, ""))}
+                inputMode="decimal" className="w-full rounded-md border border-bank-line bg-bank-surface px-3 py-2 font-mono text-[15px] text-bank-ink outline-none focus:border-bank-navy" />
+              <div className="mt-1 flex items-center justify-between text-[11.5px] text-bank-muted">
+                <span>Disponible {usd(available)}</span>
+                <button type="button" onClick={() => setAmount(String(Math.round(available)))} className="font-medium text-bank-bronze hover:underline">Todo</button>
+              </div>
+            </label>
+            {quote && n > 0 && (
+              <div className="space-y-1.5 rounded-lg border border-bank-line bg-bank-soft px-3.5 py-3 text-[13px]">
+                <div className="flex items-center justify-between"><span className="text-bank-muted">Recibes</span><span className="tnum font-semibold text-bank-ink">{usd(Number(quote.our_mxn_out))} MXN</span></div>
+                <div className="flex items-center justify-between"><span className="text-bank-muted">Tipo de cambio</span><span className="tnum font-mono text-bank-ink">{quote.our_rate} <span className="text-bank-muted">({quote.our_fee_pct}%)</span></span></div>
+                <div className="flex items-center justify-between border-t border-bank-line pt-1.5"><span className="text-bank-mint">Ahorras vs banco</span><span className="tnum font-semibold text-bank-mint">+{usd(Number(quote.you_keep_extra_mxn))} MXN</span></div>
+              </div>
+            )}
+            {err && <p className="text-[12.5px] text-bank-danger">{err}</p>}
+            <BankButton type="submit" disabled={busy || !(n > 0) || n > available} className="mt-1 w-full">
+              {busy ? <Loader2 className="size-4 animate-spin" /> : <ArrowLeftRight className="size-4" />} Convertir
+            </BankButton>
+            <p className="text-center text-[11px] text-bank-muted">FX on-chain (XLS-30 AMM) · ~0.5% vs ~3% del banco.</p>
+          </form>
+        )}
+      </div>
     </div>
   );
 }

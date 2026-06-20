@@ -13,6 +13,7 @@ them to an HTTP status or an agent decision record).
 """
 from __future__ import annotations
 
+import json
 from decimal import ROUND_UP, Decimal
 
 from django.conf import settings
@@ -68,7 +69,23 @@ def tokenize_receivable(invoice: Invoice, pool: LendingPool, band: str | None = 
         issuer = XrplWallet.objects.get(label="issuer")
     except XrplWallet.DoesNotExist:
         return
-    meta = f"zetlar:receivable:{invoice.reference}:{band or '?'}:{invoice.amount}{invoice.currency}"
+    # XLS-89d-compliant JSON metadata so the receivable token is discoverable by
+    # explorers/indexers (otherwise xrpl-py warns and indexers skip it).
+    meta = json.dumps({
+        "ticker": "ZRCV",
+        "name": f"zetlar receivable {invoice.reference}",
+        "desc": f"Verified export receivable: {invoice.creditor_name} -> {invoice.debtor_name}",
+        "icon": "https://zetlar.example/receivable.png",
+        "asset_class": "rwa",
+        "asset_subclass": "private_credit",
+        "issuer_name": "zetlar",
+        "additional_info": {
+            "invoice_reference": invoice.reference,
+            "risk_band": band or "unrated",
+            "face_value": str(invoice.amount),
+            "currency": invoice.currency,
+        },
+    }, separators=(",", ":"))
     try:
         res = services.mint_receivable_token(issuer.seed, metadata=meta)
     except Exception:  # bleeding-edge primitive — degrade gracefully

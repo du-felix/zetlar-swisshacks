@@ -18,13 +18,15 @@ import {
 import { toast } from "sonner";
 
 import {
-  api,
+  agentStatus as fetchAgentStatus,
+  agentTick,
+  updateAgentPolicy,
   type AgentAction,
   type AgentDecision,
   type AgentPolicy,
   type AgentStats,
   type AgentStatus,
-} from "@/lib/api";
+} from "@/dashboard/data/api";
 import { fmtNum, fmtUSD, shortHash, shortId, txUrl } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
@@ -274,7 +276,7 @@ export function AgentPanel({
   // Poll the feed every ~4s while the agent is enabled. Best-effort.
   const pollStatus = useCallback(async () => {
     try {
-      const s = await api.agentStatus();
+      const s = await fetchAgentStatus();
       setPolicy(s.policy);
       setStats(s.stats);
       setDecisions(s.latest_decisions ?? []);
@@ -302,7 +304,7 @@ export function AgentPanel({
     const prev = policy;
     setPolicy({ ...policy, enabled: next }); // optimistic
     try {
-      const res = await api.updateAgentPolicy({ enabled: next });
+      const res = await updateAgentPolicy({ enabled: next });
       setPolicy(res.policy);
       toast.success(next ? "Agent armed" : "Agent paused", {
         description: next
@@ -322,7 +324,7 @@ export function AgentPanel({
   async function onRunCycle() {
     setRunning(true);
     try {
-      const res = await api.agentTick();
+      const res = await agentTick();
       setStats(res.stats);
       setDecisions((prev) => {
         const fresh = res.decisions ?? [];

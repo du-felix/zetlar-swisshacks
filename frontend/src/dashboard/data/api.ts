@@ -130,3 +130,88 @@ export interface PoolInfo {
 export function getPool(): Promise<PoolInfo> {
   return req<PoolInfo>("/xrpl/pool/");
 }
+
+// --- Autonomous underwriting agent (apps/agent) ------------------------------
+// The operator-cockpit "Agent" screen reads status, runs cycles, and edits the
+// guardrail policy. The agent funds APPROVE-gated invoices on-chain itself.
+
+export type AgentAction = "ACTED" | "SKIPPED" | "BLOCKED" | "ERROR";
+
+export interface AgentPolicy {
+  enabled: boolean;
+  require_kyc: boolean;
+  require_spread: boolean;
+  min_score: string;
+  max_advance_per_invoice: string;
+  max_advance_per_cycle: string;
+  pool_cost_apr: string;
+  recovery_rate: string;
+  updated_at: string;
+}
+
+export interface AgentDecision {
+  id: number;
+  invoice: number | null;
+  invoice_reference: string;
+  action: AgentAction;
+  rule: string;
+  rationale: string;
+  inputs: Record<string, unknown>;
+  amount: string | null;
+  tx_hash: string;
+  loan_id: string;
+  mpt_issuance_id: string;
+  explorer_url: string | null;
+  trigger: string;
+  created_at: string;
+}
+
+export interface AgentStats {
+  decisions_total: number;
+  funded_count: number;
+  funded_total_usd: string;
+  drafts_waiting: number;
+  blocked_count: number;
+}
+
+export interface AgentStatus {
+  policy: AgentPolicy;
+  stats: AgentStats;
+  network: string;
+  latest_decisions: AgentDecision[];
+}
+
+export interface AgentTickResult {
+  summary: {
+    enabled: boolean;
+    trigger?: string;
+    considered: number;
+    funded: number;
+    detail?: string;
+    available_after?: string;
+    cycle_remaining_after?: string;
+    decision_ids?: number[];
+  };
+  decisions: AgentDecision[];
+  stats: AgentStats;
+}
+
+const emptyPost: RequestInit = { method: "POST", body: JSON.stringify({}) };
+
+export function agentStatus(): Promise<AgentStatus> {
+  return req<AgentStatus>("/agent/status/");
+}
+export function agentDecisions(): Promise<AgentDecision[]> {
+  return req<AgentDecision[]>("/agent/decisions/");
+}
+export function agentTick(): Promise<AgentTickResult> {
+  return req<AgentTickResult>("/agent/tick/", emptyPost);
+}
+export function updateAgentPolicy(
+  body: Partial<AgentPolicy>,
+): Promise<{ policy: AgentPolicy; changed: string[] }> {
+  return req<{ policy: AgentPolicy; changed: string[] }>("/agent/policy/", {
+    method: "POST",
+    body: JSON.stringify(body),
+  });
+}

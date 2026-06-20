@@ -1,10 +1,10 @@
 import { useEffect, useState } from "react";
-import { AlertCircle, Check, ChevronLeft, CircleCheck, Clock, Layers, Loader2, Lock, Shield } from "lucide-react";
+import { AlertCircle, Check, ChevronLeft, CircleCheck, Clock, ExternalLink, Layers, Loader2, Lock, Shield } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { BankButton, BankCard } from "../components/bank";
 import { RailsReveal } from "../components/RailsReveal";
 import { getTenant } from "../../dashboard/data/mock";
-import { financeInvoice, listInvoices, underwrite, type ApiInvoice, type UnderwriteResult } from "../../dashboard/data/api";
+import { financeInvoice, listInvoices, underwrite, type ApiInvoice, type FinanceResult, type UnderwriteResult } from "../../dashboard/data/api";
 import { mapStatus, STATUS_LABEL_EN, STATUS_LABEL_ES, type DisplayStatus } from "../../dashboard/data/clients";
 import { useAsync } from "../../dashboard/data/useApi";
 import { usd } from "../../dashboard/lib/format";
@@ -67,7 +67,7 @@ export function InvoiceDetail({ tenantId, invoiceId, go }: Props) {
   const [offerLoading, setOfferLoading] = useState(false);
   const [offerError, setOfferError] = useState<string | null>(null);
   const [financing, setFinancing] = useState(false);
-  const [done, setDone] = useState<ApiInvoice | null>(null);
+  const [done, setDone] = useState<FinanceResult | null>(null);
   const [financeError, setFinanceError] = useState<string | null>(null);
 
   const isDraft = fetched?.status === "draft" && !done;
@@ -102,8 +102,8 @@ export function InvoiceDetail({ tenantId, invoiceId, go }: Props) {
 
   // ---- success moment (just financed) ----
   if (done) {
-    const net = Number(done.financed_amount ?? done.payout_amount ?? Number(done.amount) * Number(done.advance_rate));
-    const holdback = Math.max(0, Number(done.amount) - net);
+    const net = Number(done.principal_usd);
+    const holdback = Math.max(0, Number(done.invoice.amount) - net);
     return (
       <div className="mx-auto max-w-lg space-y-4 py-2">
         {back}
@@ -113,15 +113,20 @@ export function InvoiceDetail({ tenantId, invoiceId, go }: Props) {
           <p className="mt-2 text-[14px] text-bank-muted">{t.fin.confirmedSub}</p>
           <div className="z-pop tnum mt-5 text-[44px] font-semibold leading-none text-bank-ink">+{usd(net)}</div>
           <div className="mt-2 inline-flex items-center gap-1.5 text-[13px] text-bank-muted"><Clock className="size-3.5 text-bank-blue" /> {t.fin.arrivesVal}</div>
-          <div className="mt-1 text-[13px] text-bank-muted">{done.reference} · {done.debtor_name}</div>
+          <div className="mt-1 text-[13px] text-bank-muted">{done.invoice.reference} · {done.invoice.debtor_name}</div>
           {holdback > 0 && (
             <div className="mt-4 flex items-center justify-center gap-1.5 rounded-lg bg-bank-surface/70 px-3 py-2 text-[12.5px] text-bank-muted">
-              <Lock className="size-3.5" /> {t.fin.confirmedReserve.replace("{amount}", usd(holdback)).replace("{buyer}", done.debtor_name)}
+              <Lock className="size-3.5" /> {t.fin.confirmedReserve.replace("{amount}", usd(holdback)).replace("{buyer}", done.invoice.debtor_name)}
             </div>
+          )}
+          {done.loan?.tx_hash && (
+            <a href={done.loan.explorer_url} target="_blank" rel="noreferrer" className="mt-2 inline-flex items-center gap-1 font-mono text-[11px] text-bank-blue hover:underline">
+              tx {done.loan.tx_hash.slice(0, 10)}… <ExternalLink className="size-3" />
+            </a>
           )}
         </BankCard>
 
-        <RailsBlock invoice={done} />
+        <RailsBlock invoice={done.invoice} />
 
         <div className="flex gap-3">
           <BankButton variant="secondary" className="flex-1" onClick={() => go("invoices")}>{t.nav.invoices}</BankButton>

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { AlertCircle, Check, ChevronLeft, ChevronRight, Loader2, Plus, RefreshCw, Search, X, Zap } from "lucide-react";
+import { AlertCircle, ArrowUpRight, Check, ChevronLeft, ChevronRight, Coins, Loader2, Plus, RefreshCw, Search, X, Zap } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Panel, Pill } from "../components/primitives";
 import { UnderwritingReport } from "../components/UnderwritingReport";
@@ -10,10 +10,13 @@ import {
   underwrite,
   getUnderwriting,
   financeInvoice,
+  settleInvoice,
   type ApiInvoice,
+  type FinanceResult,
   type InvoiceQuery,
   type InvoiceStats,
   type Page,
+  type SettleResult,
   type UnderwriteResult,
 } from "../data/api";
 import { TENANTS } from "../data/mock";
@@ -50,7 +53,9 @@ function Drawer({ inv, onClose, onChanged }: { inv: ApiInvoice; onClose: () => v
   const [saved, setSaved] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [financing, setFinancing] = useState(false);
-  const [financed, setFinanced] = useState<ApiInvoice | null>(null);
+  const [financed, setFinanced] = useState<FinanceResult | null>(null);
+  const [settling, setSettling] = useState(false);
+  const [settled, setSettled] = useState<SettleResult | null>(null);
 
   useEffect(() => {
     let alive = true;
@@ -74,6 +79,12 @@ function Drawer({ inv, onClose, onChanged }: { inv: ApiInvoice; onClose: () => v
     catch (e) { setErr(e instanceof Error ? e.message : "Financing failed"); }
     finally { setFinancing(false); }
   };
+  const runSettle = async () => {
+    setSettling(true); setErr(null);
+    try { const r = await settleInvoice(inv.id); setSettled(r); onChanged(); }
+    catch (e) { setErr(e instanceof Error ? e.message : "Settlement failed"); }
+    finally { setSettling(false); }
+  };
 
   return (
     <div className="fixed inset-0 z-50 flex justify-end">
@@ -95,7 +106,22 @@ function Drawer({ inv, onClose, onChanged }: { inv: ApiInvoice; onClose: () => v
           </div>
 
           {err && <div className="mb-3 flex items-start gap-2 rounded-lg bg-z-coral/10 px-3 py-2 text-[12.5px] text-z-coral"><AlertCircle className="mt-0.5 size-4 shrink-0" />{err}</div>}
-          {financed && <div className="mb-3 flex items-center gap-2 rounded-lg bg-z-mint/10 px-3 py-2.5 text-[13px] text-z-mint"><Check className="size-4" /> Advanced on-chain — {usd(Number(financed.financed_amount ?? 0))} released{financed.financing_tx_hash ? ` · tx ${financed.financing_tx_hash.slice(0, 10)}…` : ""}.</div>}
+          {financed && (
+            <div className="mb-3 flex flex-wrap items-center gap-x-2 gap-y-1 rounded-lg bg-z-mint/10 px-3 py-2.5 text-[13px] text-z-mint">
+              <Check className="size-4" /> Advanced on-chain — {usd(Number(financed.principal_usd))} released.
+              <a href={financed.loan.explorer_url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 font-mono text-[11.5px] underline">
+                loan {financed.loan.tx_hash.slice(0, 10)}… <ArrowUpRight className="size-3" />
+              </a>
+            </div>
+          )}
+          {settled && (
+            <div className="mb-3 flex flex-wrap items-center gap-x-2 gap-y-1 rounded-lg bg-z-blue/10 px-3 py-2.5 text-[13px] text-z-blue">
+              <Coins className="size-4" /> Settled — {usd(Number(settled.repayment_usd))} repaid to the vault + yield.
+              <a href={settled.explorer_url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 font-mono text-[11.5px] underline">
+                tx {settled.repayment_tx_hash.slice(0, 10)}… <ArrowUpRight className="size-3" />
+              </a>
+            </div>
+          )}
 
           {loading ? (
             <div className="flex items-center justify-center gap-2 py-16 text-[13px] text-z-muted"><Loader2 className="size-4 animate-spin" /> Loading assessment…</div>
@@ -112,13 +138,18 @@ function Drawer({ inv, onClose, onChanged }: { inv: ApiInvoice; onClose: () => v
             <button onClick={rerun} disabled={running || financing} className="flex flex-1 items-center justify-center gap-2 rounded-xl border border-z-line bg-z-panel py-2.5 text-[13px] font-medium text-z-ink transition-colors hover:bg-z-panel2 disabled:opacity-50">
               {running ? <Loader2 className="size-4 animate-spin" /> : <RefreshCw className="size-4" />} {report ? "Re-run underwriting" : "Run underwriting"}
             </button>
-            {inv.status === "draft" && (
+            {inv.status === "draft" && !financed && (
               <button onClick={runFin} disabled={financing || running} className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-z-mint py-2.5 text-[13px] font-semibold text-white transition-colors hover:bg-[#0c8d6e] disabled:opacity-50">
                 {financing ? <Loader2 className="size-4 animate-spin" /> : <Zap className="size-4" />} Finance on-chain
               </button>
             )}
+            {(inv.status === "financed" || financed) && !settled && (
+              <button onClick={runSettle} disabled={settling || running} className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-z-blue py-2.5 text-[13px] font-semibold text-white transition-colors hover:bg-[#1e54d4] disabled:opacity-50">
+                {settling ? <Loader2 className="size-4 animate-spin" /> : <Coins className="size-4" />} Settle (buyer repaid)
+              </button>
+            )}
           </div>
-          <p className="mt-2 text-[11px] text-z-muted">Re-running saves a fresh assessment (verify → buyer-anchored assess). Financing originates the advance on XRPL Devnet.</p>
+          <p className="mt-2 text-[11px] text-z-muted">Financing originates the XLS-66 loan on Devnet; settling repays it to the vault with lender yield. Both are real on-chain transactions.</p>
         </div>
       </div>
     </div>

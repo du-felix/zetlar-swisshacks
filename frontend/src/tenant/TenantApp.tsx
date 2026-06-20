@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { CreditCard, FileText, Home as HomeIcon, LogOut, Plug } from "lucide-react";
+import { CreditCard, FileText, Home as HomeIcon, LogOut, Plug, ShieldCheck } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { BoltMark, Wordmark } from "../dashboard/components/Brand";
 import { getTenant } from "../dashboard/data/mock";
@@ -9,8 +9,9 @@ import { Invoices } from "./screens/Invoices";
 import { InvoiceDetail } from "./screens/InvoiceDetail";
 import { Payments } from "./screens/Payments";
 import { Connections } from "./screens/Connections";
+import { Verification } from "./screens/Verification";
 
-export type TenantRoute = "home" | "invoices" | "invoiceDetail" | "payments" | "connections";
+export type TenantRoute = "home" | "invoices" | "invoiceDetail" | "payments" | "connections" | "verification";
 
 interface Props {
   tenantId: string;
@@ -53,6 +54,7 @@ function Shell({ tenantId, impersonating, onExitImpersonation, onLogout }: Props
     { key: "invoices", label: t.nav.invoices, icon: FileText },
     { key: "payments", label: t.nav.payments, icon: CreditCard },
     { key: "connections", label: t.nav.connections, icon: Plug },
+    { key: "verification", label: "Verificación", icon: ShieldCheck },
   ];
 
   return (
@@ -141,7 +143,14 @@ function Shell({ tenantId, impersonating, onExitImpersonation, onLogout }: Props
               {route === "invoiceDetail" && <InvoiceDetail tenantId={tenantId} invoiceId={detailId} go={go} />}
               {route === "payments" && <Payments tenantId={tenantId} />}
               {route === "connections" && <Connections tenantId={tenantId} />}
+              {route === "verification" && <Verification tenantId={tenantId} />}
             </div>
+
+            <footer className="mx-auto mt-8 max-w-[920px] border-t border-bank-line px-4 pb-8 pt-4 text-[11px] leading-relaxed text-bank-muted sm:px-6">
+              <span className="font-medium text-bank-ink2">zetlar</span> · Financiamiento de facturas para exportadores ·
+              CFDI/SAT verificado · liquidación por SPEI (MXN) y RLUSD (USD) ·
+              Tus datos se transmiten cifrados. Demo sobre XRPL Devnet.
+            </footer>
           </main>
         </div>
       </div>

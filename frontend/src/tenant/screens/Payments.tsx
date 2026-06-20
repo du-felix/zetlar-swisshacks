@@ -30,18 +30,18 @@ export function Payments({ tenantId }: { tenantId: string }) {
     const adv = Number(i.financed_amount ?? face * Number(i.advance_rate));
     const holdback = Math.max(0, face - adv);
     if (["financed", "settled"].includes(i.status)) {
-      rows.push({ id: i.id + "-a", date: i.created_at, description: `Early payment · ${i.reference}`, counterparty: "zetlar advance", amount: adv, status: "completed" });
-      rows.push({ id: i.id + "-f", date: i.created_at, description: `Financing fee · ${i.reference}`, counterparty: "zetlar", amount: -Math.round(face * 0.03), status: "completed" });
+      rows.push({ id: i.id + "-a", date: i.created_at, description: `${t.payx.earlyPayment} · ${i.reference}`, counterparty: "zetlar advance", amount: adv, status: "completed" });
+      rows.push({ id: i.id + "-f", date: i.created_at, description: `${t.payx.financingFee} · ${i.reference}`, counterparty: "zetlar", amount: -Math.round(face * 0.03), status: "completed" });
     }
     // The reserve (face − advance) is the exporter's money, held back until the buyer pays.
     if (i.status === "financed") rows.push({ id: i.id + "-r", date: i.due_date ?? i.created_at, description: `${t.pay.reservePending} · ${i.debtor_name}`, counterparty: i.debtor_name, amount: holdback, status: "pending" });
     if (i.status === "settled") rows.push({ id: i.id + "-r", date: i.created_at, description: `${t.pay.reserveReleased} · ${i.debtor_name}`, counterparty: i.debtor_name, amount: holdback, status: "completed" });
   });
   payouts.forEach((p) => {
-    rows.push({ id: "po-" + p.id, date: p.created_at, description: `Transferencia a tu banco · ${p.institution || "SPEI"}`, counterparty: p.spei_ref, amount: -Number(p.amount), status: "completed", kind: "payout" });
+    rows.push({ id: "po-" + p.id, date: p.created_at, description: `${t.payx.bankTransfer} · ${p.institution || "SPEI"}`, counterparty: p.spei_ref, amount: -Number(p.amount), status: "completed", kind: "payout" });
   });
   convs.forEach((c) => {
-    rows.push({ id: "cv-" + c.id, date: c.created_at, description: `Conversión USD → MXN · ${usd(Number(c.mxn_amount))} MXN`, counterparty: `AMM · ${c.rate} MXN/USD`, amount: -Number(c.usd_amount), status: "completed", kind: "convert" });
+    rows.push({ id: "cv-" + c.id, date: c.created_at, description: `${t.payx.conversion.replace("{mxn}", String(usd(Number(c.mxn_amount))))}`, counterparty: `AMM · ${c.rate} MXN/USD`, amount: -Number(c.usd_amount), status: "completed", kind: "convert" });
   });
 
   // Running balance over completed cash movements (oldest → newest), then show newest first.
@@ -54,7 +54,7 @@ export function Payments({ tenantId }: { tenantId: string }) {
   rows.reverse();
 
   const exportCsv = () => {
-    const data = [["Date", "Description", "Counterparty", "Amount", "Status"], ...rows.map((r) => [r.date.slice(0, 10), r.description, r.counterparty, String(r.amount), r.status])];
+    const data = [[t.payx.csvDate, t.payx.csvDescription, t.payx.csvCounterparty, t.payx.csvAmount, t.payx.csvStatus], ...rows.map((r) => [r.date.slice(0, 10), r.description, r.counterparty, String(r.amount), r.status])];
     const csv = data.map((r) => r.map((c) => `"${c}"`).join(",")).join("\n");
     const url = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
     const a = document.createElement("a"); a.href = url; a.download = `zetlar-statement-${tenantId}.csv`; a.click(); URL.revokeObjectURL(url);
@@ -75,7 +75,7 @@ export function Payments({ tenantId }: { tenantId: string }) {
           <BankCard key={a.iban} className="p-5">
             <div className="flex items-center justify-between">
               <span className="rounded-full bg-bank-soft px-2.5 py-1 text-[12px] font-medium text-bank-ink2">{a.currency}</span>
-              <button onClick={() => navigator.clipboard?.writeText(a.iban)} className="text-bank-muted hover:text-bank-ink" aria-label="Copy IBAN"><Copy className="size-4" /></button>
+              <button onClick={() => navigator.clipboard?.writeText(a.iban)} className="text-bank-muted hover:text-bank-ink" aria-label={t.payx.copyIban}><Copy className="size-4" /></button>
             </div>
             <div className="mt-3 text-[12.5px] text-bank-muted">{a.label} · {t.pay.iban}</div>
             <div className="tnum mt-1 font-mono text-[15px] tracking-wide text-bank-ink">{a.iban}</div>
@@ -106,7 +106,7 @@ export function Payments({ tenantId }: { tenantId: string }) {
                     <div className={`tnum text-[14.5px] font-semibold ${positive ? "text-bank-mint" : "text-bank-danger"}`}>{positive ? "+" : "−"}{usd(Math.abs(tx.amount))}</div>
                     {tx.status === "pending"
                       ? <div className="text-[11px] text-bank-amber">{t.pay.pending}</div>
-                      : <div className="tnum font-mono text-[11px] text-bank-muted">Saldo {usd(tx.balance ?? 0)}</div>}
+                      : <div className="tnum font-mono text-[11px] text-bank-muted">{t.payx.balance.replace("{amount}", String(usd(tx.balance ?? 0)))}</div>}
                   </div>
                   <ChevronRight className="size-4 shrink-0 text-bank-muted" />
                 </button>
@@ -122,19 +122,19 @@ export function Payments({ tenantId }: { tenantId: string }) {
   );
 }
 
-function downloadReceipt(row: Row, tenantName: string) {
+function downloadReceipt(row: Row, tenantName: string, t: any) {
   const lines = [
-    "COMPROBANTE · zetlar",
+    t.payx.receiptHeader,
     "",
-    `Concepto:      ${row.description}`,
-    `Contraparte:   ${row.counterparty}`,
-    `Fecha valor:   ${row.date.slice(0, 10)}`,
-    `Monto:         ${row.amount > 0 ? "+" : "−"}${usd(Math.abs(row.amount))}`,
-    `Estado:        ${row.status === "pending" ? "Pendiente" : "Completado"}`,
-    row.balance != null ? `Saldo despues: ${usd(row.balance)}` : "",
-    `Beneficiario:  ${tenantName}`,
+    `${t.payx.rConcept}      ${row.description}`,
+    `${t.payx.rCounterparty}   ${row.counterparty}`,
+    `${t.payx.rValueDate}   ${row.date.slice(0, 10)}`,
+    `${t.payx.rAmount}         ${row.amount > 0 ? "+" : "−"}${usd(Math.abs(row.amount))}`,
+    `${t.payx.rStatus}        ${row.status === "pending" ? t.payx.statusPending : t.payx.statusCompleted}`,
+    row.balance != null ? `${t.payx.rBalanceAfter} ${usd(row.balance)}` : "",
+    `${t.payx.rBeneficiary}  ${tenantName}`,
     "",
-    "Liquidacion por SPEI (MXN) / RLUSD (USD) sobre XRPL.",
+    t.payx.receiptFooter,
   ].filter(Boolean).join("\n");
   const url = URL.createObjectURL(new Blob([lines], { type: "text/plain" }));
   const a = document.createElement("a");
@@ -152,12 +152,13 @@ function RRow({ k, v, mono }: { k: string; v: string; mono?: boolean }) {
 }
 
 function ReceiptModal({ row, tenantName, onClose }: { row: Row; tenantName: string; onClose: () => void }) {
+  const { t } = useLang();
   const positive = row.amount > 0;
   return (
     <Modal onClose={onClose}>
       <div className="w-full max-w-md rounded-xl border border-bank-line bg-bank-surface p-6 shadow-xl">
         <div className="flex items-start justify-between">
-          <h2 className="font-serif text-[19px] font-medium text-bank-ink">Comprobante</h2>
+          <h2 className="font-serif text-[19px] font-medium text-bank-ink">{t.payx.modalTitle}</h2>
           <button onClick={onClose} className="rounded-lg p-1 text-bank-muted hover:bg-bank-soft hover:text-bank-ink"><X className="size-4" /></button>
         </div>
         <div className="mt-5 grid place-items-center gap-1 py-2 text-center">
@@ -165,14 +166,14 @@ function ReceiptModal({ row, tenantName, onClose }: { row: Row; tenantName: stri
           <div className="text-[13px] text-bank-muted">{row.description}</div>
         </div>
         <div className="mt-4 space-y-2 border-t border-bank-line pt-4 text-[13px]">
-          <RRow k="Contraparte" v={row.counterparty} />
-          <RRow k="Fecha valor" v={row.date.slice(0, 10)} mono />
-          <RRow k="Estado" v={row.status === "pending" ? "Pendiente" : "Completado"} />
-          {row.balance != null && <RRow k="Saldo después" v={usd(row.balance)} mono />}
-          <RRow k="Beneficiario" v={tenantName} />
+          <RRow k={t.payx.mCounterparty} v={row.counterparty} />
+          <RRow k={t.payx.mValueDate} v={row.date.slice(0, 10)} mono />
+          <RRow k={t.payx.mStatus} v={row.status === "pending" ? t.payx.statusPending : t.payx.statusCompleted} />
+          {row.balance != null && <RRow k={t.payx.mBalanceAfter} v={usd(row.balance)} mono />}
+          <RRow k={t.payx.mBeneficiary} v={tenantName} />
         </div>
-        <BankButton variant="secondary" onClick={() => downloadReceipt(row, tenantName)} className="mt-5 w-full">
-          <Download className="size-4" /> Descargar comprobante
+        <BankButton variant="secondary" onClick={() => downloadReceipt(row, tenantName, t)} className="mt-5 w-full">
+          <Download className="size-4" /> {t.payx.downloadReceipt}
         </BankButton>
       </div>
     </Modal>

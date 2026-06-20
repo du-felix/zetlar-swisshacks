@@ -61,16 +61,16 @@ export function Home({ tenantId, go }: { tenantId: string; go: (r: TenantRoute, 
                 </span>
                 {mxnAvail > 0 && (
                   <span className="flex items-center gap-1.5 border-l border-bank-line pl-4">
-                    <span className="tnum font-medium text-bank-ink">{usd(mxnAvail)}</span> en MXN
+                    <span className="tnum font-medium text-bank-ink">{usd(mxnAvail)}</span> {t.homex.inMxn}
                   </span>
                 )}
               </div>
               <div className="mt-4 flex flex-wrap gap-2">
                 <BankButton onClick={() => setWithdraw(true)} disabled={available <= 0} className="px-4 py-2.5 text-[13.5px]">
-                  <Send className="size-4" /> Transferir a tu banco
+                  <Send className="size-4" /> {t.homex.transferToBank}
                 </BankButton>
                 <BankButton variant="secondary" onClick={() => setConvert(true)} disabled={available <= 0} className="px-4 py-2.5 text-[13.5px]">
-                  <ArrowLeftRight className="size-4" /> Convertir a MXN
+                  <ArrowLeftRight className="size-4" /> {t.homex.convertToMxn}
                 </BankButton>
               </div>
             </div>
@@ -107,7 +107,7 @@ export function Home({ tenantId, go }: { tenantId: string; go: (r: TenantRoute, 
       {tasks.length > 0 && (
         <BankCard>
           <div className="flex items-center justify-between border-b border-bank-line px-5 py-4">
-            <h3 className="text-[15px] font-semibold tracking-tight text-bank-ink">Pendientes</h3>
+            <h3 className="text-[15px] font-semibold tracking-tight text-bank-ink">{t.homex.pending}</h3>
             <span className="rounded-full bg-bank-bronzebg px-2 py-0.5 text-[12px] font-medium text-bank-bronze">{tasks.length}</span>
           </div>
           <div className="divide-y divide-bank-line">
@@ -144,7 +144,7 @@ export function Home({ tenantId, go }: { tenantId: string; go: (r: TenantRoute, 
               <button key={i.id} onClick={() => go("invoiceDetail", { invoiceId: String(i.id) })} className="flex w-full items-center gap-4 px-5 py-3.5 text-left transition-colors hover:bg-bank-soft">
                 <span className="grid size-9 place-items-center rounded-full bg-bank-mintbg text-bank-mint"><Banknote className="size-4" /></span>
                 <div className="min-w-0 flex-1">
-                  <div className="truncate text-[14px] font-medium text-bank-ink">Early payment · {i.reference}</div>
+                  <div className="truncate text-[14px] font-medium text-bank-ink">{t.homex.earlyPaymentPrefix}{i.reference}</div>
                   <div className="text-[12.5px] text-bank-muted">{i.debtor_name}</div>
                 </div>
                 <div className="tnum text-right text-[14px] font-semibold text-bank-mint">+{usd(Number(i.financed_amount ?? Number(i.amount) * Number(i.advance_rate)))}</div>
@@ -184,6 +184,7 @@ function ConvertModal({
   onClose: () => void;
   onDone: () => void;
 }) {
+  const { t } = useLang();
   const [amount, setAmount] = useState(String(Math.round(available)));
   const [quote, setQuote] = useState<FxQuote | null>(null);
   const [busy, setBusy] = useState(false);
@@ -205,7 +206,7 @@ function ConvertModal({
       const r = await convertCurrency(creditorName, String(n));
       setDone({ mxn: r.conversion.mxn_amount, rate: r.conversion.rate });
       onDone();
-    } catch { setErr("No se pudo convertir. Revisa el monto disponible."); }
+    } catch { setErr(t.homex.convertError); }
     finally { setBusy(false); }
   }
 
@@ -213,7 +214,7 @@ function ConvertModal({
     <Modal onClose={onClose}>
       <div className="w-full max-w-md rounded-xl border border-bank-line bg-bank-surface p-6 shadow-xl">
         <div className="flex items-start justify-between">
-          <h2 className="font-serif text-[19px] font-medium text-bank-ink">Convertir USD → MXN</h2>
+          <h2 className="font-serif text-[19px] font-medium text-bank-ink">{t.homex.convertTitle}</h2>
           <button onClick={onClose} className="rounded-lg p-1 text-bank-muted hover:bg-bank-soft hover:text-bank-ink"><X className="size-4" /></button>
         </div>
 
@@ -221,32 +222,32 @@ function ConvertModal({
           <div className="mt-6 grid place-items-center gap-2 py-4 text-center">
             <span className="grid size-14 place-items-center rounded-full bg-bank-mintbg text-bank-mint"><ArrowLeftRight className="size-7" /></span>
             <div className="tnum font-serif text-[28px] font-medium text-bank-ink">{usd(Number(done.mxn))} <span className="text-[18px] text-bank-muted">MXN</span></div>
-            <div className="text-[13px] text-bank-muted">A {done.rate} MXN/USD vía AMM on-chain (XRPL)</div>
-            <BankButton onClick={onClose} className="mt-2 w-full">Listo</BankButton>
+            <div className="text-[13px] text-bank-muted">{t.homex.convertRateLine.replace("{rate}", String(done.rate))}</div>
+            <BankButton onClick={onClose} className="mt-2 w-full">{t.homex.done}</BankButton>
           </div>
         ) : (
           <form className="mt-5 space-y-3" onSubmit={submit}>
             <label className="block">
-              <span className="mb-1 block text-[12.5px] font-medium text-bank-ink">Monto (USD)</span>
+              <span className="mb-1 block text-[12.5px] font-medium text-bank-ink">{t.homex.amountUsd}</span>
               <input value={amount} onChange={(e) => setAmount(e.target.value.replace(/[^\d.]/g, ""))}
                 inputMode="decimal" className="w-full rounded-md border border-bank-line bg-bank-surface px-3 py-2 font-mono text-[15px] text-bank-ink outline-none focus:border-bank-navy" />
               <div className="mt-1 flex items-center justify-between text-[11.5px] text-bank-muted">
-                <span>Disponible {usd(available)}</span>
-                <button type="button" onClick={() => setAmount(String(Math.round(available)))} className="font-medium text-bank-bronze hover:underline">Todo</button>
+                <span>{t.homex.available} {usd(available)}</span>
+                <button type="button" onClick={() => setAmount(String(Math.round(available)))} className="font-medium text-bank-bronze hover:underline">{t.homex.all}</button>
               </div>
             </label>
             {quote && n > 0 && (
               <div className="space-y-1.5 rounded-lg border border-bank-line bg-bank-soft px-3.5 py-3 text-[13px]">
-                <div className="flex items-center justify-between"><span className="text-bank-muted">Recibes</span><span className="tnum font-semibold text-bank-ink">{usd(Number(quote.our_mxn_out))} MXN</span></div>
-                <div className="flex items-center justify-between"><span className="text-bank-muted">Tipo de cambio</span><span className="tnum font-mono text-bank-ink">{quote.our_rate} <span className="text-bank-muted">({quote.our_fee_pct}%)</span></span></div>
-                <div className="flex items-center justify-between border-t border-bank-line pt-1.5"><span className="text-bank-mint">Ahorras vs banco</span><span className="tnum font-semibold text-bank-mint">+{usd(Number(quote.you_keep_extra_mxn))} MXN</span></div>
+                <div className="flex items-center justify-between"><span className="text-bank-muted">{t.homex.youReceive}</span><span className="tnum font-semibold text-bank-ink">{usd(Number(quote.our_mxn_out))} MXN</span></div>
+                <div className="flex items-center justify-between"><span className="text-bank-muted">{t.homex.exchangeRate}</span><span className="tnum font-mono text-bank-ink">{quote.our_rate} <span className="text-bank-muted">({quote.our_fee_pct}%)</span></span></div>
+                <div className="flex items-center justify-between border-t border-bank-line pt-1.5"><span className="text-bank-mint">{t.homex.saveVsBank}</span><span className="tnum font-semibold text-bank-mint">+{usd(Number(quote.you_keep_extra_mxn))} MXN</span></div>
               </div>
             )}
             {err && <p className="text-[12.5px] text-bank-danger">{err}</p>}
             <BankButton type="submit" disabled={busy || !(n > 0) || n > available} className="mt-1 w-full">
-              {busy ? <Loader2 className="size-4 animate-spin" /> : <ArrowLeftRight className="size-4" />} Convertir
+              {busy ? <Loader2 className="size-4 animate-spin" /> : <ArrowLeftRight className="size-4" />} {t.homex.convert}
             </BankButton>
-            <p className="text-center text-[11px] text-bank-muted">FX on-chain (XLS-30 AMM) · ~0.5% vs ~3% del banco.</p>
+            <p className="text-center text-[11px] text-bank-muted">{t.homex.convertFootnote}</p>
           </form>
         )}
       </div>
@@ -263,6 +264,7 @@ function WithdrawModal({
   onClose: () => void;
   onDone: () => void;
 }) {
+  const { t } = useLang();
   const [amount, setAmount] = useState(String(Math.round(available)));
   const [acctId, setAcctId] = useState(accounts[0]?.id ?? "");
   const [busy, setBusy] = useState(false);
@@ -282,7 +284,7 @@ function WithdrawModal({
       setDone({ spei_ref: r.payout.spei_ref, amount: r.payout.amount });
       onDone();
     } catch {
-      setErr("No se pudo transferir. Revisa el monto disponible.");
+      setErr(t.homex.withdrawError);
     } finally { setBusy(false); }
   }
 
@@ -290,7 +292,7 @@ function WithdrawModal({
     <Modal onClose={onClose}>
       <div className="w-full max-w-md rounded-xl border border-bank-line bg-bank-surface p-6 shadow-xl">
         <div className="flex items-start justify-between">
-          <h2 className="font-serif text-[19px] font-medium text-bank-ink">Transferir a tu banco</h2>
+          <h2 className="font-serif text-[19px] font-medium text-bank-ink">{t.homex.transferToBank}</h2>
           <button onClick={onClose} className="rounded-lg p-1 text-bank-muted hover:bg-bank-soft hover:text-bank-ink"><X className="size-4" /></button>
         </div>
 
@@ -298,32 +300,32 @@ function WithdrawModal({
           <div className="mt-6 grid place-items-center gap-3 py-4 text-center">
             <span className="grid size-14 place-items-center rounded-full bg-bank-mintbg text-bank-mint"><Send className="size-7" /></span>
             <div className="font-serif text-[28px] font-medium text-bank-ink">{usd(Number(done.amount))}</div>
-            <div className="text-[13px] text-bank-muted">Enviado por SPEI a {acct?.institution}</div>
+            <div className="text-[13px] text-bank-muted">{t.homex.sentBySpei.replace("{institution}", String(acct?.institution ?? ""))}</div>
             <div className="font-mono text-[11.5px] text-bank-muted">Ref. {done.spei_ref}</div>
-            <BankButton onClick={onClose} className="mt-2 w-full">Listo</BankButton>
+            <BankButton onClick={onClose} className="mt-2 w-full">{t.homex.done}</BankButton>
           </div>
         ) : (
           <form className="mt-5 space-y-3" onSubmit={submit}>
             <label className="block">
-              <span className="mb-1 block text-[12.5px] font-medium text-bank-ink">Monto (USD)</span>
+              <span className="mb-1 block text-[12.5px] font-medium text-bank-ink">{t.homex.amountUsd}</span>
               <input value={amount} onChange={(e) => setAmount(e.target.value.replace(/[^\d.]/g, ""))}
                 inputMode="decimal" className="w-full rounded-md border border-bank-line bg-bank-surface px-3 py-2 font-mono text-[15px] text-bank-ink outline-none focus:border-bank-navy" />
               <div className="mt-1 flex items-center justify-between text-[11.5px] text-bank-muted">
-                <span>Disponible {usd(available)}</span>
-                <button type="button" onClick={() => setAmount(String(Math.round(available)))} className="font-medium text-bank-bronze hover:underline">Todo</button>
+                <span>{t.homex.available} {usd(available)}</span>
+                <button type="button" onClick={() => setAmount(String(Math.round(available)))} className="font-medium text-bank-bronze hover:underline">{t.homex.all}</button>
               </div>
             </label>
             <label className="block">
-              <span className="mb-1 block text-[12.5px] font-medium text-bank-ink">A tu cuenta</span>
+              <span className="mb-1 block text-[12.5px] font-medium text-bank-ink">{t.homex.toYourAccount}</span>
               <select value={acctId} onChange={(e) => setAcctId(e.target.value)} className="w-full rounded-md border border-bank-line bg-bank-surface px-3 py-2 text-[14px] text-bank-ink outline-none focus:border-bank-navy">
                 {accounts.map((a) => <option key={a.id} value={a.id}>{a.institution} · {a.currency} · {a.identifier_kind} …{a.clabe.slice(-4)}</option>)}
               </select>
             </label>
             {err && <p className="text-[12.5px] text-bank-danger">{err}</p>}
             <BankButton type="submit" disabled={busy || n <= 0 || n > available} className="mt-1 w-full">
-              {busy ? <Loader2 className="size-4 animate-spin" /> : <Send className="size-4" />} Transferir {n > 0 ? usd(n) : ""}
+              {busy ? <Loader2 className="size-4 animate-spin" /> : <Send className="size-4" />} {t.homex.transfer} {n > 0 ? usd(n) : ""}
             </BankButton>
-            <p className="text-center text-[11px] text-bank-muted">Liquidación instantánea por SPEI.</p>
+            <p className="text-center text-[11px] text-bank-muted">{t.homex.withdrawFootnote}</p>
           </form>
         )}
       </div>

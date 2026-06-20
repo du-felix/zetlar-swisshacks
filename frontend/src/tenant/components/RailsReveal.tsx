@@ -20,14 +20,15 @@ interface Step {
 export function RailsReveal({ invoice }: { invoice: ApiInvoice }) {
   const { t } = useLang();
   const r = t.rails;
+  const rx = t.rls;
 
   const steps: Step[] = [];
   // The invoice itself, anchored on-chain: public integrity hash, encrypted body.
   if (invoice.attestation_tx_hash) {
     steps.push({
       icon: ShieldCheck,
-      title: "Invoice anchored on-chain",
-      sub: "Encrypted invoice committed to a shared ledger — public hash, private contents. Kills double-pledging.",
+      title: rx.anchoredTitle,
+      sub: rx.anchoredSub,
       hash: invoice.attestation_tx_hash,
       meta: invoice.attestation_hash ? `sha256 ${invoice.attestation_hash.slice(0, 16)}…` : undefined,
     });
@@ -36,10 +37,10 @@ export function RailsReveal({ invoice }: { invoice: ApiInvoice }) {
   if (invoice.contract_tx_hash) {
     steps.push({
       icon: FileCheck2,
-      title: invoice.contract_accepted ? "Contract accepted by buyer" : "Financing contract offered",
+      title: invoice.contract_accepted ? rx.contractAcceptedTitle : rx.contractOfferedTitle,
       sub: invoice.contract_accepted
-        ? "The US buyer accepted the contract on-chain (XLS-70) — a trust-minimised agreement."
-        : "Offered to the US buyer as an on-chain credential — awaiting their acceptance.",
+        ? rx.contractAcceptedSub
+        : rx.contractOfferedSub,
       hash: invoice.contract_accepted ? invoice.contract_accept_tx_hash : invoice.contract_tx_hash,
       meta: invoice.contract_hash ? `sha256 ${invoice.contract_hash.slice(0, 16)}…` : undefined,
     });

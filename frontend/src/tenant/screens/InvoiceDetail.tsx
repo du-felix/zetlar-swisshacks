@@ -314,32 +314,31 @@ export function InvoiceDetail({ tenantId, invoiceId, go }: Props) {
 
             {fundable && !confirmed && (
               <BankCard className="px-5 py-4 space-y-3">
-                <div className="text-[14px] font-semibold text-bank-ink">Confirm this invoice to unlock financing</div>
+                <div className="text-[14px] font-semibold text-bank-ink">{t.detx.confirmHeading}</div>
                 {!conf ? (
                   <>
                     <p className="text-[12.5px] text-bank-muted">
-                      Your buyer confirms the invoice is genuine. Adding their bank's co-signature is a little
-                      more legwork for them — and advances you more.
+                      {t.detx.confirmBody}
                     </p>
                     <BankButton className="w-full" onClick={() => requestConfirmation("buyer_and_bank")} disabled={confBusy}>
-                      {confBusy ? <><Loader2 className="size-4 animate-spin" /> Sending…</> : <>Buyer + bank — get {usd(bankNet)}</>}
+                      {confBusy ? <><Loader2 className="size-4 animate-spin" /> {t.detx.sending}</> : <>{t.detx.buyerAndBank.replace("{amount}", usd(bankNet))}</>}
                     </BankButton>
                     <BankButton variant="secondary" className="w-full" onClick={() => requestConfirmation("buyer_only")} disabled={confBusy}>
-                      Buyer only — get {usd(onlyNet)}
+                      {t.detx.buyerOnly.replace("{amount}", usd(onlyNet))}
                     </BankButton>
                   </>
                 ) : (
                   <div className="space-y-2 text-[13px]">
                     <div className="text-[12.5px] text-bank-muted">
-                      {conf.bank_required ? "Buyer + bank confirmation" : "Buyer-only confirmation"}
+                      {conf.bank_required ? t.detx.buyerAndBankConfirmation : t.detx.buyerOnlyConfirmation}
                     </div>
                     <div className="flex items-center gap-3 text-bank-muted">
-                      <span>Buyer {conf.buyer_signed_at ? "✓" : "· pending"}</span>
-                      {conf.bank_required && <span>Bank {conf.bank_signed_at ? "✓" : "· pending"}</span>}
+                      <span>{t.detx.buyer} {conf.buyer_signed_at ? "✓" : `· ${t.detx.pending}`}</span>
+                      {conf.bank_required && <span>{t.detx.bank} {conf.bank_signed_at ? "✓" : `· ${t.detx.pending}`}</span>}
                     </div>
                     {confEmails && (
                       <div className="rounded-lg bg-bank-soft px-3 py-2.5 text-[12.5px]">
-                        <div className="font-medium text-bank-ink">Signing requests sent</div>
+                        <div className="font-medium text-bank-ink">{t.detx.signingRequestsSent}</div>
                         <ul className="mt-1 space-y-0.5 text-bank-muted">
                           {confEmails.map((e) => (
                             <li key={e.role} className="flex items-start gap-1.5">
@@ -352,12 +351,12 @@ export function InvoiceDetail({ tenantId, invoiceId, go }: Props) {
                           ))}
                         </ul>
                         <p className="mt-1.5 text-[11.5px] text-bank-muted">
-                          Each party signs from their own link — you never see their codes.
+                          {t.detx.eachPartySigns}
                         </p>
                       </div>
                     )}
                     <BankButton variant="secondary" className="w-full" onClick={refreshConfirmation} disabled={confBusy}>
-                      {confBusy ? <><Loader2 className="size-4 animate-spin" /> Refreshing…</> : <>Refresh status</>}
+                      {confBusy ? <><Loader2 className="size-4 animate-spin" /> {t.detx.refreshing}</> : <>{t.detx.refreshStatus}</>}
                     </BankButton>
                   </div>
                 )}
@@ -398,21 +397,21 @@ export function InvoiceDetail({ tenantId, invoiceId, go }: Props) {
               <div className="flex items-start gap-2.5">
                 <Shield className="mt-0.5 size-4 shrink-0 text-bank-mint" />
                 <div className="flex-1">
-                  <div className="text-[13.5px] font-semibold text-bank-ink">Financing contract</div>
+                  <div className="text-[13.5px] font-semibold text-bank-ink">{t.detx.financingContract}</div>
                   <div className="mt-0.5 text-[12.5px] text-bank-muted">
                     {invoice.contract_accepted
-                      ? `${invoice.debtor_name} accepted the contract on-chain — a trust-minimised agreement on a shared ledger.`
-                      : `Offered to ${invoice.debtor_name} as an on-chain credential, awaiting acceptance.`}
+                      ? t.detx.contractAccepted.replace("{debtor}", invoice.debtor_name)
+                      : t.detx.contractOffered.replace("{debtor}", invoice.debtor_name)}
                   </div>
                   {acceptError && <div className="mt-2 rounded-lg bg-bank-dangerbg px-3 py-2 text-[12.5px] text-bank-danger">{acceptError}</div>}
                 </div>
                 {invoice.contract_accepted ? (
                   <span className="inline-flex items-center gap-1 rounded-full bg-bank-mintbg px-2.5 py-1 text-[12px] font-medium text-bank-mint">
-                    <Check className="size-3.5" /> Accepted
+                    <Check className="size-3.5" /> {t.detx.accepted}
                   </span>
                 ) : (
                   <BankButton onClick={() => acceptContractAction(invoice.id)} disabled={accepting}>
-                    {accepting ? <><Loader2 className="size-4 animate-spin" /> …</> : <>Buyer accepts</>}
+                    {accepting ? <><Loader2 className="size-4 animate-spin" /> …</> : <>{t.detx.buyerAccepts}</>}
                   </BankButton>
                 )}
               </div>

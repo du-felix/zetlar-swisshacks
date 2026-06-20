@@ -54,6 +54,56 @@ const en = {
     creating: "Creating…", pickRecipient: "Select a buyer", required: "Please complete the required fields.",
   },
   states: { loading: "Loading…", error: "Couldn't reach the server. Try again.", retry: "Retry", emptyInvoices: "No invoices yet. Create your first one to get paid early." },
+  shell: {
+    navVerification: "Verification", viewingAs: "Viewing as", impersonationSuffix: "(impersonation)", exitToAdmin: "Exit to admin", notificationsAria: "Pending items",
+    footer: "· Invoice financing for exporters · CFDI/SAT verified · settlement via SPEI (MXN) and RLUSD (USD) · Your data is transmitted encrypted. Demo on XRPL Devnet.",
+  },
+  homex: {
+    transferToBank: "Transfer to your bank", convertToMxn: "Convert to MXN", inMxn: "in MXN", pending: "To do", earlyPaymentPrefix: "Early payment · ",
+    convertError: "Couldn't convert. Check the available amount.", convertTitle: "Convert USD → MXN", convertRateLine: "At {rate} MXN/USD via on-chain AMM (XRPL)", done: "Done", amountUsd: "Amount (USD)", available: "Available", all: "Max", youReceive: "You receive", exchangeRate: "Exchange rate", saveVsBank: "You save vs bank", convert: "Convert", convertFootnote: "On-chain FX (XLS-30 AMM) · ~0.5% vs ~3% at a bank.",
+    withdrawError: "Couldn't transfer. Check the available amount.", sentBySpei: "Sent via SPEI to {institution}", toYourAccount: "To your account", transfer: "Transfer", withdrawFootnote: "Instant settlement via SPEI.",
+  },
+  vrf: {
+    heading: "Verification", subtitle: "Know Your Customer (KYC) — required once before you can finance.",
+    docs: {
+      constancia: { name: "Proof of Tax Status", hint: "SAT document showing your RFC" },
+      acta: { name: "Articles of Incorporation", hint: "Company deed" },
+      rep_id: { name: "Legal Representative ID", hint: "Valid INE or passport" },
+      address: { name: "Proof of Address", hint: "Bill from the last 3 months" },
+      bank: { name: "Bank Cover Sheet (CLABE)", hint: "Account statement or cover sheet" },
+    },
+    address: "Address", country: "Country", mexico: "Mexico", status: "Status", complete: "All documents complete", docsCount: "{n}/{total} documents", documents: "Documents", loading: "Loading…", privacy: "Your documents are encrypted and shared only with zetlar's compliance team.", statusReview: "Under review", statusIncomplete: "Incomplete", statusPending: "Pending", uploadedFallback: "Document uploaded", remove: "Remove", upload: "Upload",
+  },
+  cnx: {
+    title: "Connections", subtitle: "Connect your data: invoices flow in on their own and advances go out to your bank.",
+    unlockCollectTitle: "Get paid", unlockCollectSub: "Link an account (CLABE) to receive advances via SPEI.", unlockImportTitle: "Import invoices", unlockImportSub: "Connect the SAT or your accounting tool to pull in your CFDIs.",
+    sources: "Sources", loading: "Loading…", shieldLive: "Belvo connected · live sandbox environment.", shieldDemo: "Demo mode · connections are simulated (Belvo turns on once the sandbox keys are configured).",
+    badgeReady: "Ready", badgePending: "Pending", statusConnected: "Connected", statusAvailable: "Available", btnDisconnect: "Disconnect", btnConnect: "Connect", btnSync: "Sync", importedCount: "{count} invoices imported", importReady: "Ready to import your CFDIs",
+    stepBankConnecting: "Connecting to your bank…", stepBankVerifying: "Verifying the account (micro-deposit)…", stepSatAuthorizing: "Authorizing with the SAT…", stepSatImporting: "Importing your CFDIs…", stepProviderConnecting: "Connecting {provider}…", stepSyncing: "Syncing invoices…",
+    modalTitle: "Connect · {name}", openingBelvo: "Opening Belvo…", labelBank: "Bank", labelClabe: "CLABE (18 digits)", labelRfc: "RFC", labelCiec: "CIEC password", ciecNotice: "Your credentials go straight to the SAT via Belvo — we don't store them.", labelProvider: "Provider",
+  },
+  payx: {
+    earlyPayment: "Early payment", financingFee: "Financing fee", bankTransfer: "Transfer to your bank", conversion: "Conversion USD → MXN · {mxn} MXN",
+    csvDate: "Date", csvDescription: "Description", csvCounterparty: "Counterparty", csvAmount: "Amount", csvStatus: "Status", balance: "Balance {amount}",
+    receiptHeader: "RECEIPT · zetlar", rConcept: "Concept:", rCounterparty: "Counterparty:", rValueDate: "Value date:", rAmount: "Amount:", rStatus: "Status:", rBalanceAfter: "Balance after:", rBeneficiary: "Beneficiary:", receiptFooter: "Settlement via SPEI (MXN) / RLUSD (USD) over XRPL.",
+    statusPending: "Pending", statusCompleted: "Completed", modalTitle: "Receipt", mCounterparty: "Counterparty", mValueDate: "Value date", mStatus: "Status", mBalanceAfter: "Balance after", mBeneficiary: "Beneficiary", downloadReceipt: "Download receipt", copyIban: "Copy IBAN",
+  },
+  tsk: {
+    connectTitle: "Connect the SAT", connectSub: "Import your invoices (CFDIs) automatically", kycTitle: "Complete your verification", kycSub: "{n}/{total} documents · required to finance",
+    financeTitleOne: "{n} invoice ready for an advance", financeTitleMany: "{n} invoices ready for an advance", financeSub: "Request your early payment",
+    withdrawTitle: "{amount} ready to transfer", withdrawSub: "Send them to your bank account (SPEI)", dueTitle: "Invoice {ref} due soon",
+  },
+  civ: { exporter: "Exporter", failed: "Failed", close: "Close" },
+  detx: {
+    confirmHeading: "Confirm this invoice to unlock financing", confirmBody: "Your buyer confirms the invoice is genuine. Adding their bank's co-signature is a little more legwork for them — and advances you more.", sending: "Sending…",
+    buyerAndBank: "Buyer + bank — get {amount}", buyerOnly: "Buyer only — get {amount}", buyerAndBankConfirmation: "Buyer + bank confirmation", buyerOnlyConfirmation: "Buyer-only confirmation", buyer: "Buyer", bank: "Bank", pending: "pending",
+    signingRequestsSent: "Signing requests sent", eachPartySigns: "Each party signs from their own link — you never see their codes.", refreshing: "Refreshing…", refreshStatus: "Refresh status",
+    financingContract: "Financing contract", contractAccepted: "{debtor} accepted the contract on-chain — a trust-minimised agreement on a shared ledger.", contractOffered: "Offered to {debtor} as an on-chain credential, awaiting acceptance.", accepted: "Accepted", buyerAccepts: "Buyer accepts",
+  },
+  rls: {
+    anchoredTitle: "Invoice anchored on-chain", anchoredSub: "Encrypted invoice committed to a shared ledger — public hash, private contents. Kills double-pledging.",
+    contractAcceptedTitle: "Contract accepted by buyer", contractOfferedTitle: "Financing contract offered", contractAcceptedSub: "The US buyer accepted the contract on-chain (XLS-70) — a trust-minimised agreement.", contractOfferedSub: "Offered to the US buyer as an on-chain credential — awaiting their acceptance.",
+  },
 };
 
 const es: typeof en = {
@@ -108,6 +158,56 @@ const es: typeof en = {
     creating: "Creando…", pickRecipient: "Selecciona un cliente", required: "Completa los campos requeridos.",
   },
   states: { loading: "Cargando…", error: "No pudimos conectar con el servidor. Inténtalo de nuevo.", retry: "Reintentar", emptyInvoices: "Aún no tienes facturas. Crea la primera para cobrar hoy." },
+  shell: {
+    navVerification: "Verificación", viewingAs: "Viendo como", impersonationSuffix: "(suplantación)", exitToAdmin: "Salir a admin", notificationsAria: "Pendientes",
+    footer: "· Financiamiento de facturas para exportadores · CFDI/SAT verificado · liquidación por SPEI (MXN) y RLUSD (USD) · Tus datos se transmiten cifrados. Demo sobre XRPL Devnet.",
+  },
+  homex: {
+    transferToBank: "Transferir a tu banco", convertToMxn: "Convertir a MXN", inMxn: "en MXN", pending: "Pendientes", earlyPaymentPrefix: "Pago anticipado · ",
+    convertError: "No se pudo convertir. Revisa el monto disponible.", convertTitle: "Convertir USD → MXN", convertRateLine: "A {rate} MXN/USD vía AMM on-chain (XRPL)", done: "Listo", amountUsd: "Monto (USD)", available: "Disponible", all: "Todo", youReceive: "Recibes", exchangeRate: "Tipo de cambio", saveVsBank: "Ahorras vs banco", convert: "Convertir", convertFootnote: "FX on-chain (XLS-30 AMM) · ~0.5% vs ~3% del banco.",
+    withdrawError: "No se pudo transferir. Revisa el monto disponible.", sentBySpei: "Enviado por SPEI a {institution}", toYourAccount: "A tu cuenta", transfer: "Transferir", withdrawFootnote: "Liquidación instantánea por SPEI.",
+  },
+  vrf: {
+    heading: "Verificación", subtitle: "Conoce a tu cliente (KYC) — necesario una sola vez para financiar.",
+    docs: {
+      constancia: { name: "Constancia de Situación Fiscal", hint: "Documento del SAT con tu RFC" },
+      acta: { name: "Acta Constitutiva", hint: "Escritura de la empresa" },
+      rep_id: { name: "ID del Representante Legal", hint: "INE o pasaporte vigente" },
+      address: { name: "Comprobante de Domicilio", hint: "Recibo ≤ 3 meses" },
+      bank: { name: "Carátula Bancaria (CLABE)", hint: "Estado de cuenta o carátula" },
+    },
+    address: "Domicilio", country: "País", mexico: "México", status: "Estatus", complete: "Documentos completos", docsCount: "{n}/{total} documentos", documents: "Documentos", loading: "Cargando…", privacy: "Tus documentos se cifran y se comparten solo con el equipo de cumplimiento de zetlar.", statusReview: "En revisión", statusIncomplete: "Incompleto", statusPending: "Pendiente", uploadedFallback: "Documento cargado", remove: "Quitar", upload: "Subir",
+  },
+  cnx: {
+    title: "Conexiones", subtitle: "Conecta tus datos: las facturas entran solas y los anticipos salen a tu banco.",
+    unlockCollectTitle: "Cobrar", unlockCollectSub: "Vincula una cuenta (CLABE) para recibir anticipos por SPEI.", unlockImportTitle: "Importar facturas", unlockImportSub: "Conecta el SAT o tu contabilidad para traer tus CFDIs.",
+    sources: "Fuentes", loading: "Cargando…", shieldLive: "Belvo conectado · entorno sandbox en vivo.", shieldDemo: "Modo demo · las conexiones se simulan (Belvo se activa al configurar las llaves sandbox).",
+    badgeReady: "Listo", badgePending: "Pendiente", statusConnected: "Conectado", statusAvailable: "Disponible", btnDisconnect: "Desconectar", btnConnect: "Conectar", btnSync: "Sincronizar", importedCount: "{count} facturas importadas", importReady: "Listo para importar tus CFDIs",
+    stepBankConnecting: "Conectando con tu banco…", stepBankVerifying: "Verificando la cuenta (micro-depósito)…", stepSatAuthorizing: "Autorizando con el SAT…", stepSatImporting: "Importando tus CFDIs…", stepProviderConnecting: "Conectando {provider}…", stepSyncing: "Sincronizando facturas…",
+    modalTitle: "Conectar · {name}", openingBelvo: "Abriendo Belvo…", labelBank: "Banco", labelClabe: "CLABE (18 dígitos)", labelRfc: "RFC", labelCiec: "Contraseña CIEC", ciecNotice: "Tus credenciales van directo al SAT vía Belvo — no las guardamos.", labelProvider: "Proveedor",
+  },
+  payx: {
+    earlyPayment: "Pago anticipado", financingFee: "Comisión de financiamiento", bankTransfer: "Transferencia a tu banco", conversion: "Conversión USD → MXN · {mxn} MXN",
+    csvDate: "Fecha", csvDescription: "Concepto", csvCounterparty: "Contraparte", csvAmount: "Monto", csvStatus: "Estado", balance: "Saldo {amount}",
+    receiptHeader: "COMPROBANTE · zetlar", rConcept: "Concepto:", rCounterparty: "Contraparte:", rValueDate: "Fecha valor:", rAmount: "Monto:", rStatus: "Estado:", rBalanceAfter: "Saldo despues:", rBeneficiary: "Beneficiario:", receiptFooter: "Liquidacion por SPEI (MXN) / RLUSD (USD) sobre XRPL.",
+    statusPending: "Pendiente", statusCompleted: "Completado", modalTitle: "Comprobante", mCounterparty: "Contraparte", mValueDate: "Fecha valor", mStatus: "Estado", mBalanceAfter: "Saldo después", mBeneficiary: "Beneficiario", downloadReceipt: "Descargar comprobante", copyIban: "Copiar IBAN",
+  },
+  tsk: {
+    connectTitle: "Conecta el SAT", connectSub: "Importa tus facturas (CFDIs) automáticamente", kycTitle: "Completa tu verificación", kycSub: "{n}/{total} documentos · necesaria para financiar",
+    financeTitleOne: "{n} factura lista para anticipo", financeTitleMany: "{n} facturas listas para anticipo", financeSub: "Solicita tu pago anticipado",
+    withdrawTitle: "{amount} listos para transferir", withdrawSub: "Envíalos a tu cuenta bancaria (SPEI)", dueTitle: "Factura {ref} vence pronto",
+  },
+  civ: { exporter: "Exportador", failed: "Falló", close: "Cerrar" },
+  detx: {
+    confirmHeading: "Confirma esta factura para habilitar el financiamiento", confirmBody: "Tu comprador confirma que la factura es genuina. Agregar la cofirma de su banco implica un poco más de trámite para ellos, y te adelanta más.", sending: "Enviando…",
+    buyerAndBank: "Comprador + banco — recibe {amount}", buyerOnly: "Solo comprador — recibe {amount}", buyerAndBankConfirmation: "Confirmación de comprador + banco", buyerOnlyConfirmation: "Confirmación solo del comprador", buyer: "Comprador", bank: "Banco", pending: "pendiente",
+    signingRequestsSent: "Solicitudes de firma enviadas", eachPartySigns: "Cada parte firma desde su propio enlace — nunca ves sus códigos.", refreshing: "Actualizando…", refreshStatus: "Actualizar estado",
+    financingContract: "Contrato de financiamiento", contractAccepted: "{debtor} aceptó el contrato on-chain — un acuerdo de confianza minimizada sobre un libro mayor compartido.", contractOffered: "Ofrecido a {debtor} como credencial on-chain, en espera de aceptación.", accepted: "Aceptado", buyerAccepts: "El comprador acepta",
+  },
+  rls: {
+    anchoredTitle: "Factura anclada on-chain", anchoredSub: "Factura cifrada registrada en un libro mayor compartido — hash público, contenido privado. Elimina el doble empeño.",
+    contractAcceptedTitle: "Contrato aceptado por el comprador", contractOfferedTitle: "Contrato de financiamiento ofrecido", contractAcceptedSub: "El comprador en EE. UU. aceptó el contrato on-chain (XLS-70) — un acuerdo de confianza minimizada.", contractOfferedSub: "Ofrecido al comprador en EE. UU. como credencial on-chain — en espera de su aceptación.",
+  },
 };
 
 const DICT = { en, es };

@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useState } from "react";
 import {
-  Banknote, Check, FileText, Landmark, Loader2, Lock, Plug, ShieldCheck, X,
+  Banknote, Check, FileText, Landmark, Loader2, Lock, Plug, RefreshCw, ShieldCheck, X,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { BankButton, BankCard, SectionLabel } from "../components/bank";
+import { getTenant } from "../../dashboard/data/mock";
 import {
   connectConnection, disconnectConnection, getBankAccounts, getBelvoWidgetToken,
-  getConnections, type BankAccount, type ConnectionCard,
+  getConnections, importBelvoInvoices, type BankAccount, type ConnectionCard,
 } from "../../dashboard/data/api";
 
 const CATEGORY_ICON = { bank: Landmark, sat: FileText, accounting: Plug } as const;
@@ -35,6 +36,7 @@ export function Connections({ tenantId }: { tenantId: string }) {
 
   const bankOn = cards.some((c) => c.category === "bank" && c.status === "connected");
   const invoiceOn = cards.some((c) => (c.category === "sat" || c.category === "accounting") && c.status === "connected");
+  const creditorName = getTenant(tenantId)?.name ?? "";
 
   return (
     <div className="space-y-6">
@@ -67,6 +69,7 @@ export function Connections({ tenantId }: { tenantId: string }) {
               accounts={card.category === "bank" ? accounts : []}
               onConnect={() => setActive(card)}
               onDisconnect={async () => { await disconnectConnection(tenantId, card.connector_key); load(); }}
+              onSync={async () => { await importBelvoInvoices(tenantId, creditorName, card.connector_key); load(); }}
             />
           ))
         )}
@@ -82,6 +85,7 @@ export function Connections({ tenantId }: { tenantId: string }) {
       {active && (
         <ConnectModal
           tenantId={tenantId}
+          creditorName={creditorName}
           card={active}
           belvoLive={belvoLive}
           onClose={() => setActive(null)}
@@ -114,15 +118,19 @@ function UnlockTile({ done, icon: Icon, title, sub }: { done: boolean; icon: typ
 }
 
 function SourceCard({
-  card, accounts, onConnect, onDisconnect,
+  card, accounts, onConnect, onDisconnect, onSync,
 }: {
   card: ConnectionCard;
   accounts: BankAccount[];
   onConnect: () => void;
   onDisconnect: () => void;
+  onSync: () => Promise<void>;
 }) {
   const Icon = CATEGORY_ICON[card.category] ?? Plug;
   const connected = card.status === "connected";
+  const isInvoiceSource = card.category === "sat" || card.category === "accounting";
+  const importedCount = Number((card.metadata as { total_imported?: number })?.total_imported ?? 0);
+  const [syncing, setSyncing] = useState(false);
   return (
     <BankCard className="p-5">
       <div className="flex items-start gap-4">
@@ -168,20 +176,38 @@ function SourceCard({
           ))}
         </div>
       )}
+
+      {/* invoice sources: imported count + re-sync */}
+      {connected && isInvoiceSource && (
+        <div className="mt-4 flex items-center justify-between border-t border-bank-line pt-4">
+          <span className="text-[12.5px] text-bank-muted">
+            {importedCount > 0 ? `${importedCount} facturas importadas` : "Listo para importar tus CFDIs"}
+          </span>
+          <button
+            onClick={async () => { setSyncing(true); try { await onSync(); } finally { setSyncing(false); } }}
+            disabled={syncing}
+            className="inline-flex items-center gap-1.5 rounded-md border border-bank-line bg-bank-surface px-3 py-1.5 text-[12.5px] font-medium text-bank-ink transition-colors hover:bg-bank-soft disabled:opacity-50"
+          >
+            {syncing ? <Loader2 className="size-3.5 animate-spin" /> : <RefreshCw className="size-3.5" />} Sincronizar
+          </button>
+        </div>
+      )}
     </BankCard>
   );
 }
 
 /** Connect flow: real Belvo widget when live, a believable mock otherwise. */
 function ConnectModal({
-  tenantId, card, belvoLive, onClose, onDone,
+  tenantId, creditorName, card, belvoLive, onClose, onDone,
 }: {
   tenantId: string;
+  creditorName: string;
   card: ConnectionCard;
   belvoLive: boolean;
   onClose: () => void;
   onDone: () => void;
 }) {
+  const isInvoiceSource = card.category === "sat" || card.category === "accounting";
   const [phase, setPhase] = useState<"form" | "working" | "live">("form");
   const [step, setStep] = useState("");
   const [bank, setBank] = useState(MX_BANKS[0]);
@@ -204,6 +230,7 @@ function ConnectModal({
           locale: "es",
           callback: async (linkId: string, institution: string) => {
             await connectConnection(tenantId, card.connector_key, { link_id: linkId, label: institution });
+            if (isInvoiceSource) { try { await importBelvoInvoices(tenantId, creditorName, card.connector_key); } catch { /* non-fatal */ } }
             onDone();
           },
           onExit: () => onClose(),
@@ -228,6 +255,10 @@ function ConnectModal({
       label = provider;
     }
     await connectConnection(tenantId, card.connector_key, { label });
+    if (isInvoiceSource) {
+      setStep("Sincronizando facturas…"); await sleep(600);
+      try { await importBelvoInvoices(tenantId, creditorName, card.connector_key); } catch { /* non-fatal */ }
+    }
     onDone();
   }
 

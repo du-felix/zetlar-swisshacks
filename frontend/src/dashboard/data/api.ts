@@ -202,6 +202,16 @@ export function getBelvoWidgetToken(category: string): Promise<{ mode: string; a
 export function getBankAccounts(tenant: string): Promise<{ accounts: BankAccount[]; live: boolean }> {
   return req(`/integrations/belvo/accounts/?tenant=${encodeURIComponent(tenant)}`);
 }
+export function importBelvoInvoices(
+  tenant: string,
+  creditorName: string,
+  connectorKey: string,
+): Promise<{ imported: number; skipped: number; total: number }> {
+  return req("/integrations/belvo/import/", {
+    method: "POST",
+    body: JSON.stringify({ tenant, creditor_name: creditorName, connector_key: connectorKey }),
+  });
+}
 
 /** Run the real underwriting pipeline (verify → buyer-anchored assess). */
 export interface SatSignal { estado?: string | null; efos_flagged?: boolean; es_cancelable?: string | null; estatus_cancelacion?: string | null; source?: string; error?: string | null }

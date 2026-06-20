@@ -68,20 +68,49 @@ export function deleteInvoice(id: number): Promise<void> {
 }
 
 /** Run the real underwriting pipeline (verify → buyer-anchored assess). */
+export interface SatSignal { estado?: string | null; efos_flagged?: boolean; es_cancelable?: string | null; estatus_cancelacion?: string | null; source?: string; error?: string | null }
+export interface RugSignal { pledged?: boolean; holder?: string | null; garantia_folio?: string | null; source?: string }
+export interface PaymentSignal { state?: string; method?: string; complemento_found?: boolean; outstanding_balance?: string | null; pay_date?: string | null; source?: string }
+export interface Layer { score: number; weight: number; note?: string; flags?: string[] }
+export interface Economics { face_value?: number; advance?: number; discount_fee?: number; funding_cost?: number; insurance_cost?: number; expected_loss?: number; net_profit?: number; net_spread_annualized?: number; term_days?: number; insured?: boolean }
+export interface ELDetail { pd?: number; lgd?: number; ead?: number; expected_loss?: number; el_rate?: number; insured?: boolean }
+export interface Breakdown {
+  pd?: number;
+  advance_rate_base_uninsured?: number;
+  insurance_used?: boolean;
+  portfolio_reserve_rate?: number;
+  layers?: { buyer?: Layer; invoice_behavior?: Layer; exporter?: Layer };
+  economics?: Economics;
+  expected_loss?: ELDetail;
+  blocked_at?: string;
+}
 export interface UnderwriteResult {
+  invoice?: string;
   decision: "APPROVE" | "REVIEW" | "DECLINE";
   fundable: boolean;
   advance_rate: number;
+  limit?: number;
   expected_loss: number;
   priced_spread: number;
   requires_insurance: boolean;
   score: number;
   reasons: string[];
-  verification: { approved: boolean; reasons: string[]; signals: Record<string, unknown> };
+  verification: {
+    approved: boolean;
+    reasons: string[];
+    signals: { sat?: SatSignal; rug?: RugSignal; payment?: PaymentSignal; registry?: { active?: boolean } };
+  };
+  breakdown?: Breakdown;
 }
 
+/** POST = (re)run + persist the assessment. */
 export function underwrite(invoiceId: number): Promise<UnderwriteResult> {
   return req<UnderwriteResult>(`/underwrite/invoices/${invoiceId}/`, { method: "POST" });
+}
+
+/** GET = read the saved assessment (computes on first read, never mutates). */
+export function getUnderwriting(invoiceId: number): Promise<UnderwriteResult> {
+  return req<UnderwriteResult>(`/underwrite/invoices/${invoiceId}/`);
 }
 
 /** Originate the advance on-chain (XLS-66 loan via the vault). Slow + real. */

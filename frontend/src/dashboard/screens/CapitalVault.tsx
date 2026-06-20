@@ -1,12 +1,30 @@
-import { Droplets } from "lucide-react";
+import { Droplets, ExternalLink } from "lucide-react";
 import { Eyebrow, Metric, Panel, Pill, ProgressBar } from "../components/primitives";
 import { AreaSpark } from "../components/charts";
 import { getCapital } from "../data/mock";
+import { getPool } from "../data/api";
+import { useAsync } from "../data/useApi";
 import { pct, usd } from "../lib/format";
 
 export function CapitalVault() {
   const c = getCapital();
-  const utilization = c.vaultDeployed / c.facility;
+  const { data: pool } = useAsync(getPool);
+  const live = pool?.seeded ? pool : null;
+
+  // On-chain when the vault is live; mock projection otherwise. The TVL/deployed/
+  // headroom/utilization/lenders below are read straight from the XLS-65 vault.
+  const facility = live ? Number(live.tvl) : c.facility;
+  const vaultDeployed = live ? Number(live.deployed) : c.vaultDeployed;
+  const vaultHeadroom = live ? Number(live.available) : c.vaultHeadroom;
+  const utilization = facility ? vaultDeployed / facility : 0;
+  const lenders = live
+    ? live.lenders!.map((l) => ({
+        name: l.name,
+        committed: Number(l.deposited),
+        deployed: Number(l.deposited) * utilization,
+        apy: c.lenders.find((m) => m.name === l.name)?.apy ?? c.netSpread,
+      }))
+    : c.lenders;
 
   return (
     <div className="space-y-5">
@@ -17,21 +35,33 @@ export function CapitalVault() {
           <div className="relative">
             <div className="flex items-center justify-between">
               <Eyebrow><Droplets className="mr-1 inline size-3" /> Liquidity vault · XLS-65</Eyebrow>
-              <Pill tone="mint" dot>on-chain</Pill>
+              {live && live.explorer ? (
+                <a href={live.explorer.vault_account} target="_blank" rel="noreferrer" className="inline-flex">
+                  <Pill tone="mint" dot>on-chain · Devnet <ExternalLink className="size-3" /></Pill>
+                </a>
+              ) : (
+                <Pill tone="muted" dot>indicative</Pill>
+              )}
             </div>
             <div className="mt-3 flex flex-wrap items-end gap-x-8 gap-y-3">
               <div>
-                <div className="text-[12px] text-z-muted">Facility</div>
-                <Metric value={c.facility} format="usd-compact" className="text-[36px] font-semibold text-z-ink" />
+                <div className="text-[12px] text-z-muted">TVL{live ? "" : " (facility)"}</div>
+                <Metric value={facility} format="usd-compact" className="text-[36px] font-semibold text-z-ink" />
               </div>
               <div>
                 <div className="text-[12px] text-z-muted">Deployed</div>
-                <Metric value={c.vaultDeployed} format="usd-compact" className="text-[28px] font-semibold text-z-blue" />
+                <Metric value={vaultDeployed} format="usd-compact" className="text-[28px] font-semibold text-z-blue" />
               </div>
               <div>
                 <div className="text-[12px] text-z-muted">Headroom</div>
-                <Metric value={c.vaultHeadroom} format="usd-compact" className="text-[28px] font-semibold text-z-mint" />
+                <Metric value={vaultHeadroom} format="usd-compact" className="text-[28px] font-semibold text-z-mint" />
               </div>
+              {live?.cover_available && (
+                <div>
+                  <div className="text-[12px] text-z-muted">First-loss cover · XLS-66</div>
+                  <Metric value={Number(live.cover_available)} format="usd-compact" className="text-[28px] font-semibold text-z-coral" />
+                </div>
+              )}
             </div>
 
             {/* deployed vs headroom bar */}
@@ -86,7 +116,7 @@ export function CapitalVault() {
       <Panel pad={false} className="overflow-hidden">
         <div className="flex items-center justify-between border-b border-z-line/50 px-5 py-3.5">
           <span className="text-[14px] font-semibold text-z-ink">Capital contributors</span>
-          <span className="text-[12px] text-z-muted">{c.lenders.length} LPs · senior + mezzanine</span>
+          <span className="text-[12px] text-z-muted">{lenders.length} LPs · senior + mezzanine</span>
         </div>
         <div className="grid grid-cols-[1.6fr_1fr_1fr_0.8fr] gap-2 border-b border-z-line/40 px-5 py-2.5 font-mono text-[10.5px] uppercase tracking-[0.16em] text-z-muted">
           <span>Contributor</span>
@@ -95,7 +125,7 @@ export function CapitalVault() {
           <span className="text-right">APY</span>
         </div>
         <div className="divide-y divide-z-line/40">
-          {c.lenders.map((l) => (
+          {lenders.map((l) => (
             <div key={l.name} className="grid grid-cols-[1.6fr_1fr_1fr_0.8fr] items-center gap-2 px-5 py-3.5">
               <div className="min-w-0">
                 <div className="truncate text-[13.5px] text-z-ink">{l.name}</div>

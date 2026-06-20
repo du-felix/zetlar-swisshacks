@@ -153,22 +153,79 @@ export function getUnderwriting(invoiceId: number): Promise<UnderwriteResult> {
   return req<UnderwriteResult>(`/underwrite/invoices/${invoiceId}/`);
 }
 
+/** Result of originating an advance — the updated invoice + the on-chain loan. */
+export interface FinanceResult {
+  invoice: ApiInvoice;
+  principal_usd: string;
+  payout_currency: string;
+  payout_amount: string;
+  loan: {
+    loan_id: string;
+    tx_hash: string;
+    explorer_url: string;
+    broker_id: string;
+    vault_id: string;
+  };
+}
+
 /** Originate the advance on-chain (XLS-66 loan via the vault). Slow + real. */
-export function financeInvoice(id: number, payoutCurrency = "USD"): Promise<ApiInvoice> {
-  return req<ApiInvoice>(`/invoices/${id}/finance/`, {
+export function financeInvoice(id: number, payoutCurrency = "USD"): Promise<FinanceResult> {
+  return req<FinanceResult>(`/invoices/${id}/finance/`, {
     method: "POST",
     body: JSON.stringify({ payout_currency: payoutCurrency }),
   });
 }
 
-export interface PoolInfo {
-  tvl?: number;
-  available?: number;
-  deployed?: number;
-  [k: string]: unknown;
+/** Result of settling at maturity — buyer repays, loan repaid to the vault + yield. */
+export interface SettleResult {
+  invoice: ApiInvoice;
+  repayment_usd: string;
+  repayment_tx_hash: string;
+  explorer_url: string;
+  pool_tvl_after?: string;
+  network: string;
+  validated: boolean;
 }
-export function getPool(): Promise<PoolInfo> {
-  return req<PoolInfo>("/xrpl/pool/");
+
+/** Settle a financed invoice on-chain (XLS-66 loan repayment → lender yield). */
+export function settleInvoice(id: number): Promise<SettleResult> {
+  return req<SettleResult>(`/invoices/${id}/settle/`, { method: "POST" });
+}
+
+/** Live lender-pool state, read straight from the XRPL ledger (XLS-65 vault +
+ *  XLS-66 broker + XLS-30 AMM). All money fields are decimal strings. */
+export interface PoolStatus {
+  seeded: boolean;
+  detail?: string;
+  network?: string;
+  asset_currency?: string;
+  tvl?: string;
+  available?: string;
+  deployed?: string;
+  utilization_pct?: string;
+  cover_available?: string | null;
+  lenders?: { name: string; address: string; deposited: string }[];
+  invoices_financed?: number;
+  invoices_settled?: number;
+  total_financed?: string;
+  fx?: {
+    pair: string;
+    mid_price: string | null;
+    base_reserve: string | null;
+    quote_reserve: string | null;
+    trading_fee_pct: string;
+  };
+  ids?: {
+    vault_id: string;
+    loan_broker_id: string;
+    issuer: string;
+    vault_account: string;
+    mm_account: string;
+  };
+  explorer?: { vault_account: string; mm_account: string };
+}
+export function getPool(): Promise<PoolStatus> {
+  return req<PoolStatus>("/xrpl/pool/");
 }
 
 // --- Autonomous underwriting agent (apps/agent) ------------------------------

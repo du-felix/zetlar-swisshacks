@@ -3,6 +3,8 @@ import { ArrowDownLeft, ArrowUpRight, Repeat, Timer, TrendingUp } from "lucide-r
 import { Eyebrow, Metric, Panel, Pill, ProgressBar } from "../components/primitives";
 import { AreaSpark, RecyclingLoop } from "../components/charts";
 import { getOverview, getSettlementFeed } from "../data/mock";
+import { getPool } from "../data/api";
+import { useAsync } from "../data/useApi";
 import { num, timeAgo, usd } from "../lib/format";
 import { useTick } from "../lib/hooks";
 
@@ -36,7 +38,16 @@ export function Overview() {
   const o = getOverview();
   const feed = getSettlementFeed();
   const tick = useTick(1000);
-  const util = o.capitalDeployed / o.facility;
+  const { data: pool } = useAsync(getPool);
+  const live = pool?.seeded ? pool : null;
+
+  // Hero KPIs read from the live XLS-65 vault when seeded; mock projection otherwise.
+  const capitalDeployed = live ? Number(live.deployed) : o.capitalDeployed;
+  const facility = live ? Number(live.tvl) : o.facility;
+  const vaultHeadroom = live ? Number(live.available) : o.vaultHeadroom;
+  const liveAdvances = live ? live.invoices_financed! : o.liveAdvances;
+  const outstanding = live ? Number(live.total_financed) : o.outstanding;
+  const util = facility ? capitalDeployed / facility : 0;
 
   return (
     <div className="space-y-5">
@@ -49,14 +60,16 @@ export function Overview() {
               <div>
                 <Eyebrow>Capital deployed</Eyebrow>
                 <div className="mt-2 flex items-end gap-3">
-                  <Metric value={o.capitalDeployed} format="usd" className="text-[44px] font-semibold leading-none text-z-ink" />
-                  <Pill tone="mint" className="mb-1">
-                    <TrendingUp className="size-3" /> +18.4% MoM
-                  </Pill>
+                  <Metric value={capitalDeployed} format="usd" className="text-[44px] font-semibold leading-none text-z-ink" />
+                  {live ? (
+                    <Pill tone="mint" dot className="mb-1">on-chain · Devnet</Pill>
+                  ) : (
+                    <Pill tone="mint" className="mb-1"><TrendingUp className="size-3" /> +18.4% MoM</Pill>
+                  )}
                 </div>
                 <p className="mt-2 max-w-md text-[13px] text-z-muted">
-                  Across {o.liveAdvances} live advances. Facility {usd(o.facility, { compact: true })} ·{" "}
-                  <span className="text-z-ink">{usd(o.vaultHeadroom, { compact: true })}</span> headroom available.
+                  Across {liveAdvances} live advances. Facility {usd(facility, { compact: true })} ·{" "}
+                  <span className="text-z-ink">{usd(vaultHeadroom, { compact: true })}</span> headroom available.
                 </p>
               </div>
             </div>
@@ -109,8 +122,8 @@ export function Overview() {
         <Kpi label="Expected loss (book)" delta="71% insured" deltaTone="mint">
           <Metric value={o.expectedLoss} format="usd" />
         </Kpi>
-        <Kpi label="Outstanding" delta={`${o.liveAdvances} advances`}>
-          <Metric value={o.outstanding} format="usd-compact" />
+        <Kpi label="Outstanding" delta={`${liveAdvances} advances`}>
+          <Metric value={outstanding} format="usd-compact" />
         </Kpi>
         <Kpi label="Avg time-to-cash">
           <span className="flex items-baseline gap-1.5">

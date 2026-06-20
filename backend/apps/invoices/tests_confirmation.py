@@ -281,3 +281,48 @@ class TierModeTest(TestCase):
         c2 = Ctier.open_envelope(inv, InvoiceConfirmation.Mode.BUYER_ONLY)
         self.assertEqual(c1.pk, c2.pk)
         self.assertEqual(c2.mode, InvoiceConfirmation.Mode.BUYER_ONLY)
+
+
+class OpenConfirmationsListTest(TestCase):
+    def setUp(self):
+        self.client = APIClient()
+
+    def _open(self, ref):
+        from apps.invoices import confirmation
+        inv = make_invoice(reference=ref)
+        return inv, confirmation.open_envelope(inv)
+
+    def test_open_envelope_appears_with_both_links(self):
+        inv, conf = self._open("INV-OPEN-1")
+        resp = self.client.get("/api/invoices/confirmations/")
+        self.assertEqual(resp.status_code, 200, resp.content)
+        rows = resp.json()
+        self.assertEqual(len(rows), 1)
+        row = rows[0]
+        self.assertEqual(row["invoice"]["reference"], "INV-OPEN-1")
+        self.assertEqual(row["confirmation"]["status"], "pending")
+        self.assertTrue(row["buyer_link"].endswith(f"/confirm/{conf.buyer_token}"))
+        self.assertTrue(row["bank_link"].endswith(f"/confirm/{conf.bank_token}"))
+
+    def test_partially_signed_still_listed(self):
+        from apps.invoices import confirmation
+        inv, conf = self._open("INV-OPEN-2")
+        confirmation.sign(conf.buyer_token, "A Buyer")  # one party signs
+        rows = self.client.get("/api/invoices/confirmations/").json()
+        refs = [r["invoice"]["reference"] for r in rows]
+        self.assertIn("INV-OPEN-2", refs)
+
+    def test_fully_signed_drops_off(self):
+        from apps.invoices import confirmation
+        inv, conf = self._open("INV-OPEN-3")
+        with mock.patch.object(confirmation, "_anchor_on_chain", lambda c: None):
+            confirmation.sign(conf.buyer_token, "A Buyer")
+            confirmation.sign(conf.bank_token, "A Bank")
+        rows = self.client.get("/api/invoices/confirmations/").json()
+        refs = [r["invoice"]["reference"] for r in rows]
+        self.assertNotIn("INV-OPEN-3", refs)
+
+    def test_empty_when_none_open(self):
+        resp = self.client.get("/api/invoices/confirmations/")
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(resp.json(), [])

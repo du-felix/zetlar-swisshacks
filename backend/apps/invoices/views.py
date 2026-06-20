@@ -18,6 +18,15 @@ from .serializers import InvoiceConfirmationSerializer, InvoiceSerializer
 OPEN_STATES = (Invoice.Status.DRAFT, Invoice.Status.FINANCED)
 
 
+def confirmation_links(conf) -> dict:
+    """Buyer/bank signing links into the FRONTEND confirm portal (never the API host)."""
+    base = settings.FRONTEND_BASE_URL
+    return {
+        "buyer_link": f"{base}/confirm/{conf.buyer_token}",
+        "bank_link": f"{base}/confirm/{conf.bank_token}",
+    }
+
+
 def _filter_invoices(qs, params):
     """Shared filter logic for both the paginated list and the stats aggregate.
 
@@ -121,12 +130,10 @@ class InvoiceViewSet(viewsets.ModelViewSet):
             except confirmation.ConfirmationError as exc:
                 return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
             # The /confirm/<token> portal is served by the FRONTEND, not this API.
-            base = settings.FRONTEND_BASE_URL
             return Response(
                 {
                     "confirmation": InvoiceConfirmationSerializer(conf).data,
-                    "buyer_link": f"{base}/confirm/{conf.buyer_token}",
-                    "bank_link": f"{base}/confirm/{conf.bank_token}",
+                    **confirmation_links(conf),
                 },
                 status=status.HTTP_201_CREATED,
             )
@@ -134,6 +141,30 @@ class InvoiceViewSet(viewsets.ModelViewSet):
         if conf is None:
             return Response({"detail": "No confirmation opened."}, status=status.HTTP_404_NOT_FOUND)
         return Response({"confirmation": InvoiceConfirmationSerializer(conf).data})
+
+    @action(detail=False, url_path="confirmations")
+    def confirmations(self, request):
+        """All open confirmation envelopes (pending / partially signed), newest first."""
+        from .models import InvoiceConfirmation
+
+        open_states = [
+            InvoiceConfirmation.Status.PENDING,
+            InvoiceConfirmation.Status.PARTIALLY_SIGNED,
+        ]
+        confs = (
+            InvoiceConfirmation.objects.filter(status__in=open_states)
+            .select_related("invoice")
+            .order_by("-created_at")
+        )
+        rows = [
+            {
+                "invoice": InvoiceSerializer(c.invoice).data,
+                "confirmation": InvoiceConfirmationSerializer(c).data,
+                **confirmation_links(c),
+            }
+            for c in confs
+        ]
+        return Response(rows)
 
     @action(detail=True, methods=["post"])
     def finance(self, request, pk=None):

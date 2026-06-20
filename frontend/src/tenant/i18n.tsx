@@ -30,6 +30,12 @@ const en = {
     connect: "Connect", connected: "Connected", configure: "Configure", available: "Available", onboard: "Recommended next step",
   },
   status: { active: "Active", onboarding: "Onboarding", review: "In review" },
+  create: {
+    newInvoice: "New invoice", title: "Create an invoice", recipient: "Recipient (US buyer)", recipientHint: "Who owes you on this invoice",
+    amount: "Amount", currency: "Currency", dueDate: "Due date", reference: "Reference (optional)", submit: "Create invoice",
+    creating: "Creating…", pickRecipient: "Select a buyer", required: "Please complete the required fields.",
+  },
+  states: { loading: "Loading…", error: "Couldn't reach the server. Try again.", retry: "Retry", emptyInvoices: "No invoices yet. Create your first one to get paid early." },
 };
 
 const es: typeof en = {
@@ -60,6 +66,12 @@ const es: typeof en = {
     connect: "Conectar", connected: "Conectado", configure: "Configurar", available: "Disponible", onboard: "Siguiente paso recomendado",
   },
   status: { active: "Activa", onboarding: "Onboarding", review: "En revisión" },
+  create: {
+    newInvoice: "Nueva factura", title: "Crear una factura", recipient: "Cliente (comprador EE. UU.)", recipientHint: "Quién te debe en esta factura",
+    amount: "Monto", currency: "Moneda", dueDate: "Fecha de vencimiento", reference: "Referencia (opcional)", submit: "Crear factura",
+    creating: "Creando…", pickRecipient: "Selecciona un cliente", required: "Completa los campos requeridos.",
+  },
+  states: { loading: "Cargando…", error: "No pudimos conectar con el servidor. Inténtalo de nuevo.", retry: "Reintentar", emptyInvoices: "Aún no tienes facturas. Crea la primera para cobrar hoy." },
 };
 
 const DICT = { en, es };

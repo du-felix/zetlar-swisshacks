@@ -41,8 +41,9 @@ interface FundedRow {
   advance: number;        // principal we deployed
   grossFee: number;       // discount fee we charge  ($, = implied_apr × principal × term/yr)
   fundingCost: number;    // our cost of capital      ($, = pool_cost_apr × …)
-  expLoss: number;        // priced expected loss     ($, = expected_loss_apr × …)
-  netIfRepaid: number;    // gross − funding − exp.loss ($, risk-adjusted)
+  expLoss: number;        // priced expected-loss PROVISION ($) — released on repay, only real on default
+  grossMargin: number;    // gross − funding = REALIZED net when the deal repays (no default)
+  expectedNet: number;    // gross − funding − provision = risk-adjusted net while outstanding
   annNetSpread: number;   // net_spread_apr (annualized %)
   score: number;
   pd: number;
@@ -91,13 +92,15 @@ export function AgentPerformance() {
           const grossFee = impliedApr * advance * yr;
           const fundingCost = poolCost * advance * yr;
           const expLoss = elApr * advance * yr;
-          const netIfRepaid = netApr * advance * yr;
+          const grossMargin = grossFee - fundingCost;        // realized on repay
+          const expectedNet = grossMargin - expLoss;          // risk-adjusted while open
+          void netApr;
           const outcome = inv ? outcomeOf(inv.status) : "unknown";
           const dtm = inv?.due_date ? Math.round((new Date(inv.due_date).getTime() - now) / DAY) : null;
           return {
             id: d.id, invoiceId: inv?.id ?? d.invoice ?? null, ref: d.invoice_reference,
             exporter: inv?.creditor_name ?? "—", buyer: inv?.debtor_name ?? "—",
-            advance, grossFee, fundingCost, expLoss, netIfRepaid, annNetSpread: netApr * 100,
+            advance, grossFee, fundingCost, expLoss, grossMargin, expectedNet, annNetSpread: netApr * 100,
             score: Number((i.score as number) ?? 0),
             pd: Number((i.default_probability as number) ?? 0),
             outcome, daysToMaturity: dtm,
@@ -118,7 +121,7 @@ export function AgentPerformance() {
     setSettling(row.id);
     try {
       await settleInvoice(row.invoiceId);
-      toast.success("Settled at maturity", { description: `${row.ref} repaid — net ${fmtUSD(row.netIfRepaid, 0)} captured.` });
+      toast.success("Settled at maturity", { description: `${row.ref} repaid — net ${fmtUSD(row.grossMargin, 0)} captured (no default; provision released).` });
       await load();
     } catch (e) {
       toast.error("Settlement failed", { description: e instanceof Error ? e.message : String(e) });
@@ -133,8 +136,9 @@ export function AgentPerformance() {
   const resolved = repaid.length + defaulted.length;
   const hitRate = resolved > 0 ? (repaid.length / resolved) * 100 : null;
   const totalFunded = rows?.reduce((s, r) => s + r.advance, 0) ?? 0;
-  const realizedNet = repaid.reduce((s, r) => s + r.netIfRepaid, 0) - defaulted.reduce((s, r) => s + r.advance, 0);
-  const pipelineNet = outstanding.reduce((s, r) => s + r.netIfRepaid, 0); // expected if they repay
+  // Realized = full margin on repaid (provision released, no default) − actual losses on defaults.
+  const realizedNet = repaid.reduce((s, r) => s + r.grossMargin, 0) - defaulted.reduce((s, r) => s + r.advance, 0);
+  const pipelineNet = outstanding.reduce((s, r) => s + r.expectedNet, 0); // risk-adjusted, pre-maturity
   const avgAnnSpread = rows && rows.length ? rows.reduce((s, r) => s + r.annNetSpread, 0) / rows.length : 0;
 
   return (
@@ -158,8 +162,8 @@ export function AgentPerformance() {
             <>
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                 <StatTile icon={TrendingUp} label="Funded book" value={fmtUSD(totalFunded, 0)} sub={`${rows.length} invoices`} />
-                <StatTile icon={Coins} label="Realized net profit" value={fmtUSD(realizedNet, 0)} sub={`${repaid.length} repaid · ${defaulted.length} default`} tone={realizedNet >= 0 ? "text-success" : "text-destructive"} />
-                <StatTile icon={Clock} label="In-flight (expected)" value={fmtUSD(pipelineNet, 0)} sub={`${outstanding.length} open · net if repaid`} />
+                <StatTile icon={Coins} label="Realized net profit" value={fmtUSD(realizedNet, 0)} sub={`${repaid.length} repaid (fee − funding) · ${defaulted.length} default`} tone={realizedNet >= 0 ? "text-success" : "text-destructive"} />
+                <StatTile icon={Clock} label="In-flight (risk-adj.)" value={fmtUSD(pipelineNet, 0)} sub={`${outstanding.length} open · net of provision`} />
                 <StatTile icon={Zap} label="Avg net spread" value={`${avgAnnSpread.toFixed(1)}%`} sub="annualized, after funding cost" tone="text-success" />
               </div>
 
@@ -197,9 +201,18 @@ export function AgentPerformance() {
                           <td className="py-2.5 px-3 text-right tabular-nums">{fmtUSD(r.advance, 0)}</td>
                           <td className="py-2.5 px-3 text-right tabular-nums text-success">+{fmtUSD(r.grossFee, 0)}</td>
                           <td className="py-2.5 px-3 text-right tabular-nums text-muted-foreground">−{fmtUSD(r.fundingCost, 0)}</td>
-                          <td className="py-2.5 px-3 text-right tabular-nums text-muted-foreground">−{fmtUSD(r.expLoss, 0)}</td>
+                          <td className="py-2.5 px-3 text-right tabular-nums text-muted-foreground">
+                            {/* expected-loss PROVISION: released once the deal repays */}
+                            {r.outcome === "repaid"
+                              ? <span className="text-success/70" title="Provision released — no default occurred">released</span>
+                              : `−${fmtUSD(r.expLoss, 0)}`}
+                          </td>
                           <td className="py-2.5 px-3 text-right font-semibold tabular-nums">
-                            {r.outcome === "default" ? <span className="text-destructive">−{fmtUSD(r.advance, 0)}</span> : <span className={r.outcome === "repaid" ? "text-success" : ""}>{fmtUSD(r.netIfRepaid, 0)}</span>}
+                            {r.outcome === "default"
+                              ? <span className="text-destructive">−{fmtUSD(r.advance, 0)}</span>
+                              : r.outcome === "repaid"
+                                ? <span className="text-success" title="Realized: fee − funding (provision released)">{fmtUSD(r.grossMargin, 0)}</span>
+                                : <span title="Risk-adjusted estimate while outstanding">{fmtUSD(r.expectedNet, 0)}</span>}
                           </td>
                           <td className="py-2.5 px-3"><Badge variant="outline" className={cn("gap-1 font-normal", m.cls)}><Icon className="size-3" />{m.label}</Badge></td>
                           <td className="py-2.5 pl-3 text-right">
@@ -223,9 +236,10 @@ export function AgentPerformance() {
                 </table>
               </div>
               <p className="text-xs text-muted-foreground">
-                <span className="font-medium">Net = discount fee − cost of capital − priced expected loss</span> (the agent's own risk-adjusted economics,
-                annualized as "avg net spread"). A deal is graded <span className="text-success">correct</span> once the buyer repays at maturity (Settle);
-                default = the advance is a loss. "In-flight" is the net we expect once the open deals mature.
+                Expected loss is a <span className="font-medium">provision</span>, not a cost: on a deal that <span className="text-success">repays</span> no
+                default occurs, so it's <span className="text-success">released</span> and the realized net is simply <span className="font-medium">fee − funding</span>.
+                It only becomes a real loss on a <span className="text-destructive">default</span>. While a deal is <span className="font-medium">outstanding</span> we show
+                the risk-adjusted estimate (fee − funding − provision) as a conservative pre-maturity view.
               </p>
             </>
           )}

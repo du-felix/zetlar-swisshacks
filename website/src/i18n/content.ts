@@ -45,9 +45,10 @@ export interface Content {
     sub: string;
     steps: { n: string; title: string; body: string }[];
   };
-  why: {
+  ledger: {
     eyebrow: string;
     title: string;
+    lead: string;
     items: { title: string; body: string }[];
   };
   trust: {
@@ -86,15 +87,15 @@ const pilot = (label: string): StatusBadge => ({ label, tone: 'pilot' });
 export const content: Record<Lang, Content> = {
   en: {
     meta: {
-      title: 'Zetlar — Get paid today on your US invoices',
+      title: 'Zetlar — The MX→US receivables ledger. Get paid today on your US invoices.',
       description:
-        'Zetlar advances up to ~97% of your buyer-confirmed US invoices in minutes, so Mexican exporters stop waiting 60–90 days. Settled in seconds on regulated USD and peso rails.',
+        'Zetlar advances up to ~97% of your buyer-confirmed, SAT-verified US invoices in minutes — so Mexican exporters stop waiting 60–90 days. The shared receivables ledger for the Mexico–US corridor, settled on regulated dollar and peso rails.',
     },
     nav: {
       links: [
         { href: '#problem', label: 'The problem' },
         { href: '#how', label: 'How it works' },
-        { href: '#why', label: 'Why Zetlar' },
+        { href: '#ledger', label: 'The ledger' },
         { href: '#settlement', label: 'Settlement' },
         { href: '#partners', label: 'Partners' },
         { href: '#faq', label: 'FAQ' },
@@ -105,11 +106,11 @@ export const content: Record<Lang, Content> = {
       langHref: '/es/',
     },
     hero: {
-      badge: 'Pre-launch · Early access',
+      badge: 'Pre-launch · The MX → US receivables ledger',
       title: 'Get paid today on your',
       titleAccent: 'US invoices',
       subhead:
-        'Zetlar advances up to ~97% of your buyer-confirmed US invoices in minutes — so you stop waiting 60 to 90 days to get paid. Settled in seconds on regulated dollar and peso rails.',
+        'Zetlar advances up to ~97% of your buyer-confirmed US invoices in minutes — verified against Mexico’s SAT and settled on regulated dollar and peso rails. Stop waiting 60 to 90 days to get paid.',
       formLabel: 'Work email',
       formPlaceholder: 'you@company.mx',
       formCta: 'Request access',
@@ -121,11 +122,7 @@ export const content: Record<Lang, Content> = {
         'Something went wrong. Email hello@zetlar.com and we’ll add you by hand.',
       formInvalid: 'Please enter a valid work email.',
       formLoading: 'Sending…',
-      proof: [
-        'Buyer-confirmed',
-        'CFDI-underwritten',
-        'Regulated USD + peso rails',
-      ],
+      proof: ['SAT-verified', 'Buyer-confirmed', 'Mexico → US corridor'],
     },
     problem: {
       eyebrow: 'The problem',
@@ -141,8 +138,8 @@ export const content: Record<Lang, Content> = {
           body: 'Correspondent banking adds days and hidden FX spread. You receive less than your invoice says, later than you planned.',
         },
         {
-          title: 'Financing that doesn’t fit',
-          body: 'Traditional factoring is slow, paperwork-heavy, and priced for risk it can’t actually measure.',
+          title: 'The bank says no',
+          body: 'Development banks and legacy factors want three years of export history and a pre-cleared buyer. New and growing exporters get turned away — or wait weeks for a maybe.',
         },
       ],
     },
@@ -159,7 +156,7 @@ export const content: Record<Lang, Content> = {
         {
           n: '02',
           title: '~97% advanced to you in minutes',
-          body: 'We verify the invoice against your CFDI and advance up to ~97% of its value. Funds settle in seconds — receive dollars or pesos, your choice, in your existing bank account.',
+          body: 'We check your CFDI directly against Mexico’s SAT — valid, not cancelled, clean issuer — and advance up to ~97% of its value. Funds arrive in minutes: dollars or pesos, your choice, in your existing bank account.',
         },
         {
           n: '03',
@@ -168,33 +165,26 @@ export const content: Record<Lang, Content> = {
         },
       ],
     },
-    why: {
-      eyebrow: 'Why Zetlar',
-      title: 'Built for exporters who can’t wait',
+    ledger: {
+      eyebrow: 'The ledger',
+      title: 'One ledger for the whole corridor',
+      lead: 'Zetlar is more than an advance. Every invoice we finance is verified against Mexico’s SAT, confirmed by your buyer, and written to one shared ledger for the Mexico–US corridor. That’s what lets us fund in minutes — and what makes the same invoice impossible to finance twice.',
       items: [
         {
-          title: 'Instant settlement',
-          body: 'Advances land in seconds, not days. Move at the speed of your production line, not your bank’s.',
+          title: 'Verified against SAT, in real time',
+          body: 'Every CFDI is checked directly against Mexico’s tax authority: valid or cancelled, cancellation in flight, blacklisted (EFOS) issuers, and the Complemento de Pago that proves your buyer actually paid. Fraud control built into the invoice itself — not paperwork.',
         },
         {
-          title: 'No FX skim',
-          body: 'Settle directly in regulated dollars and pesos. You keep the spread correspondent banks used to take.',
+          title: 'No invoice financed twice',
+          body: 'Double-financing the same receivable is the oldest fraud in factoring. Because every advance is recorded on one shared ledger, an invoice that’s already funded can’t be pledged again. We close the gap that private bank databases never could.',
         },
         {
-          title: 'CFDI-underwritten',
-          body: 'We read your official CFDI invoices to verify and price each advance — fraud-resistant by design, not by paperwork.',
+          title: 'Built for the exporters banks skip',
+          body: 'Development banks want three years of export history and a pre-cleared buyer. We underwrite on your CFDI and your buyer’s confirmation — so younger, thin-file exporters get funded too.',
         },
         {
-          title: 'Regulated rails',
-          body: 'Funds move over licensed, compliant infrastructure with a FINMA-licensed bank partner — not an unregulated workaround.',
-        },
-        {
-          title: 'Buyer-confirmed risk',
-          body: 'Reverse factoring on confirmed invoices means lower risk and better pricing than balance-sheet lending.',
-        },
-        {
-          title: 'One simple flow',
-          body: 'No new bank, no wallet, no ledger to learn. Send an invoice, get paid — the rest stays invisible.',
+          title: 'One corridor, in depth',
+          body: 'We don’t finance 60 countries. We do Mexico to the United States — the US’s largest trading partner, roughly $840B in goods trade in 2024 — and we go deep: CFDI underwriting, dollar and peso settlement, and the auto-parts and electronics clusters that drive it.',
         },
       ],
     },
@@ -202,35 +192,35 @@ export const content: Record<Lang, Content> = {
       eyebrow: 'The settlement layer',
       title: 'Regulated rails, in plain terms',
       sub: 'Zetlar runs on regulated money rails. Here’s exactly what powers it — and what’s live today versus on our roadmap.',
-      body: 'Under the hood, advances settle on the XRP Ledger’s Permissioned DEX using regulated stable assets — Ripple’s RLUSD for dollars and Bitso’s MXNB for pesos — with Bitso providing on- and off-ramps to local bank accounts, and a FINMA-licensed bank partner holding the regulated layer. You never touch any of it. You just get paid.',
+      body: 'Under the hood, advances are built to settle on the XRP Ledger’s Permissioned DEX using regulated stable assets — Ripple’s RLUSD for dollars and Bitso’s MXNB for pesos — with Bitso providing ramps to local bank accounts and a FINMA-licensed bank partner holding the regulated layer. You never touch any of it; you’re always paid in normal money.',
       items: [
         {
           title: 'RLUSD — regulated dollars',
-          body: 'The dollar leg settles in RLUSD, Ripple’s regulated USD stablecoin.',
-          status: live('Rail live · integration in build'),
+          body: 'The dollar leg uses RLUSD, Ripple’s regulated USD stablecoin — live today.',
+          status: live('Live'),
         },
         {
-          title: 'MXNB — pesos to your bank',
-          body: 'The peso leg uses Bitso’s MXNB, with Bitso’s ramp delivering pesos to your existing account.',
-          status: build('Rail live · integration in build'),
+          title: 'MXNB — Bitso’s peso stablecoin',
+          body: 'The peso leg uses Bitso’s MXNB. Live on other networks today; XRPL issuance announced by Ripple and Bitso.',
+          status: build('Live · XRPL announced'),
         },
         {
           title: 'XRPL Permissioned DEX',
-          body: 'A compliant, permissioned venue: only KYC’d participants, every transfer auditable.',
-          status: pilot('Pilot'),
+          body: 'A compliant, permissioned venue — KYC’d participants, every settlement auditable. Our settlement path here is in build.',
+          status: pilot('Roadmap'),
         },
         {
           title: 'FINMA-licensed bank partner',
           body: 'Regulated custody and the licensed layer sit with a FINMA-supervised partner.',
-          status: build('Partner — in onboarding'),
+          status: build('In onboarding'),
         },
       ],
-      note: 'Zetlar is pre-launch. The settlement rails above exist today; our product integration and bank-partner onboarding are in progress.',
+      note: 'Zetlar is pre-launch. RLUSD is live today; Bitso’s MXNB is live on other networks with XRPL issuance announced by Ripple and Bitso; the XRPL settlement path and our bank-partner integration are in build. Whatever settles underneath, your payout is always standard dollars or pesos.',
     },
     partners: {
       eyebrow: 'For partners & capital',
       title: 'For capital partners & Ripple',
-      body: 'Zetlar opens a collateral-light asset class: short-duration, buyer-confirmed receivables from Mexican exporters to creditworthy US buyers — originated digitally, underwritten on CFDI data, and settled instantly on regulated rails. We’re talking with capital partners, banks, and the Ripple ecosystem.',
+      body: 'Zetlar is building the receivables ledger for the United States’ largest trading corridor: short-duration, buyer-confirmed, CFDI-underwritten receivables from Mexican exporters to creditworthy US buyers — recorded on a shared ledger and settled on Ripple-aligned regulated rails. We’re talking with warehouse lenders, capital partners, and the Ripple ecosystem about funding the paper and scaling the corridor.',
       cta: 'Talk to us',
       ctaHref: 'mailto:partners@zetlar.com?subject=Zetlar%20%E2%80%94%20capital%20partnership',
     },
@@ -243,29 +233,29 @@ export const content: Record<Lang, Content> = {
           a: 'You receive an advance of up to ~97% of your confirmed invoice; the difference is our fee for fronting the cash and carrying the risk. Pricing depends on your buyer, invoice size, and term — you’ll always see the exact amount before you accept. No hidden FX spread, no wire fees.',
         },
         {
+          q: 'Can I qualify if I’m a young or thin-file exporter?',
+          a: 'Likely yes. We underwrite on your CFDI invoices and your buyer’s confirmation — not years of audited financials. If a development bank turned you away for lack of export history, you’re exactly who Zetlar is built for. Early access is how you get in line.',
+        },
+        {
+          q: 'How do you stop an invoice being financed twice?',
+          a: 'Every receivable we finance is verified against Mexico’s SAT and written to a shared ledger, so an invoice that’s already funded can’t be pledged again. SAT’s cancellation status and the Complemento de Pago also tell us if an invoice is cancelled or your buyer has paid. Fraud control lives in the invoice, not a slow credit committee.',
+        },
+        {
           q: 'What are the terms?',
           a: 'Advances are short-duration and repaid automatically when your buyer pays on the invoice’s original due date. There’s no separate loan to service and nothing to refinance.',
         },
         {
-          q: 'Who’s eligible?',
-          a: 'Mexican exporters invoicing US buyers, with valid CFDI invoices and a buyer willing to confirm them. We’re onboarding design partners now — early access is how you get in line.',
-        },
-        {
           q: 'Is my money safe?',
-          a: 'Funds move over regulated, licensed infrastructure with a FINMA-licensed bank partner, and settlement uses regulated stable assets. You receive value as standard dollars or pesos in your existing bank account, and you never hold or manage any crypto.',
+          a: 'You receive value as standard dollars or pesos in your existing bank account, and you never hold or manage any crypto. Settlement runs over regulated infrastructure with a FINMA-licensed bank partner — whatever moves underneath, your payout is in normal money.',
         },
         {
           q: 'What’s live today?',
-          a: 'Zetlar is pre-launch. The underlying settlement rails — RLUSD, MXNB, Bitso ramps, and the XRPL Permissioned DEX — exist today; our product integration and bank-partner onboarding are in progress. Request early access and we’ll bring you in as we go live.',
-        },
-        {
-          q: 'Do I need a crypto wallet?',
-          a: 'No. There’s nothing to install and no tokens to manage. Blockchain is just the plumbing we use to settle in seconds — you send an invoice and get paid in dollars or pesos.',
+          a: 'Zetlar is pre-launch. RLUSD is live; Bitso’s MXNB is live on other networks with XRPL issuance announced by Ripple and Bitso; the XRPL settlement path and our bank-partner integration are in build. Request early access and we’ll bring you in as we go live — your payout is always in standard dollars or pesos.',
         },
       ],
     },
     footer: {
-      tagline: 'Instant working capital for Mexican exporters.',
+      tagline: 'Instant working capital for Mexican exporters — on one MX–US corridor ledger.',
       contactTitle: 'Contact',
       contacts: [
         { label: 'hello@zetlar.com', href: 'mailto:hello@zetlar.com' },
@@ -279,15 +269,15 @@ export const content: Record<Lang, Content> = {
 
   es: {
     meta: {
-      title: 'Zetlar — Cobra hoy tus facturas de EE. UU.',
+      title: 'Zetlar — El ledger de cobranza MX→EE. UU. Cobra hoy tus facturas de EE. UU.',
       description:
-        'Zetlar adelanta hasta ~97% de tus facturas confirmadas por tu comprador en EE. UU. en minutos, para que los exportadores mexicanos dejen de esperar de 60 a 90 días. Liquidación en segundos sobre rieles regulados en dólares y pesos.',
+        'Zetlar adelanta hasta ~97% de tus facturas de EE. UU. confirmadas por el comprador y verificadas contra el SAT, en minutos — para que los exportadores mexicanos dejen de esperar de 60 a 90 días. El ledger compartido de cuentas por cobrar del corredor México–EE. UU., liquidado sobre rieles regulados en dólares y pesos.',
     },
     nav: {
       links: [
         { href: '#problem', label: 'El problema' },
         { href: '#how', label: 'Cómo funciona' },
-        { href: '#why', label: 'Por qué Zetlar' },
+        { href: '#ledger', label: 'El ledger' },
         { href: '#settlement', label: 'Liquidación' },
         { href: '#partners', label: 'Socios' },
         { href: '#faq', label: 'Preguntas' },
@@ -298,11 +288,11 @@ export const content: Record<Lang, Content> = {
       langHref: '/',
     },
     hero: {
-      badge: 'Pre-lanzamiento · Acceso anticipado',
+      badge: 'Pre-lanzamiento · El ledger de cobranza MX → EE. UU.',
       title: 'Cobra hoy tus facturas de',
       titleAccent: 'EE. UU.',
       subhead:
-        'Zetlar te adelanta hasta ~97% de tus facturas confirmadas por tu comprador en EE. UU. en minutos — para que dejes de esperar de 60 a 90 días. Liquidación en segundos sobre rieles regulados en dólares y pesos.',
+        'Zetlar te adelanta hasta ~97% de tus facturas de clientes en EE. UU. confirmadas por el comprador, en minutos — verificadas contra el SAT y liquidadas sobre rieles regulados de dólares y pesos. Deja de esperar de 60 a 90 días para cobrar.',
       formLabel: 'Correo de trabajo',
       formPlaceholder: 'tu@empresa.mx',
       formCta: 'Solicitar acceso',
@@ -314,11 +304,7 @@ export const content: Record<Lang, Content> = {
         'Algo salió mal. Escríbenos a hello@zetlar.com y te agregamos a mano.',
       formInvalid: 'Ingresa un correo de trabajo válido.',
       formLoading: 'Enviando…',
-      proof: [
-        'Confirmado por el comprador',
-        'Respaldado en CFDI',
-        'Rieles regulados en dólares y pesos',
-      ],
+      proof: ['Verificado contra el SAT', 'Confirmado por el comprador', 'Corredor México → EE. UU.'],
     },
     problem: {
       eyebrow: 'El problema',
@@ -334,8 +320,8 @@ export const content: Record<Lang, Content> = {
           body: 'La banca corresponsal suma días y diferenciales ocultos de tipo de cambio. Recibes menos de lo que dice tu factura, y más tarde de lo planeado.',
         },
         {
-          title: 'Financiamiento que no encaja',
-          body: 'El factoraje tradicional es lento, lleno de papeleo y con precios por un riesgo que en realidad no sabe medir.',
+          title: 'El banco te dice que no',
+          body: 'La banca de desarrollo y los factores tradicionales piden tres años de historial de exportación y un comprador preautorizado. Los exportadores nuevos y en crecimiento se quedan fuera — o esperan semanas por un quizás.',
         },
       ],
     },
@@ -352,7 +338,7 @@ export const content: Record<Lang, Content> = {
         {
           n: '02',
           title: 'Hasta ~97% adelantado en minutos',
-          body: 'Verificamos la factura contra tu CFDI y te adelantamos hasta ~97% de su valor. Los fondos se liquidan en segundos — recibe dólares o pesos, tú decides, en tu cuenta bancaria actual.',
+          body: 'Validamos tu CFDI directo contra el SAT — vigente, no cancelada, emisor limpio — y te adelantamos hasta ~97% de su valor. Los fondos llegan en minutos: dólares o pesos, tú decides, en tu cuenta bancaria actual.',
         },
         {
           n: '03',
@@ -361,33 +347,26 @@ export const content: Record<Lang, Content> = {
         },
       ],
     },
-    why: {
-      eyebrow: 'Por qué Zetlar',
-      title: 'Hecho para exportadores que no pueden esperar',
+    ledger: {
+      eyebrow: 'El ledger',
+      title: 'Un solo ledger para todo el corredor',
+      lead: 'Zetlar es más que un adelanto. Cada factura que financiamos se verifica contra el SAT, la confirma tu comprador y queda registrada en un solo ledger compartido del corredor México–EE. UU. Eso es lo que nos deja financiar en minutos — y lo que hace imposible financiar la misma factura dos veces.',
       items: [
         {
-          title: 'Liquidación instantánea',
-          body: 'Los adelantos llegan en segundos, no en días. Avanza al ritmo de tu línea de producción, no al de tu banco.',
+          title: 'Verificada contra el SAT, en tiempo real',
+          body: 'Cada CFDI se valida directo con la autoridad fiscal de México: vigente o cancelada, cancelación en proceso, emisores en lista negra (EFOS) y el Complemento de Pago que comprueba que tu comprador realmente pagó. Control de fraude dentro de la propia factura — no en papeleo.',
         },
         {
-          title: 'Sin recorte de tipo de cambio',
-          body: 'Liquida directo en dólares y pesos regulados. Te quedas con el diferencial que antes se llevaban los bancos corresponsales.',
+          title: 'Ninguna factura se financia dos veces',
+          body: 'Financiar dos veces la misma cuenta por cobrar es el fraude más viejo del factoraje. Como cada adelanto queda registrado en un solo ledger compartido, una factura ya financiada no se puede volver a pignorar. Cerramos la brecha que las bases de datos privadas de los bancos nunca pudieron.',
         },
         {
-          title: 'Respaldado en CFDI',
-          body: 'Leemos tus facturas CFDI oficiales para verificar y tasar cada adelanto — resistente al fraude por diseño, no por papeleo.',
+          title: 'Hecho para los exportadores que los bancos ignoran',
+          body: 'La banca de desarrollo pide tres años de historial de exportación y un comprador preautorizado. Nosotros evaluamos con tu CFDI y la confirmación de tu comprador — para que también se financien los exportadores jóvenes y de expediente delgado.',
         },
         {
-          title: 'Rieles regulados',
-          body: 'Los fondos se mueven sobre infraestructura regulada y conforme, con un banco socio con licencia FINMA — no un atajo sin regulación.',
-        },
-        {
-          title: 'Riesgo confirmado por el comprador',
-          body: 'El factoraje inverso sobre facturas confirmadas significa menos riesgo y mejor precio que el crédito sobre balance.',
-        },
-        {
-          title: 'Un solo flujo simple',
-          body: 'Sin banco nuevo, sin billetera, sin un libro contable que aprender. Envía una factura, cobra — lo demás queda invisible.',
+          title: 'Un corredor, a profundidad',
+          body: 'No financiamos 60 países. Hacemos México hacia Estados Unidos — el mayor socio comercial de EE. UU., cerca de $840 mil millones en comercio de bienes en 2024 — y vamos a fondo: evaluación por CFDI, liquidación en dólares y pesos, y los clústeres de autopartes y electrónica que lo mueven.',
         },
       ],
     },
@@ -395,35 +374,35 @@ export const content: Record<Lang, Content> = {
       eyebrow: 'La capa de liquidación',
       title: 'Rieles regulados, en términos claros',
       sub: 'Zetlar opera sobre rieles de dinero regulados. Esto es exactamente lo que la impulsa — y qué está en vivo hoy frente a lo que está en el roadmap.',
-      body: 'Por debajo, los adelantos se liquidan en el DEX con permisos del XRP Ledger usando activos estables regulados — RLUSD de Ripple para dólares y MXNB de Bitso para pesos — con Bitso proveyendo las rampas de entrada y salida hacia cuentas bancarias locales, y un banco socio con licencia FINMA sosteniendo la capa regulada. Tú nunca lo tocas. Solo cobras.',
+      body: 'Por debajo, los adelantos están diseñados para liquidarse en el DEX con permisos del XRP Ledger usando activos estables regulados — RLUSD de Ripple para dólares y MXNB de Bitso para pesos — con Bitso proveyendo las rampas hacia cuentas bancarias locales y un banco socio con licencia FINMA sosteniendo la capa regulada. Tú nunca lo tocas; siempre cobras en dinero normal.',
       items: [
         {
           title: 'RLUSD — dólares regulados',
-          body: 'La parte en dólares se liquida en RLUSD, la stablecoin de dólar regulada de Ripple.',
-          status: live('Riel en vivo · integración en desarrollo'),
+          body: 'La parte en dólares usa RLUSD, la stablecoin de dólar regulada de Ripple — en vivo hoy.',
+          status: live('En vivo'),
         },
         {
-          title: 'MXNB — pesos a tu banco',
-          body: 'La parte en pesos usa MXNB de Bitso, con la rampa de Bitso entregando pesos a tu cuenta actual.',
-          status: build('Riel en vivo · integración en desarrollo'),
+          title: 'MXNB — la stablecoin de peso de Bitso',
+          body: 'La parte en pesos usa MXNB de Bitso. Hoy en vivo en otras redes; su emisión en XRPL fue anunciada por Ripple y Bitso.',
+          status: build('En vivo · XRPL anunciado'),
         },
         {
           title: 'DEX con permisos de XRPL',
-          body: 'Un mercado regulado y con permisos: solo participantes con KYC, cada transferencia auditable.',
-          status: pilot('Piloto'),
+          body: 'Un mercado regulado y con permisos — participantes con KYC, cada liquidación auditable. Nuestra ruta de liquidación aquí está en desarrollo.',
+          status: pilot('Roadmap'),
         },
         {
           title: 'Banco socio con licencia FINMA',
           body: 'La custodia regulada y la capa con licencia residen en un socio supervisado por FINMA.',
-          status: build('Socio — en onboarding'),
+          status: build('En onboarding'),
         },
       ],
-      note: 'Zetlar está en pre-lanzamiento. Los rieles de liquidación de arriba ya existen hoy; nuestra integración de producto y el onboarding del banco socio están en proceso.',
+      note: 'Zetlar está en pre-lanzamiento. RLUSD ya está en vivo; el MXNB de Bitso está en vivo en otras redes y su emisión en XRPL fue anunciada por Ripple y Bitso; la ruta de liquidación en XRPL y la integración con nuestro banco socio están en desarrollo. Sea lo que sea que liquide por debajo, siempre cobras en dólares o pesos estándar.',
     },
     partners: {
       eyebrow: 'Para socios y capital',
       title: 'Para socios de capital y Ripple',
-      body: 'Zetlar abre una clase de activo ligera en colateral: cuentas por cobrar de corto plazo, confirmadas por el comprador, de exportadores mexicanos hacia compradores estadounidenses solventes — originadas de forma digital, evaluadas con datos del CFDI y liquidadas al instante sobre rieles regulados. Estamos en conversación con socios de capital, bancos y el ecosistema de Ripple.',
+      body: 'Zetlar está construyendo el ledger de cuentas por cobrar del mayor corredor comercial de Estados Unidos: cuentas por cobrar de corto plazo, confirmadas por el comprador y evaluadas por CFDI, de exportadores mexicanos hacia compradores estadounidenses solventes — registradas en un ledger compartido y liquidadas sobre rieles regulados alineados con Ripple. Estamos en conversación con prestamistas de warehouse, socios de capital y el ecosistema de Ripple para fondear el papel y escalar el corredor.',
       cta: 'Hablemos',
       ctaHref: 'mailto:partners@zetlar.com?subject=Zetlar%20%E2%80%94%20socio%20de%20capital',
     },
@@ -436,29 +415,29 @@ export const content: Record<Lang, Content> = {
           a: 'Recibes un adelanto de hasta ~97% de tu factura confirmada; la diferencia es nuestra comisión por adelantar el efectivo y asumir el riesgo. El precio depende de tu comprador, el monto de la factura y el plazo — siempre verás la cantidad exacta antes de aceptar. Sin diferencial de tipo de cambio oculto, sin comisiones por transferencia.',
         },
         {
+          q: '¿Califico si soy un exportador joven o de expediente delgado?',
+          a: 'Probablemente sí. Evaluamos con tus facturas CFDI y la confirmación de tu comprador — no con años de estados financieros auditados. Si un banco de desarrollo te rechazó por falta de historial de exportación, eres exactamente para quien se hizo Zetlar. El acceso anticipado es cómo te formas en la fila.',
+        },
+        {
+          q: '¿Cómo evitan que una factura se financie dos veces?',
+          a: 'Cada cuenta por cobrar que financiamos se verifica contra el SAT y queda registrada en un ledger compartido, así una factura ya financiada no se puede volver a pignorar. El estatus de cancelación del SAT y el Complemento de Pago también nos dicen si una factura se cancela o si tu comprador ya pagó. El control de fraude vive en la factura, no en un comité de crédito lento.',
+        },
+        {
           q: '¿Cuáles son los plazos?',
           a: 'Los adelantos son de corto plazo y se liquidan automáticamente cuando tu comprador paga en la fecha de vencimiento original de la factura. No hay un préstamo aparte que administrar ni nada que refinanciar.',
         },
         {
-          q: '¿Quién es elegible?',
-          a: 'Exportadores mexicanos que facturan a compradores en EE. UU., con facturas CFDI válidas y un comprador dispuesto a confirmarlas. Estamos incorporando socios de diseño ahora — el acceso anticipado es cómo te formas en la fila.',
-        },
-        {
           q: '¿Está seguro mi dinero?',
-          a: 'Los fondos se mueven sobre infraestructura regulada y con licencia, con un banco socio con licencia FINMA, y la liquidación usa activos estables regulados. Recibes el valor como dólares o pesos estándar en tu cuenta bancaria actual, y nunca tienes ni manejas cripto.',
+          a: 'Recibes el valor como dólares o pesos estándar en tu cuenta bancaria actual, y nunca tienes ni manejas cripto. La liquidación corre sobre infraestructura regulada con un banco socio con licencia FINMA — sea lo que sea que se mueva por debajo, tu pago llega en dinero normal.',
         },
         {
           q: '¿Qué está disponible hoy?',
-          a: 'Zetlar está en pre-lanzamiento. Los rieles de liquidación subyacentes — RLUSD, MXNB, las rampas de Bitso y el DEX con permisos de XRPL — ya existen hoy; nuestra integración de producto y el onboarding del banco socio están en proceso. Solicita acceso anticipado y te incorporamos conforme salgamos a producción.',
-        },
-        {
-          q: '¿Necesito una billetera cripto?',
-          a: 'No. No hay nada que instalar ni tokens que manejar. La blockchain es solo la plomería que usamos para liquidar en segundos — tú envías una factura y cobras en dólares o pesos.',
+          a: 'Zetlar está en pre-lanzamiento. RLUSD ya está en vivo; el MXNB de Bitso está en vivo en otras redes y su emisión en XRPL fue anunciada por Ripple y Bitso; la ruta de liquidación en XRPL y la integración con nuestro banco socio están en desarrollo. Solicita acceso anticipado y te incorporamos conforme salgamos a producción — tu pago siempre es en dólares o pesos estándar.',
         },
       ],
     },
     footer: {
-      tagline: 'Capital de trabajo instantáneo para exportadores mexicanos.',
+      tagline: 'Capital de trabajo instantáneo para exportadores mexicanos — en un solo ledger del corredor MX–EE. UU.',
       contactTitle: 'Contacto',
       contacts: [
         { label: 'hello@zetlar.com', href: 'mailto:hello@zetlar.com' },

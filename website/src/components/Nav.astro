@@ -10,7 +10,7 @@ const { t } = Astro.props;
 <header
   id="site-nav"
   data-at-top="true"
-  class="fixed inset-x-0 top-0 z-40 transition-colors duration-300 data-[at-top=false]:border-b data-[at-top=false]:border-slate-200/70 data-[at-top=false]:bg-white/85 data-[at-top=false]:shadow-[0_4px_24px_-16px_rgba(10,26,47,0.35)] data-[at-top=false]:backdrop-blur-md"
+  class="fixed inset-x-0 top-0 z-40 border-b border-transparent transition-colors duration-200 data-[at-top=false]:border-slate-200 data-[at-top=false]:bg-white"
 >
   <nav class="mx-auto flex h-16 max-w-6xl items-center justify-between px-5 sm:px-8">
     <a href="#top" class="shrink-0">
@@ -22,7 +22,7 @@ const { t } = Astro.props;
         t.nav.links.map((l) => (
           <a
             href={l.href}
-            class="nav-link text-sm font-medium text-white/80 transition-colors hover:text-white"
+            class="nav-link text-sm font-medium text-white/75 transition-colors hover:text-white"
           >
             {l.label}
           </a>
@@ -30,17 +30,17 @@ const { t } = Astro.props;
       }
     </div>
 
-    <div class="flex items-center gap-2 sm:gap-3">
+    <div class="flex items-center gap-3">
       <a
         href={t.nav.langHref}
-        class="nav-link rounded-full px-2.5 py-1.5 text-sm font-semibold text-white/80 transition-colors hover:text-white"
+        class="nav-link px-1 py-1.5 text-sm font-semibold tracking-wide text-white/80 transition-colors hover:text-white"
         aria-label={t.nav.langLabel}
       >
         {t.nav.langTo}
       </a>
       <a
         href="#early-access"
-        class="rounded-full bg-mint px-4 py-2 text-sm font-semibold text-ink shadow-[0_8px_20px_-8px_rgba(11,195,154,0.7)] transition-all hover:bg-mint-600 hover:shadow-[0_10px_24px_-8px_rgba(11,195,154,0.8)]"
+        class="rounded bg-mint px-4 py-2 text-sm font-semibold text-ink transition-colors hover:bg-mint-600 hover:text-white"
       >
         {t.nav.cta}
       </a>
@@ -59,6 +59,7 @@ const { t } = Astro.props;
     if (!nav) return;
     nav.dataset.atTop = solid ? 'false' : 'true';
     links?.forEach((l) => {
+      l.classList.toggle('text-white/75', !solid);
       l.classList.toggle('text-white/80', !solid);
       l.classList.toggle('hover:text-white', !solid);
       l.classList.toggle('text-slate-600', solid);

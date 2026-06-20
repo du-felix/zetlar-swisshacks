@@ -19,9 +19,7 @@ const h = t.hero;
   data-msg-loading={h.formLoading}
   novalidate
 >
-  <div
-    class="flex flex-col gap-2.5 rounded-2xl bg-white/10 p-2 sm:flex-row sm:items-center sm:rounded-full sm:bg-white sm:p-1.5 sm:shadow-card-lg"
-  >
+  <div class="flex flex-col gap-2 sm:flex-row sm:items-stretch">
     <label class="sr-only" for={`email-${source}`}>{h.formLabel}</label>
     <input
       id={`email-${source}`}
@@ -31,11 +29,11 @@ const h = t.hero;
       autocomplete="email"
       required
       placeholder={h.formPlaceholder}
-      class="ec-input w-full flex-1 rounded-full bg-white px-5 py-3 text-[0.95rem] text-ink placeholder:text-slate-400 focus:outline-none sm:bg-transparent sm:py-2.5"
+      class="ec-input w-full flex-1 rounded border border-white/25 bg-white/[0.06] px-4 py-3 text-[0.95rem] text-white placeholder:text-white/45 focus:border-mint focus:bg-white/10 focus:outline-none"
     />
     <button
       type="submit"
-      class="ec-submit shrink-0 rounded-full bg-mint px-6 py-3 text-[0.95rem] font-semibold text-ink transition-all hover:bg-mint-600 disabled:cursor-not-allowed disabled:opacity-70 sm:py-2.5"
+      class="ec-submit shrink-0 rounded bg-mint px-6 py-3 text-[0.95rem] font-semibold text-ink transition-colors hover:bg-mint-600 hover:text-white disabled:cursor-not-allowed disabled:opacity-60"
     >
       {h.formCta}
     </button>
@@ -57,7 +55,7 @@ const h = t.hero;
 
       const show = (text: string, tone: 'ok' | 'err') => {
         msg.textContent = text;
-        msg.classList.remove('text-mint', 'text-coral', 'text-white/90');
+        msg.classList.remove('text-mint', 'text-coral');
         msg.classList.add(tone === 'ok' ? 'text-mint' : 'text-coral');
       };
 
@@ -76,11 +74,7 @@ const h = t.hero;
           const res = await fetch('/api/waitlist', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              email,
-              lang: m.lang,
-              source: m.source,
-            }),
+            body: JSON.stringify({ email, lang: m.lang, source: m.source }),
           });
           if (!res.ok) throw new Error(String(res.status));
           show(m.msgSuccess!.replace('{email}', email), 'ok');

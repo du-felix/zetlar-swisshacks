@@ -1,0 +1,63 @@
+---
+import type { Content } from '../i18n/content';
+interface Props {
+  t: Content;
+}
+const { t } = Astro.props;
+const l = t.ledger;
+const glyphs = ['sat', 'dup', 'thin', 'corridor'];
+---
+
+<section id="ledger" class="bg-white py-20 sm:py-26">
+  <div class="mx-auto max-w-6xl px-5 sm:px-8">
+    <div class="max-w-3xl" data-reveal>
+      <p class="text-[0.78rem] font-bold uppercase tracking-[0.12em] text-mint-600">{l.eyebrow}</p>
+      <h2 class="mt-4 text-3xl tracking-tight text-ink sm:text-[2.75rem]">
+        {l.title}
+      </h2>
+      <p class="mt-5 text-lg leading-relaxed text-slate-700">{l.lead}</p>
+    </div>
+
+    <div class="mt-12 grid gap-px overflow-hidden rounded border border-slate-200 bg-slate-200 sm:grid-cols-2">
+      {
+        l.items.map((it, i) => (
+          <article class="bg-white p-7 sm:p-8" data-reveal>
+            <span class="inline-flex text-ink">
+              <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#0A1A2F" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+                {glyphs[i] === 'sat' && (
+                  <>
+                    <path d="M7 3h7l4 4v14H7z" />
+                    <path d="M13 3v5h5" />
+                    <path d="M9.5 13.5l1.8 1.8 3.7-3.7" stroke="#0BC39A" stroke-width="1.8" />
+                  </>
+                )}
+                {glyphs[i] === 'dup' && (
+                  <>
+                    <rect x="3.5" y="4.5" width="17" height="13" rx="1.5" />
+                    <path d="M3.5 9h17M7 13h5" />
+                    <path d="M15.5 15.5l1.8 1.8 3.2-3.4" stroke="#0BC39A" stroke-width="1.8" />
+                  </>
+                )}
+                {glyphs[i] === 'thin' && (
+                  <>
+                    <circle cx="12" cy="8" r="3.2" />
+                    <path d="M5 20c0-3.6 3.1-6 7-6s7 2.4 7 6" />
+                    <path d="M16.5 7.5l1.5 1.5 2.5-2.6" stroke="#0BC39A" stroke-width="1.8" />
+                  </>
+                )}
+                {glyphs[i] === 'corridor' && (
+                  <>
+                    <path d="M4 18 L9 9 L13 14 L20 5" />
+                    <path d="M15 5h5v5" stroke="#0BC39A" stroke-width="1.8" />
+                  </>
+                )}
+              </svg>
+            </span>
+            <h3 class="mt-5 text-lg font-semibold tracking-tight text-ink">{it.title}</h3>
+            <p class="mt-2.5 text-[0.95rem] leading-relaxed text-slate-600">{it.body}</p>
+          </article>
+        ))
+      }
+    </div>
+  </div>
+</section>

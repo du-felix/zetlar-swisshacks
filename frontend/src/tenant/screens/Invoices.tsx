@@ -21,11 +21,11 @@ const tone: Record<DisplayStatus, string> = {
 export function Invoices({ tenantId, go }: { tenantId: string; go: (r: TenantRoute, opts?: { invoiceId?: string }) => void }) {
   const { t, lang } = useLang();
   const tenant = getTenant(tenantId)!;
-  const { data, loading, error, refetch } = useAsync(listInvoices);
+  const { data, loading, error, refetch } = useAsync(() => listInvoices({ creditor: tenant.name }));
   const [creating, setCreating] = useState(false);
   const labels = lang === "es" ? STATUS_LABEL_ES : STATUS_LABEL_EN;
 
-  const mine = (data ?? []).filter((i) => i.creditor_name === tenant.name);
+  const mine = data?.results ?? [];
 
   return (
     <div className="space-y-5">

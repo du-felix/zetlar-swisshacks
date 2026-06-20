@@ -11,8 +11,8 @@ interface Row { id: string; date: string; description: string; counterparty: str
 export function Payments({ tenantId }: { tenantId: string }) {
   const { t } = useLang();
   const tenant = getTenant(tenantId)!;
-  const { data, loading } = useAsync(listInvoices);
-  const mine = (data ?? []).filter((i) => i.creditor_name === tenant.name);
+  const { data, loading } = useAsync(() => listInvoices({ creditor: tenant.name }));
+  const mine = data?.results ?? [];
 
   // Derive bank-style transactions from real invoices.
   const rows: Row[] = [];

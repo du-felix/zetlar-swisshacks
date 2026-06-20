@@ -1,3 +1,5 @@
+from django.db.models import Count, DecimalField, Q, Sum
+from django.db.models.functions import Coalesce
 from rest_framework import status, viewsets
 from rest_framework.decorators import action
 from rest_framework.response import Response
@@ -7,13 +9,48 @@ from apps.xrpl_gateway.models import XrplWallet
 from . import financing
 from .financing import FinancingError
 from .models import Invoice
+from .pagination import InvoicePagination
 from .serializers import InvoiceSerializer
+
+# Lifecycle states an operator (or the agent) might still act on. Terminal states
+# (settled / cancelled) are excluded from the default "open" working set.
+OPEN_STATES = (Invoice.Status.DRAFT, Invoice.Status.FINANCED)
+
+
+def _filter_invoices(qs, params):
+    """Shared filter logic for both the paginated list and the stats aggregate.
+
+    Query params (all optional):
+      status=draft[,financed]  one or more lifecycle states
+      queue=open               actionable set only (draft + financed)
+      creditor=<exact name>    server-side tenant scoping (no more "ship every row")
+      financed_by=agent|manual who originated the advance
+      q=<text>                 search reference / buyer / exporter
+    """
+    statuses = [s for s in (params.get("status") or "").split(",") if s]
+    if statuses:
+        qs = qs.filter(status__in=statuses)
+    if params.get("queue") == "open":
+        qs = qs.filter(status__in=OPEN_STATES)
+    if creditor := params.get("creditor"):
+        qs = qs.filter(creditor_name=creditor)
+    if financed_by := params.get("financed_by"):
+        qs = qs.filter(financed_by=financed_by)
+    if q := (params.get("q") or "").strip():
+        qs = qs.filter(
+            Q(reference__icontains=q)
+            | Q(debtor_name__icontains=q)
+            | Q(creditor_name__icontains=q)
+        )
+    return qs
 
 
 class InvoiceViewSet(viewsets.ModelViewSet):
     """
     CRUD for invoices plus the two money actions:
 
+      GET  /api/invoices/?status=&queue=&creditor=&q=&page=&limit=   paginated, filtered
+      GET  /api/invoices/stats/                                      aggregate counts + sums
       POST /api/invoices/<id>/finance/   originate the advance on-chain
       POST /api/invoices/<id>/settle/    buyer repays at maturity → lender yield
 
@@ -21,8 +58,42 @@ class InvoiceViewSet(viewsets.ModelViewSet):
     autonomous agent funds invoices through the exact same path.
     """
 
-    queryset = Invoice.objects.order_by("-created_at")
     serializer_class = InvoiceSerializer
+    pagination_class = InvoicePagination
+
+    def get_queryset(self):
+        return _filter_invoices(Invoice.objects.all(), self.request.query_params).order_by(
+            "-created_at"
+        )
+
+    @action(detail=False)
+    def stats(self, request):
+        """Aggregate-first numbers for the cockpit — computed in the DB, not the browser.
+
+        Honours the same filters as the list, so the dashboard header always
+        matches the queue beneath it. Returns per-status counts + face-value sums
+        and the headline 'open exposure' (draft + financed).
+        """
+        qs = _filter_invoices(Invoice.objects.all(), request.query_params)
+        money = DecimalField(max_digits=20, decimal_places=2)
+        by_status = {
+            row["status"]: {"count": row["n"], "amount": str(row["total"])}
+            for row in qs.values("status").annotate(
+                n=Count("id"),
+                total=Coalesce(Sum("amount"), 0, output_field=money),
+            )
+        }
+        open_qs = qs.filter(status__in=OPEN_STATES)
+        return Response(
+            {
+                "total": qs.count(),
+                "open_count": open_qs.count(),
+                "open_exposure": str(
+                    open_qs.aggregate(t=Coalesce(Sum("amount"), 0, output_field=money))["t"]
+                ),
+                "by_status": by_status,
+            }
+        )
 
     def perform_create(self, serializer):
         # In the demo the exporter submitting an invoice is our seeded custodial

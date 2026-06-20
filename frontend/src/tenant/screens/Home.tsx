@@ -10,8 +10,8 @@ import type { TenantRoute } from "../TenantApp";
 export function Home({ tenantId, go }: { tenantId: string; go: (r: TenantRoute) => void }) {
   const { t } = useLang();
   const tenant = getTenant(tenantId)!;
-  const { data, loading } = useAsync(listInvoices);
-  const mine = (data ?? []).filter((i) => i.creditor_name === tenant.name);
+  const { data, loading } = useAsync(() => listInvoices({ creditor: tenant.name }));
+  const mine = data?.results ?? [];
 
   const advances = mine.filter((i) => ["financed", "settled"].includes(i.status));
   const available = advances.reduce((s, i) => s + Number(i.financed_amount ?? Number(i.amount) * Number(i.advance_rate)), 0);

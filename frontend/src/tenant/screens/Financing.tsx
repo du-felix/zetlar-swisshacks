@@ -11,8 +11,8 @@ import type { TenantRoute } from "../TenantApp";
 export function Financing({ tenantId, initialInvoiceId, go }: { tenantId: string; initialInvoiceId?: string; go: (r: TenantRoute) => void }) {
   const { t } = useLang();
   const tenant = getTenant(tenantId)!;
-  const { data, loading, error } = useAsync(listInvoices);
-  const eligible = (data ?? []).filter((i) => i.creditor_name === tenant.name && i.status === "draft");
+  const { data, loading, error } = useAsync(() => listInvoices({ creditor: tenant.name, status: "draft" }));
+  const eligible = data?.results ?? [];
 
   const [selected, setSelected] = useState<ApiInvoice | null>(null);
   const [offer, setOffer] = useState<UnderwriteResult | null>(null);
@@ -25,7 +25,7 @@ export function Financing({ tenantId, initialInvoiceId, go }: { tenantId: string
   // Preselect from My Invoices deep-link.
   useEffect(() => {
     if (initialInvoiceId && data && !selected) {
-      const found = data.find((i) => String(i.id) === initialInvoiceId);
+      const found = data.results.find((i) => String(i.id) === initialInvoiceId);
       if (found) setSelected(found);
     }
   }, [initialInvoiceId, data, selected]);

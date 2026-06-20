@@ -41,8 +41,48 @@ async function req<T>(path: string, init?: RequestInit): Promise<T> {
   return (await res.json()) as T;
 }
 
-export function listInvoices(): Promise<ApiInvoice[]> {
-  return req<ApiInvoice[]>("/invoices/");
+/** DRF paginated envelope. */
+export interface Page<T> {
+  count: number;
+  next: string | null;
+  previous: string | null;
+  results: T[];
+}
+
+export interface InvoiceQuery {
+  status?: string; // one or comma-separated lifecycle states
+  queue?: "open"; // actionable set only (draft + financed)
+  creditor?: string; // server-side tenant scoping
+  financed_by?: "agent" | "manual";
+  q?: string; // search reference / buyer / exporter
+  page?: number;
+  limit?: number;
+}
+
+function qstring(query: InvoiceQuery): string {
+  const p = new URLSearchParams();
+  for (const [k, v] of Object.entries(query)) {
+    if (v != null && v !== "") p.set(k, String(v));
+  }
+  const s = p.toString();
+  return s ? `?${s}` : "";
+}
+
+/** Paginated, filterable invoice list. Never returns the full table. */
+export function listInvoices(query: InvoiceQuery = {}): Promise<Page<ApiInvoice>> {
+  return req<Page<ApiInvoice>>(`/invoices/${qstring(query)}`);
+}
+
+export interface InvoiceStats {
+  total: number;
+  open_count: number;
+  open_exposure: string;
+  by_status: Record<string, { count: number; amount: string }>;
+}
+
+/** Aggregate counts + sums, computed in the DB. Honours the same filters. */
+export function getInvoiceStats(query: InvoiceQuery = {}): Promise<InvoiceStats> {
+  return req<InvoiceStats>(`/invoices/stats/${qstring(query)}`);
 }
 
 export interface CreateInvoiceInput {

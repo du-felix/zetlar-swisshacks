@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { CreditCard, FileText, Home as HomeIcon, LogOut, Plug } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { BoltMark } from "../dashboard/components/Brand";
 import { getTenant } from "../dashboard/data/mock";
 import { LangProvider, useLang } from "./i18n";
 import { Home } from "./screens/Home";
@@ -69,10 +68,9 @@ function Shell({ tenantId, impersonating, onExitImpersonation, onLogout }: Props
       <div className="mx-auto flex max-w-[1200px]">
         {/* sidebar */}
         <aside className="sticky top-0 hidden h-screen w-60 shrink-0 flex-col border-r border-bank-line bg-bank-surface px-3.5 py-5 md:flex">
-          <div className="flex items-center gap-2.5 px-2">
-            <BoltMark className="size-7 rounded-[7px]" />
-            <span className="flex items-baseline gap-1 text-[18px] font-semibold tracking-tight text-bank-ink">
-              <span className="font-bold text-bank-mint">{"{"}</span>zetlar<span className="font-bold text-bank-mint">{"}"}</span>
+          <div className="flex items-center px-2">
+            <span className="flex items-baseline gap-1 text-[22px] font-bold tracking-tight text-bank-ink">
+              <span className="text-bank-mint">{"{"}</span>zetlar<span className="text-bank-mint">{"}"}</span>
             </span>
           </div>
           <nav className="mt-7 flex flex-1 flex-col gap-1">
@@ -101,10 +99,9 @@ function Shell({ tenantId, impersonating, onExitImpersonation, onLogout }: Props
         {/* main */}
         <div className="min-w-0 flex-1">
           <header className="sticky top-0 z-10 flex items-center gap-3 border-b border-bank-line bg-bank-surface/90 px-5 py-3 backdrop-blur">
-            <div className="flex items-center gap-2.5 md:hidden">
-              <BoltMark className="size-6 rounded-md" />
-              <span className="flex items-baseline gap-0.5 font-semibold text-bank-ink">
-                <span className="font-bold text-bank-mint">{"{"}</span>zetlar<span className="font-bold text-bank-mint">{"}"}</span>
+            <div className="flex items-center md:hidden">
+              <span className="flex items-baseline gap-1 text-[19px] font-bold tracking-tight text-bank-ink">
+                <span className="text-bank-mint">{"{"}</span>zetlar<span className="text-bank-mint">{"}"}</span>
               </span>
             </div>
             <div className="hidden min-w-0 flex-1 md:block">

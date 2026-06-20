@@ -19,7 +19,13 @@ export interface ApiInvoice {
   payout_currency: string;
   financed_amount: string | null;
   payout_amount: string | null;
+  fx_rate: string | null;
+  loan_id: string;
   financing_tx_hash: string;
+  fx_tx_hash: string;
+  receivable_mpt_id: string;
+  receivable_mint_tx_hash: string;
+  financed_by: string;
   settlement_tx_hash: string;
   created_at: string;
 }

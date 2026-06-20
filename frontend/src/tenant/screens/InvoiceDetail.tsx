@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
-import { AlertCircle, Check, ChevronLeft, CircleCheck, Clock, ExternalLink, Loader2, Lock, Shield } from "lucide-react";
+import { AlertCircle, Check, ChevronLeft, CircleCheck, Clock, Layers, Loader2, Lock, Shield } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { BankButton, BankCard } from "../components/bank";
+import { RailsReveal } from "../components/RailsReveal";
 import { getTenant } from "../../dashboard/data/mock";
 import { financeInvoice, listInvoices, underwrite, type ApiInvoice, type UnderwriteResult } from "../../dashboard/data/api";
 import { mapStatus, STATUS_LABEL_EN, STATUS_LABEL_ES, type DisplayStatus } from "../../dashboard/data/clients";
@@ -9,8 +10,6 @@ import { useAsync } from "../../dashboard/data/useApi";
 import { usd } from "../../dashboard/lib/format";
 import { useLang } from "../i18n";
 import type { TenantRoute } from "../TenantApp";
-
-const EXPLORER = "https://devnet.xrpl.org/transactions/";
 
 const tone: Record<DisplayStatus, string> = {
   submitted: "bg-bank-amberbg text-bank-amber",
@@ -24,6 +23,28 @@ function Row({ label, value, muted }: { label: string; value: string; muted?: bo
     <div className="flex items-center justify-between">
       <span className="text-[14px] text-bank-muted">{label}</span>
       <span className={cn("tnum text-[14.5px] font-medium", muted ? "text-bank-muted" : "text-bank-ink")}>{value}</span>
+    </div>
+  );
+}
+
+/** The invisible-crypto toggle: bank view by default, on-chain reality on demand. */
+function RailsBlock({ invoice }: { invoice: ApiInvoice }) {
+  const { t } = useLang();
+  const [open, setOpen] = useState(false);
+  const hasRails = Boolean(
+    invoice.financing_tx_hash || invoice.receivable_mint_tx_hash || invoice.receivable_mpt_id || invoice.settlement_tx_hash,
+  );
+  if (!hasRails) return null;
+  return (
+    <div className="space-y-2">
+      <button
+        onClick={() => setOpen((o) => !o)}
+        className="flex w-full items-center justify-center gap-2 rounded-xl border border-bank-line bg-bank-surface px-4 py-2.5 text-[13px] font-medium text-bank-ink transition-colors hover:bg-bank-soft"
+      >
+        <Layers className="size-4 text-bank-mint" /> {open ? t.rails.hide : t.rails.show}
+      </button>
+      {!open && <p className="text-center text-[12px] text-bank-muted">{t.rails.caption}</p>}
+      {open && <RailsReveal invoice={invoice} />}
     </div>
   );
 }
@@ -86,27 +107,26 @@ export function InvoiceDetail({ tenantId, invoiceId, go }: Props) {
     return (
       <div className="mx-auto max-w-lg space-y-4 py-2">
         {back}
-        <BankCard className="p-8 text-center">
-          <span className="mx-auto grid size-16 place-items-center rounded-full bg-bank-mintbg text-bank-mint"><CircleCheck className="size-9" /></span>
+        <BankCard className="z-rise overflow-hidden bg-gradient-to-b from-bank-mintbg to-bank-surface p-8 text-center">
+          <span className="z-pop mx-auto grid size-16 place-items-center rounded-full bg-[#0a8063] text-white"><CircleCheck className="size-9" /></span>
           <h1 className="mt-5 text-[22px] font-semibold text-bank-ink">{t.fin.confirmed}</h1>
           <p className="mt-2 text-[14px] text-bank-muted">{t.fin.confirmedSub}</p>
-          <div className="tnum mt-5 text-[34px] font-semibold text-bank-ink">+{usd(net)}</div>
+          <div className="z-pop tnum mt-5 text-[44px] font-semibold leading-none text-bank-ink">+{usd(net)}</div>
+          <div className="mt-2 inline-flex items-center gap-1.5 text-[13px] text-bank-muted"><Clock className="size-3.5 text-bank-blue" /> {t.fin.arrivesVal}</div>
           <div className="mt-1 text-[13px] text-bank-muted">{done.reference} · {done.debtor_name}</div>
           {holdback > 0 && (
-            <div className="mt-3 flex items-center justify-center gap-1.5 rounded-lg bg-bank-soft px-3 py-2 text-[12.5px] text-bank-muted">
+            <div className="mt-4 flex items-center justify-center gap-1.5 rounded-lg bg-bank-surface/70 px-3 py-2 text-[12.5px] text-bank-muted">
               <Lock className="size-3.5" /> {t.fin.confirmedReserve.replace("{amount}", usd(holdback)).replace("{buyer}", done.debtor_name)}
             </div>
           )}
-          {done.financing_tx_hash && (
-            <a href={`${EXPLORER}${done.financing_tx_hash}`} target="_blank" rel="noreferrer" className="mt-2 inline-flex items-center gap-1 font-mono text-[11px] text-bank-blue hover:underline">
-              tx {done.financing_tx_hash.slice(0, 10)}… <ExternalLink className="size-3" />
-            </a>
-          )}
-          <div className="mt-7 flex gap-3">
-            <BankButton variant="secondary" className="flex-1" onClick={() => go("invoices")}>{t.nav.invoices}</BankButton>
-            <BankButton className="flex-1" onClick={() => go("home")}>{t.nav.home}</BankButton>
-          </div>
         </BankCard>
+
+        <RailsBlock invoice={done} />
+
+        <div className="flex gap-3">
+          <BankButton variant="secondary" className="flex-1" onClick={() => go("invoices")}>{t.nav.invoices}</BankButton>
+          <BankButton className="flex-1" onClick={() => go("home")}>{t.nav.home}</BankButton>
+        </div>
       </div>
     );
   }
@@ -234,28 +254,26 @@ export function InvoiceDetail({ tenantId, invoiceId, go }: Props) {
         ) : null
       )}
 
-      {/* financed / settled → read-only summary */}
+      {/* financed / settled → read-only summary + rails */}
       {!isDraft && invoice.status !== "draft" && (
-        <BankCard className="px-5 py-5">
-          <div className="space-y-3">
-            <Row label={t.fin.faceValue} value={usd(face)} />
-            <Row label={t.det.received} value={usd(netAmt)} />
-            <div className="rounded-lg bg-bank-soft px-3.5 py-3">
-              <div className="flex items-center justify-between">
-                <span className="flex items-center gap-1.5 text-[14px] text-bank-ink2">
-                  <Lock className="size-3.5 text-bank-muted" /> {invoice.status === "settled" ? t.fin.reserveReleased : t.invoices.reservePending}
-                </span>
-                <span className="tnum text-[14.5px] font-medium text-bank-ink">{usd(holdback)}</span>
+        <>
+          <BankCard className="px-5 py-5">
+            <div className="space-y-3">
+              <Row label={t.fin.faceValue} value={usd(face)} />
+              <Row label={t.det.received} value={usd(netAmt)} />
+              <div className="rounded-lg bg-bank-soft px-3.5 py-3">
+                <div className="flex items-center justify-between">
+                  <span className="flex items-center gap-1.5 text-[14px] text-bank-ink2">
+                    <Lock className="size-3.5 text-bank-muted" /> {invoice.status === "settled" ? t.fin.reserveReleased : t.invoices.reservePending}
+                  </span>
+                  <span className="tnum text-[14.5px] font-medium text-bank-ink">{usd(holdback)}</span>
+                </div>
+                {invoice.status === "financed" && <div className="mt-1 text-[12px] text-bank-muted">{t.fin.reserveSub.replace("{buyer}", invoice.debtor_name)}</div>}
               </div>
-              {invoice.status === "financed" && <div className="mt-1 text-[12px] text-bank-muted">{t.fin.reserveSub.replace("{buyer}", invoice.debtor_name)}</div>}
             </div>
-            {invoice.financing_tx_hash && (
-              <a href={`${EXPLORER}${invoice.financing_tx_hash}`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 font-mono text-[11px] text-bank-blue hover:underline">
-                tx {invoice.financing_tx_hash.slice(0, 12)}… <ExternalLink className="size-3" />
-              </a>
-            )}
-          </div>
-        </BankCard>
+          </BankCard>
+          <RailsBlock invoice={invoice} />
+        </>
       )}
     </div>
   );

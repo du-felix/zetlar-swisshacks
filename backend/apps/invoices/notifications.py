@@ -148,6 +148,11 @@ def send_confirmation_requests(
         },
     ]
 
+    # Respect the confirmation tier: a buyer-only confirmation never involves the
+    # bank, so don't email them.
+    if not conf.bank_required:
+        recipients = [r for r in recipients if r["role"] != ConfirmationEmail.Role.BANK]
+
     receipts: list[dict] = []
     for r in recipients:
         _send_one(

@@ -228,6 +228,15 @@ CORS_ALLOWED_ORIGIN_REGEXES = [
 # Safe here — the API uses no cookies/credentials (see frontend/src/lib/api.ts).
 CORS_ALLOW_ALL_ORIGINS = env_bool("CORS_ALLOW_ALL_ORIGINS", False)
 
+# Where the React signing portal lives. The /confirm/<token> route is served by
+# the FRONTEND, not this API, so counterparty confirmation links must point at the
+# frontend origin — never the API host. In prod set FRONTEND_BASE_URL explicitly
+# (e.g. the Vercel/app domain); in dev it falls back to the first CORS origin.
+FRONTEND_BASE_URL = (
+    os.getenv("FRONTEND_BASE_URL")
+    or (CORS_ALLOWED_ORIGINS[0] if CORS_ALLOWED_ORIGINS else "http://localhost:5173")
+).rstrip("/")
+
 # Trusted origins for unsafe methods over HTTPS (Django admin / any future cookies).
 CSRF_TRUSTED_ORIGINS = env_list(
     "CSRF_TRUSTED_ORIGINS",
@@ -238,6 +247,13 @@ if RAILWAY_DOMAIN:
 
 # Railway/Vercel terminate TLS at their edge proxy.
 SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+
+# --- E-mail -------------------------------------------------------------------
+# Confirmation signing links are e-mailed to the buyer and the buyer's bank.
+# For the demo we "send" to the console (printed in the runserver log) — set
+# EMAIL_BACKEND + the SMTP_* vars to deliver for real. See apps/invoices/notifications.py.
+EMAIL_BACKEND = os.getenv("EMAIL_BACKEND", "django.core.mail.backends.console.EmailBackend")
+DEFAULT_FROM_EMAIL = os.getenv("DEFAULT_FROM_EMAIL", "Float Confirmations <no-reply@float.example>")
 
 # --- XRPL ---------------------------------------------------------------------
 # Default to DEVNET. The XLS-65 (Single-Asset Vault) and XLS-66 (Lending

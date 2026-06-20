@@ -1,10 +1,10 @@
 import { useEffect, useState } from "react";
-import { AlertCircle, Check, ChevronLeft, CircleCheck, Clock, ExternalLink, Layers, Loader2, Lock, Shield } from "lucide-react";
+import { AlertCircle, Check, ChevronLeft, CircleCheck, Clock, ExternalLink, Layers, Loader2, Lock, Mail, Shield } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { BankButton, BankCard } from "../components/bank";
 import { RailsReveal } from "../components/RailsReveal";
 import { getTenant } from "../../dashboard/data/mock";
-import { acceptContract, financeInvoice, listInvoices, underwrite, openConfirmation, getConfirmation, type ApiInvoice, type ConfirmationStatus, type ConfirmationMode, type FinanceResult, type UnderwriteResult } from "../../dashboard/data/api";
+import { acceptContract, financeInvoice, listInvoices, underwrite, openConfirmation, getConfirmation, type ApiInvoice, type ConfirmationStatus, type ConfirmationMode, type EmailReceipt, type FinanceResult, type UnderwriteResult } from "../../dashboard/data/api";
 import { mapStatus, STATUS_LABEL_EN, STATUS_LABEL_ES, type DisplayStatus } from "../../dashboard/data/clients";
 import { useAsync } from "../../dashboard/data/useApi";
 import { usd } from "../../dashboard/lib/format";
@@ -71,7 +71,7 @@ export function InvoiceDetail({ tenantId, invoiceId, go }: Props) {
   const [done, setDone] = useState<FinanceResult | null>(null);
   const [financeError, setFinanceError] = useState<string | null>(null);
   const [conf, setConf] = useState<ConfirmationStatus | null>(null);
-  const [confLinks, setConfLinks] = useState<{ buyer: string; bank: string } | null>(null);
+  const [confEmails, setConfEmails] = useState<EmailReceipt[] | null>(null);
   const [confBusy, setConfBusy] = useState(false);
   // Local overlay so a buyer's on-chain contract acceptance reflects immediately.
   const [override, setOverride] = useState<ApiInvoice | null>(null);
@@ -91,7 +91,7 @@ export function InvoiceDetail({ tenantId, invoiceId, go }: Props) {
   }, [fetched]);
 
   useEffect(() => {
-    if (!fetched || fetched.status !== "draft") { setConf(null); setConfLinks(null); return; }
+    if (!fetched || fetched.status !== "draft") { setConf(null); setConfEmails(null); return; }
     getConfirmation(fetched.id)
       .then((r) => setConf(r.confirmation))
       .catch(() => setConf(null)); // 404 = no envelope opened yet
@@ -115,7 +115,7 @@ export function InvoiceDetail({ tenantId, invoiceId, go }: Props) {
     try {
       const r = await openConfirmation(fetched.id, mode);
       setConf(r.confirmation);
-      setConfLinks({ buyer: r.buyer_link, bank: r.bank_link });
+      setConfEmails(r.emails);
     } catch (e) {
       setFinanceError(e instanceof Error ? e.message : "Could not open confirmation");
     } finally {
@@ -125,7 +125,15 @@ export function InvoiceDetail({ tenantId, invoiceId, go }: Props) {
 
   const refreshConfirmation = async () => {
     if (!fetched) return;
-    try { const r = await getConfirmation(fetched.id); setConf(r.confirmation); } catch { /* none yet */ }
+    setConfBusy(true); setFinanceError(null);
+    try {
+      const r = await getConfirmation(fetched.id);
+      setConf(r.confirmation);
+    } catch (e) {
+      setFinanceError(e instanceof Error ? e.message : "Could not refresh confirmation");
+    } finally {
+      setConfBusy(false);
+    }
   };
 
   const confirmed = conf?.status === "confirmed";
@@ -329,13 +337,28 @@ export function InvoiceDetail({ tenantId, invoiceId, go }: Props) {
                       <span>Buyer {conf.buyer_signed_at ? "✓" : "· pending"}</span>
                       {conf.bank_required && <span>Bank {conf.bank_signed_at ? "✓" : "· pending"}</span>}
                     </div>
-                    {confLinks && (
-                      <div className="flex gap-3 text-[12.5px]">
-                        <a className="text-bank-blue hover:underline" href={confLinks.buyer} target="_blank" rel="noreferrer">Buyer signing link</a>
-                        {conf.bank_required && <a className="text-bank-blue hover:underline" href={confLinks.bank} target="_blank" rel="noreferrer">Bank signing link</a>}
+                    {confEmails && (
+                      <div className="rounded-lg bg-bank-soft px-3 py-2.5 text-[12.5px]">
+                        <div className="font-medium text-bank-ink">Signing requests sent</div>
+                        <ul className="mt-1 space-y-0.5 text-bank-muted">
+                          {confEmails.map((e) => (
+                            <li key={e.role} className="flex items-start gap-1.5">
+                              <Mail className="mt-0.5 size-3.5 shrink-0 text-bank-mint" />
+                              <span>
+                                <span className="capitalize text-bank-ink">{e.role}</span> · {e.to_name}{" "}
+                                <span className="font-mono text-[11.5px]">&lt;{e.to_email}&gt;</span>
+                              </span>
+                            </li>
+                          ))}
+                        </ul>
+                        <p className="mt-1.5 text-[11.5px] text-bank-muted">
+                          Each party signs from their own link — you never see their codes.
+                        </p>
                       </div>
                     )}
-                    <BankButton variant="secondary" className="w-full" onClick={refreshConfirmation}>Refresh status</BankButton>
+                    <BankButton variant="secondary" className="w-full" onClick={refreshConfirmation} disabled={confBusy}>
+                      {confBusy ? <><Loader2 className="size-4 animate-spin" /> Refreshing…</> : <>Refresh status</>}
+                    </BankButton>
                   </div>
                 )}
               </BankCard>

@@ -581,15 +581,54 @@ export interface ConfirmDocument {
   };
 }
 
+export interface EmailReceipt {
+  role: "buyer" | "bank";
+  to_name: string;
+  to_email: string;
+  subject: string;
+}
+
 export function openConfirmation(invoiceId: number, mode?: ConfirmationMode) {
-  return req<{ confirmation: ConfirmationStatus; buyer_link: string; bank_link: string }>(
-    `/invoices/${invoiceId}/confirmation/`,
-    { method: "POST", body: JSON.stringify(mode ? { mode } : {}) },
-  );
+  return req<{
+    confirmation: ConfirmationStatus;
+    buyer_link: string;
+    bank_link: string;
+    emails: EmailReceipt[];
+  }>(`/invoices/${invoiceId}/confirmation/`, {
+    method: "POST",
+    body: JSON.stringify(mode ? { mode } : {}),
+  });
+}
+
+// Operator-only outbox: every signing e-mail sent to a counterparty, WITH the
+// signing link. The super-admin holds all the codes here.
+export interface OutboxEmail {
+  id: number;
+  role: "buyer" | "bank";
+  to_name: string;
+  to_email: string;
+  subject: string;
+  link: string;
+  sent_at: string;
+  invoice_reference: string;
+  buyer_name: string;
+  seller_name: string;
+  amount: string;
+  currency: string;
+  confirmation_status: ConfirmationStatus["status"];
+  signed: boolean;
+}
+
+export function listConfirmationOutbox() {
+  return req<{ emails: OutboxEmail[] }>(`/invoices/confirmation-outbox/`);
 }
 
 export function getConfirmation(invoiceId: number) {
-  return req<{ confirmation: ConfirmationStatus }>(`/invoices/${invoiceId}/confirmation/`);
+  // no-store: this is polled for live signing status — never serve a cached copy.
+  return req<{ confirmation: ConfirmationStatus }>(
+    `/invoices/${invoiceId}/confirmation/`,
+    { cache: "no-store" },
+  );
 }
 
 export function getConfirmDoc(token: string) {

@@ -8,4 +8,5 @@ urlpatterns = [
     path("api/xrpl/", include("apps.xrpl_gateway.urls")),
     path("api/", include("apps.invoices.urls")),
     path("api/risk/", include("apps.risk.urls")),
+    path("api/agent/", include("apps.agent.urls")),
 ]

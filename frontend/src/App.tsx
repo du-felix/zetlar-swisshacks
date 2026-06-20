@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import {
   Banknote,
+  Bot,
   Clock,
   Coins,
   Landmark,
@@ -13,6 +14,7 @@ import { toast } from "sonner";
 
 import {
   api,
+  type AgentStatus,
   type AssessResult,
   type FinanceResult,
   type Invoice,
@@ -28,6 +30,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Toaster } from "@/components/ui/sonner";
+import { AgentPanel } from "@/components/AgentPanel";
 import { FxWidget } from "@/components/FxWidget";
 import { InvoiceCard } from "@/components/InvoiceCard";
 import { NewInvoiceDialog } from "@/components/NewInvoiceDialog";
@@ -66,6 +69,8 @@ export default function App() {
   const [risk, setRisk] = useState<Record<number, RiskAssessment>>({});
   const [kycVerified, setKycVerified] = useState(false);
   const [pool, setPool] = useState<PoolStatus | null>(null);
+  const [agent, setAgent] = useState<AgentStatus | null>(null);
+  const [agentLoading, setAgentLoading] = useState(true);
   const [loading, setLoading] = useState(true);
   const [poolLoading, setPoolLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -82,6 +87,16 @@ export default function App() {
       .then(setPool)
       .catch(() => setPool(null))
       .finally(() => setPoolLoading(false));
+  }, []);
+
+  // Agent status — best-effort; never blocks the rest of the UI.
+  const loadAgent = useCallback(() => {
+    setAgentLoading(true);
+    return api
+      .agentStatus()
+      .then(setAgent)
+      .catch(() => setAgent(null))
+      .finally(() => setAgentLoading(false));
   }, []);
 
   // Load invoices and underwrite each one. Drafts are (re)assessed so the
@@ -122,10 +137,11 @@ export default function App() {
   }, []);
 
   useEffect(() => {
+    loadAgent(); // best-effort, independent of the main load
     Promise.all([loadInvoices(), loadPool()])
       .catch((e) => setError(e instanceof Error ? e.message : String(e)))
       .finally(() => setLoading(false));
-  }, [loadInvoices, loadPool]);
+  }, [loadInvoices, loadPool, loadAgent]);
 
   // On-chain KYC badge for the exporter (first invoice's creditor). Best-effort.
   const exporterAddress = invoices[0]?.creditor_address;
@@ -209,7 +225,7 @@ export default function App() {
             <div className="flex size-7 items-center justify-center rounded-md bg-primary text-primary-foreground">
               <Banknote className="size-4" />
             </div>
-            <span className="font-semibold tracking-tight">Float</span>
+            <span className="font-semibold tracking-tight">zetlar</span>
             <span className="hidden text-sm text-muted-foreground sm:inline">
               · Mexico → US trade finance
             </span>
@@ -261,6 +277,10 @@ export default function App() {
             <TabsTrigger value="pool">
               <Landmark className="size-4" />
               Capital &amp; rails
+            </TabsTrigger>
+            <TabsTrigger value="agent">
+              <Bot className="size-4" />
+              Agent
             </TabsTrigger>
           </TabsList>
 
@@ -333,6 +353,19 @@ export default function App() {
           {/* ---------------- Capital / DeFi view ---------------- */}
           <TabsContent value="pool">
             <PoolPanel pool={pool} loading={poolLoading} onChanged={loadPool} />
+          </TabsContent>
+
+          {/* ---------------- Autonomous agent view ---------------- */}
+          <TabsContent value="agent">
+            <AgentPanel
+              status={agent}
+              loading={agentLoading}
+              onRefresh={loadAgent}
+              onActed={() => {
+                loadInvoices().catch(() => {});
+                loadPool();
+              }}
+            />
           </TabsContent>
         </Tabs>
 

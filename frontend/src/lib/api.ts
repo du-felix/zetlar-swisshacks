@@ -41,6 +41,9 @@ export interface Invoice {
   financing_tx_hash: string;
   fx_tx_hash: string;
   settlement_tx_hash: string;
+  receivable_mpt_id: string;
+  receivable_mint_tx_hash: string;
+  financed_by: string;
   created_at: string;
 }
 
@@ -71,6 +74,12 @@ export interface FinanceResult {
     broker_id: string;
     vault_id: string;
   };
+  receivable: {
+    mpt_issuance_id: string | null;
+    tx_hash: string | null;
+    explorer_url: string | null;
+  };
+  financed_by: string;
   exporter_address: string;
   exporter_balance_usd: string;
   exporter_balance_mxn: string;
@@ -211,6 +220,68 @@ export interface CfdiIdentifiers {
   receiver_rfc: string;
 }
 
+// --- Autonomous agent --------------------------------------------------------
+export type AgentAction = "ACTED" | "SKIPPED" | "BLOCKED" | "ERROR";
+
+export interface AgentPolicy {
+  enabled: boolean;
+  require_kyc: boolean;
+  require_spread: boolean;
+  min_score: string;
+  max_advance_per_invoice: string;
+  max_advance_per_cycle: string;
+  pool_cost_apr: string;
+  recovery_rate: string;
+  updated_at: string;
+}
+
+export interface AgentDecision {
+  id: number;
+  invoice: number | null;
+  invoice_reference: string;
+  action: AgentAction;
+  rule: string;
+  rationale: string;
+  inputs: Record<string, unknown>;
+  amount: string | null;
+  tx_hash: string;
+  loan_id: string;
+  mpt_issuance_id: string;
+  explorer_url: string | null;
+  trigger: string;
+  created_at: string;
+}
+
+export interface AgentStats {
+  decisions_total: number;
+  funded_count: number;
+  funded_total_usd: string;
+  drafts_waiting: number;
+  blocked_count: number;
+}
+
+export interface AgentStatus {
+  policy: AgentPolicy;
+  stats: AgentStats;
+  network: string;
+  latest_decisions: AgentDecision[];
+}
+
+export interface AgentTickResult {
+  summary: {
+    enabled: boolean;
+    trigger?: string;
+    considered: number;
+    funded: number;
+    detail?: string;
+    available_after?: string;
+    cycle_remaining_after?: string;
+    decision_ids?: number[];
+  };
+  decisions: AgentDecision[];
+  stats: AgentStats;
+}
+
 const emptyPost = { method: "POST", body: JSON.stringify({}) } satisfies RequestInit;
 
 export const api = {
@@ -242,4 +313,13 @@ export const api = {
     }),
   refreshCredit: (invoiceId: number) =>
     request<AssessResult>(`/risk/invoices/${invoiceId}/refresh-credit/`, emptyPost),
+  // Autonomous agent — executes underwriting-driven funding rules on-chain.
+  agentStatus: () => request<AgentStatus>("/agent/status/"),
+  agentDecisions: () => request<AgentDecision[]>("/agent/decisions/"),
+  agentTick: () => request<AgentTickResult>("/agent/tick/", emptyPost),
+  updateAgentPolicy: (body: Partial<AgentPolicy>) =>
+    request<{ policy: AgentPolicy; changed: string[] }>("/agent/policy/", {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
 };

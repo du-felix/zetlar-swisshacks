@@ -19,7 +19,7 @@ import {
   type RiskAssessment,
   type SettleResult,
 } from "@/lib/api";
-import { fmtMoney, fmtMXN, fmtUSD, shortHash, shortId, txUrl } from "@/lib/format";
+import { acctUrl, fmtMoney, fmtMXN, fmtUSD, shortHash, shortId, txUrl } from "@/lib/format";
 import { RiskPanel } from "@/components/RiskPanel";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -140,6 +140,10 @@ export function InvoiceCard({
   const fxLeg = financeResult?.fx;
   const fxRate = fxLeg?.effective_rate ?? invoice.fx_rate;
 
+  const mptId = financeResult?.receivable?.mpt_issuance_id || invoice.receivable_mpt_id;
+  const mptExplorer =
+    financeResult?.receivable?.explorer_url ?? (mptId ? acctUrl(mptId) : undefined);
+
   const dueDate = invoice.due_date
     ? new Date(invoice.due_date).toLocaleDateString("en-US", {
         month: "short",
@@ -161,7 +165,23 @@ export function InvoiceCard({
               {dueDate && <span className="text-muted-foreground/80">· due {dueDate}</span>}
             </CardDescription>
           </div>
-          <StatusBadge status={invoice.status} />
+          <div className="flex flex-col items-end gap-1.5">
+            <StatusBadge status={invoice.status} />
+            {mptId &&
+              (mptExplorer ? (
+                <a href={mptExplorer} target="_blank" rel="noreferrer">
+                  <Badge variant="outline" className="gap-1 font-normal text-muted-foreground hover:text-foreground">
+                    <Coins className="size-3" />
+                    Tokenized · XLS-33
+                  </Badge>
+                </a>
+              ) : (
+                <Badge variant="outline" className="gap-1 font-normal text-muted-foreground">
+                  <Coins className="size-3" />
+                  Tokenized · XLS-33
+                </Badge>
+              ))}
+          </div>
         </div>
       </CardHeader>
 

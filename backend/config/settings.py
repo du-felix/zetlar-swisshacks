@@ -51,6 +51,7 @@ INSTALLED_APPS = [
     "apps.xrpl_gateway",
     "apps.invoices",
     "apps.risk",
+    "apps.agent",
 ]
 
 MIDDLEWARE = [

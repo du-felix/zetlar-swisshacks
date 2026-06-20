@@ -9,119 +9,164 @@ async function request<T>(path: string, options?: RequestInit): Promise<T> {
     ...options,
   });
   if (!res.ok) {
-    const detail = await res.text();
-    throw new Error(`${res.status} ${res.statusText}: ${detail}`);
+    const data = (await res.json().catch(() => null)) as { detail?: string } | null;
+    const detail =
+      data && data.detail ? data.detail : `${res.status} ${res.statusText}`;
+    throw new Error(detail);
   }
   return res.json() as Promise<T>;
 }
 
-export interface Health {
-  status: string;
-  service: string;
-  xrpl_network: string;
-  xrpl_json_rpc: string;
-}
-
-export interface XrplStatus {
-  network: string;
-  build_version: string;
-  server_state: string;
-  validated_ledger_index: number;
-  base_fee_xrp: string;
-}
-
-export interface Wallet {
-  id: number;
-  label: string;
-  address: string;
-  public_key: string;
-  network: string;
-  is_custodial: boolean;
-  created_at: string;
-  balance_xrp?: string;
-}
-
-export interface Payment {
-  id: number;
-  tx_hash: string;
-  sender: string;
-  destination: string;
-  amount: string;
-  currency: string;
-  status: string;
-  engine_result: string;
-  created_at: string;
-}
-
 export type InvoiceStatus = "draft" | "financed" | "settled" | "cancelled";
+export type Currency = "USD" | "MXN";
 
 export interface Invoice {
   id: number;
   reference: string;
   debtor_name: string;
+  debtor_country: string;
   creditor_name: string;
+  creditor_country: string;
   amount: string;
   currency: string;
   status: InvoiceStatus;
   due_date: string | null;
   creditor_address: string;
   advance_rate: string;
+  payout_currency: Currency;
   financed_amount: string | null;
+  payout_amount: string | null;
+  fx_rate: string | null;
+  loan_id: string;
   financing_tx_hash: string;
+  fx_tx_hash: string;
   settlement_tx_hash: string;
   created_at: string;
 }
 
-export interface FinanceResult {
-  invoice: Invoice;
-  advance_amount: string;
-  currency: string;
+export interface FxLeg {
+  from_currency: string;
+  to_currency: string;
+  usd_in: string;
+  mxn_out: string;
+  effective_rate: string;
+  amm_mid_price: string;
+  bank_rate: string;
+  bank_mxn_out: string;
+  extra_mxn_vs_bank: string;
   tx_hash: string;
   explorer_url: string;
-  vault_address: string;
-  supplier_address: string;
-  supplier_balance_usd: string;
+}
+
+export interface FinanceResult {
+  invoice: Invoice;
+  principal_usd: string;
+  payout_currency: Currency;
+  payout_amount: string;
+  fx: FxLeg | null;
+  loan: {
+    loan_id: string;
+    tx_hash: string;
+    explorer_url: string;
+    broker_id: string;
+    vault_id: string;
+  };
+  exporter_address: string;
+  exporter_balance_usd: string;
+  exporter_balance_mxn: string;
   network: string;
   ledger_index: number | null;
   validated: boolean;
-  engine_result: string;
+}
+
+export interface SettleResult {
+  invoice: Invoice;
+  repayment_usd: string;
+  repayment_tx_hash: string;
+  explorer_url: string;
+  pool_available_before: string | null;
+  pool_available_after: string | null;
+  pool_tvl_after: string | null;
+  network: string;
+  validated: boolean;
+}
+
+export interface PoolStatus {
+  seeded: boolean;
+  network: string;
+  asset_currency: string;
+  tvl: string;
+  available: string;
+  deployed: string;
+  utilization_pct: string;
+  cover_available: string | null;
+  lenders: { name: string; address: string; deposited: string }[];
+  invoices_financed: number;
+  invoices_settled: number;
+  total_financed: string;
+  fx: {
+    pair: string;
+    mid_price: string;
+    base_reserve: string;
+    quote_reserve: string;
+    trading_fee_pct: string;
+  };
+  ids: {
+    vault_id: string;
+    loan_broker_id: string;
+    issuer: string;
+    vault_account: string;
+    mm_account: string;
+  };
+  explorer: { vault_account: string; mm_account: string };
+}
+
+export interface FxQuote {
+  pair: string;
+  mid_price: string;
+  our_rate: string;
+  our_fee_pct: string;
+  bank_rate: string;
+  bank_spread_pct: string;
+  usd_in: string;
+  our_mxn_out: string;
+  bank_mxn_out: string;
+  you_keep_extra_mxn: string;
+}
+
+export interface CredentialStatus {
+  address: string;
+  verified: boolean;
+  type: string;
+  issuer: string | null;
+}
+
+export interface NewInvoice {
+  reference: string;
+  debtor_name: string;
+  creditor_name: string;
+  amount: string;
+  due_date?: string | null;
+  payout_currency: Currency;
+  advance_rate?: string;
+  creditor_address?: string;
 }
 
 export const api = {
-  health: () => request<Health>("/health/"),
-  xrplStatus: () => request<XrplStatus>("/xrpl/status/"),
-  listWallets: () => request<Wallet[]>("/xrpl/wallets/"),
-  createWallet: (label: string) =>
-    request<Wallet>("/xrpl/wallets/", {
-      method: "POST",
-      body: JSON.stringify({ label }),
-    }),
-  accountBalance: (address: string) =>
-    request<{ address: string; funded: boolean; balance_xrp: string }>(
-      `/xrpl/accounts/${address}/`,
-    ),
-  sendPayment: (body: { source_address: string; destination: string; amount_xrp: string }) =>
-    request<Payment>("/xrpl/payments/", {
-      method: "POST",
-      body: JSON.stringify(body),
-    }),
   listInvoices: () => request<Invoice[]>("/invoices/"),
-  financeInvoice: async (id: number): Promise<FinanceResult> => {
-    const res = await fetch(`${API_BASE}/invoices/${id}/finance/`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-    });
-    const data = (await res.json().catch(() => null)) as
-      | FinanceResult
-      | { detail?: string }
-      | null;
-    if (!res.ok) {
-      const detail =
-        data && "detail" in data && data.detail
-          ? data.detail
-          : `${res.status} ${res.statusText}`;
-      throw new Error(detail);
-    }
-    return data as FinanceResult;
-  },
+  createInvoice: (body: NewInvoice) =>
+    request<Invoice>("/invoices/", { method: "POST", body: JSON.stringify(body) }),
+  financeInvoice: (id: number) =>
+    request<FinanceResult>(`/invoices/${id}/finance/`, { method: "POST" }),
+  settleInvoice: (id: number) =>
+    request<SettleResult>(`/invoices/${id}/settle/`, { method: "POST" }),
+  poolStatus: () => request<PoolStatus>("/xrpl/pool/"),
+  credentialStatus: (address: string) =>
+    request<CredentialStatus>(`/xrpl/credentials/${address}/`),
+  fxQuote: (usd: number) => request<FxQuote>(`/xrpl/fx/?usd=${usd}`),
+  addLiquidity: (body: { name: string; amount: string }) =>
+    request<{ name: string; deposited: string; tx_hash: string; explorer_url: string; tvl: string }>(
+      "/xrpl/pool/deposit/",
+      { method: "POST", body: JSON.stringify(body) },
+    ),
 };

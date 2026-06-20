@@ -1,68 +1,35 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useState } from "react";
 import {
-  ArrowUpRight,
-  BadgeCheck,
   Banknote,
-  Building2,
   Clock,
-  Loader2,
+  Coins,
+  Landmark,
   ShieldCheck,
+  Wallet,
   Zap,
   type LucideIcon,
 } from "lucide-react";
-import { api, type Invoice, type FinanceResult } from "@/lib/api";
-import { cn } from "@/lib/utils";
-import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { Skeleton } from "@/components/ui/skeleton";
-import { Toaster } from "@/components/ui/sonner";
 import { toast } from "sonner";
 
-const usd = (value: string | number) =>
-  new Intl.NumberFormat("en-US", {
-    style: "currency",
-    currency: "USD",
-    minimumFractionDigits: 2,
-  }).format(Number(value));
-
-const explorerUrl = (hash: string) =>
-  `https://devnet.xrpl.org/transactions/${hash}`;
-
-const shortHash = (h: string) =>
-  h.length > 18 ? `${h.slice(0, 10)}…${h.slice(-6)}` : h;
-const shortAddr = (a: string) =>
-  a.length > 12 ? `${a.slice(0, 6)}…${a.slice(-4)}` : a;
-
-function Detail({ label, value }: { label: string; value: ReactNode }) {
-  return (
-    <div className="flex flex-col gap-0.5">
-      <dt className="text-xs text-muted-foreground">{label}</dt>
-      <dd className="font-medium">{value}</dd>
-    </div>
-  );
-}
-
-function StatusBadge({ status }: { status: Invoice["status"] }) {
-  if (status === "financed")
-    return (
-      <Badge variant="success">
-        <BadgeCheck data-icon="inline-start" />
-        Paid
-      </Badge>
-    );
-  if (status === "settled") return <Badge variant="outline">Settled</Badge>;
-  if (status === "cancelled") return <Badge variant="outline">Cancelled</Badge>;
-  return <Badge variant="secondary">Outstanding</Badge>;
-}
+import {
+  api,
+  type FinanceResult,
+  type Invoice,
+  type PoolStatus,
+  type SettleResult,
+} from "@/lib/api";
+import { fmtNum, fmtUSD } from "@/lib/format";
+import { cn } from "@/lib/utils";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
+import { Card, CardContent } from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Toaster } from "@/components/ui/sonner";
+import { FxWidget } from "@/components/FxWidget";
+import { InvoiceCard } from "@/components/InvoiceCard";
+import { NewInvoiceDialog } from "@/components/NewInvoiceDialog";
+import { PoolPanel } from "@/components/PoolPanel";
 
 function Stat({
   icon: Icon,
@@ -77,18 +44,13 @@ function Stat({
 }) {
   return (
     <Card>
-      <CardContent className="flex items-center gap-4">
+      <CardContent className="flex items-center gap-4 py-4">
         <div className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground">
           <Icon className="size-5" />
         </div>
         <div className="flex flex-col">
           <span className="text-sm text-muted-foreground">{label}</span>
-          <span
-            className={cn(
-              "text-xl font-semibold tabular-nums",
-              accent && "text-success",
-            )}
-          >
+          <span className={cn("text-xl font-semibold tabular-nums", accent && "text-success")}>
             {value}
           </span>
         </div>
@@ -97,254 +59,145 @@ function Stat({
   );
 }
 
-function InvoiceCard({
-  invoice,
-  result,
-  pending,
-  onFinance,
-}: {
-  invoice: Invoice;
-  result?: FinanceResult;
-  pending: boolean;
-  onFinance: (id: number) => void;
-}) {
-  const amount = Number(invoice.amount);
-  const advance = result
-    ? Number(result.advance_amount)
-    : amount * Number(invoice.advance_rate);
-  const fee = amount - advance;
-  const feePct = (1 - Number(invoice.advance_rate)) * 100;
-  const isFinanced = invoice.status === "financed";
-  const receiptHash = result?.tx_hash || invoice.financing_tx_hash;
-  const dueDate = invoice.due_date
-    ? new Date(invoice.due_date).toLocaleDateString("en-US", {
-        month: "short",
-        day: "numeric",
-        year: "numeric",
-      })
-    : null;
-
-  return (
-    <Card>
-      <CardHeader>
-        <div className="flex items-start justify-between gap-3">
-          <div className="flex flex-col gap-1.5">
-            <CardTitle className="text-base">
-              Invoice {invoice.reference}
-            </CardTitle>
-            <CardDescription className="flex items-center gap-1.5">
-              <Building2 className="size-3.5" />
-              {invoice.debtor_name}
-              {dueDate && <span>· Net 60, due {dueDate}</span>}
-            </CardDescription>
-          </div>
-          <StatusBadge status={invoice.status} />
-        </div>
-      </CardHeader>
-
-      <CardContent className="flex flex-col gap-3">
-        <div className="flex flex-wrap items-end justify-between gap-4">
-          <div className="flex flex-col gap-1">
-            <span className="text-sm text-muted-foreground">Invoice amount</span>
-            <span className="text-2xl font-semibold tabular-nums">
-              {usd(amount)}
-            </span>
-          </div>
-          <div className="flex flex-col gap-1 sm:items-end">
-            <span className="text-sm text-muted-foreground">
-              {isFinanced ? "You received today" : "You receive today"}
-            </span>
-            <span className="text-2xl font-semibold tabular-nums text-success">
-              {usd(advance)}
-            </span>
-          </div>
-        </div>
-        <p className="text-xs text-muted-foreground">
-          Fee {usd(fee)} ({feePct.toFixed(1)}%) · instead of waiting on a
-          cross-border payment, funds settle in seconds.
-        </p>
-      </CardContent>
-
-      <CardFooter>
-        {isFinanced ? (
-          <div className="flex w-full flex-col gap-3">
-            <div className="flex items-center gap-2 text-sm font-medium text-success">
-              <BadgeCheck className="size-4" />
-              {usd(advance)} deposited to {invoice.creditor_name} · settled on XRPL
-            </div>
-            <div className="rounded-lg border bg-muted/40 p-4">
-              <div className="mb-3 flex items-center justify-between gap-2">
-                <span className="flex items-center gap-1.5 text-sm font-medium">
-                  <ShieldCheck className="size-4 text-success" />
-                  On-chain settlement
-                </span>
-                {receiptHash && (
-                  <a
-                    href={result?.explorer_url ?? explorerUrl(receiptHash)}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="inline-flex items-center gap-1 text-sm font-medium text-primary hover:underline"
-                  >
-                    View on XRPL
-                    <ArrowUpRight className="size-3.5" />
-                  </a>
-                )}
-              </div>
-              <dl className="grid grid-cols-2 gap-x-6 gap-y-2.5">
-                <Detail
-                  label="Network"
-                  value={`XRPL ${
-                    result?.network
-                      ? result.network.charAt(0).toUpperCase() +
-                        result.network.slice(1)
-                      : "Devnet"
-                  }`}
-                />
-                <Detail
-                  label="Status"
-                  value={<span className="text-success">validated ✓</span>}
-                />
-                {receiptHash && (
-                  <Detail
-                    label="Transaction"
-                    value={
-                      <span className="font-mono text-xs">
-                        {shortHash(receiptHash)}
-                      </span>
-                    }
-                  />
-                )}
-                {result?.ledger_index != null && (
-                  <Detail
-                    label="Ledger"
-                    value={`#${result.ledger_index.toLocaleString()}`}
-                  />
-                )}
-                {result && (
-                  <Detail
-                    label="From → To"
-                    value={
-                      <span className="font-mono text-xs">
-                        {shortAddr(result.vault_address)} →{" "}
-                        {shortAddr(result.supplier_address)}
-                      </span>
-                    }
-                  />
-                )}
-                {result && (
-                  <Detail
-                    label="Supplier balance (on-chain)"
-                    value={usd(result.supplier_balance_usd)}
-                  />
-                )}
-              </dl>
-            </div>
-          </div>
-        ) : (
-          <Button
-            size="lg"
-            className="w-full sm:w-auto"
-            disabled={pending}
-            onClick={() => onFinance(invoice.id)}
-          >
-            {pending ? (
-              <Loader2 data-icon="inline-start" className="animate-spin" />
-            ) : (
-              <Zap data-icon="inline-start" />
-            )}
-            {pending ? "Settling on XRPL…" : "Get paid today"}
-          </Button>
-        )}
-      </CardFooter>
-    </Card>
-  );
-}
-
 export default function App() {
   const [invoices, setInvoices] = useState<Invoice[]>([]);
+  const [kycVerified, setKycVerified] = useState(false);
+  const [pool, setPool] = useState<PoolStatus | null>(null);
   const [loading, setLoading] = useState(true);
+  const [poolLoading, setPoolLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+
   const [pendingId, setPendingId] = useState<number | null>(null);
-  const [results, setResults] = useState<Record<number, FinanceResult>>({});
+  const [pendingAction, setPendingAction] = useState<"finance" | "settle" | null>(null);
+  const [financeResults, setFinanceResults] = useState<Record<number, FinanceResult>>({});
+  const [settleResults, setSettleResults] = useState<Record<number, SettleResult>>({});
+
+  const loadInvoices = useCallback(() => {
+    return api
+      .listInvoices()
+      .then(setInvoices)
+      .catch((e) => setError(e instanceof Error ? e.message : String(e)));
+  }, []);
+
+  const loadPool = useCallback(() => {
+    setPoolLoading(true);
+    return api
+      .poolStatus()
+      .then(setPool)
+      .catch(() => setPool(null))
+      .finally(() => setPoolLoading(false));
+  }, []);
 
   useEffect(() => {
-    let active = true;
+    Promise.all([loadInvoices(), loadPool()]).finally(() => setLoading(false));
+  }, [loadInvoices, loadPool]);
+
+  // On-chain KYC: check the exporter (first invoice's creditor) once. Best-effort
+  // — if the call fails we simply never show the badge.
+  const exporterAddress = invoices[0]?.creditor_address;
+  useEffect(() => {
+    if (!exporterAddress) return;
     api
-      .listInvoices()
-      .then((d) => active && setInvoices(d))
-      .catch((e) => active && setError(e instanceof Error ? e.message : String(e)))
-      .finally(() => {
-        if (active) setLoading(false);
-      });
-    return () => {
-      active = false;
-    };
-  }, []);
+      .credentialStatus(exporterAddress)
+      .then((c) => setKycVerified(c.verified))
+      .catch(() => setKycVerified(false));
+  }, [exporterAddress]);
 
   async function onFinance(id: number) {
     setPendingId(id);
+    setPendingAction("finance");
     setError(null);
     try {
       const result = await api.financeInvoice(id);
-      setInvoices((prev) =>
-        prev.map((inv) => (inv.id === id ? result.invoice : inv)),
-      );
-      setResults((prev) => ({ ...prev, [id]: result }));
-      toast.success(`${usd(result.advance_amount)} advanced to your account`, {
-        description: "Funds settled on the XRP Ledger — final in seconds.",
-      });
+      setInvoices((prev) => prev.map((inv) => (inv.id === id ? result.invoice : inv)));
+      setFinanceResults((prev) => ({ ...prev, [id]: result }));
+      const headline =
+        result.payout_currency === "MXN"
+          ? `${fmtNum(result.payout_amount, 0)} MXN delivered`
+          : `${fmtUSD(result.payout_amount)} delivered`;
+      toast.success(headline, { description: "Advance funded from the lender pool — final in seconds." });
+      loadPool();
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
       setError(msg);
       toast.error("Financing failed", { description: msg });
     } finally {
       setPendingId(null);
+      setPendingAction(null);
+    }
+  }
+
+  async function onSettle(id: number) {
+    setPendingId(id);
+    setPendingAction("settle");
+    setError(null);
+    try {
+      const result = await api.settleInvoice(id);
+      setInvoices((prev) => prev.map((inv) => (inv.id === id ? result.invoice : inv)));
+      setSettleResults((prev) => ({ ...prev, [id]: result }));
+      toast.success("Invoice settled", {
+        description: "Buyer paid · loan repaid to the pool with yield.",
+      });
+      loadPool();
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : String(e);
+      setError(msg);
+      toast.error("Settlement failed", { description: msg });
+    } finally {
+      setPendingId(null);
+      setPendingAction(null);
     }
   }
 
   const drafts = invoices.filter((i) => i.status === "draft");
   const outstanding = drafts.reduce((s, i) => s + Number(i.amount), 0);
-  const available = drafts.reduce(
+  const availableToday = drafts.reduce(
     (s, i) => s + Number(i.amount) * Number(i.advance_rate),
     0,
   );
+  const fxRate = pool?.fx.mid_price ? Number(pool.fx.mid_price) : null;
 
   return (
     <div className="min-h-svh bg-background">
       <header className="border-b">
-        <div className="mx-auto flex h-14 max-w-4xl items-center justify-between px-4">
+        <div className="mx-auto flex h-14 max-w-5xl items-center justify-between px-4">
           <div className="flex items-center gap-2">
             <div className="flex size-7 items-center justify-center rounded-md bg-primary text-primary-foreground">
               <Banknote className="size-4" />
             </div>
             <span className="font-semibold tracking-tight">Float</span>
+            <span className="hidden text-sm text-muted-foreground sm:inline">
+              · Mexico → US trade finance
+            </span>
           </div>
           <div className="flex items-center gap-3">
-            <Badge
-              variant="outline"
-              className="gap-1.5 font-normal text-muted-foreground"
-            >
+            <Badge variant="outline" className="gap-1.5 font-normal text-muted-foreground">
               <span className="inline-block size-1.5 rounded-full bg-success" />
               XRPL · Devnet
             </Badge>
-            <div className="flex items-center gap-2">
-              <div className="flex size-7 items-center justify-center rounded-full bg-muted text-xs font-medium text-muted-foreground">
-                CR
+            <div className="hidden items-center gap-2 sm:flex">
+              <div className="flex size-7 items-center justify-center rounded-full bg-muted text-xs font-medium">
+                🥑
               </div>
-              <span className="hidden text-sm font-medium sm:inline">
-                Cascade Robotics
-              </span>
+              <span className="text-sm font-medium">Aguacates de Michoacán</span>
+              {kycVerified && (
+                <Badge variant="success" className="gap-1">
+                  <ShieldCheck className="size-3" />
+                  KYC verified ✓
+                </Badge>
+              )}
             </div>
           </div>
         </div>
       </header>
 
-      <main className="mx-auto flex max-w-4xl flex-col gap-8 px-4 py-8">
+      <main className="mx-auto flex max-w-5xl flex-col gap-6 px-4 py-8">
         <div className="flex flex-col gap-1">
-          <h1 className="text-2xl font-semibold tracking-tight">Get paid today</h1>
+          <h1 className="text-2xl font-semibold tracking-tight">
+            Get paid today — in pesos or dollars
+          </h1>
           <p className="text-muted-foreground">
-            Advance cash against your outstanding invoices — funded in seconds,
-            settled on-chain.
+            Advance 95% against your US export invoices, settled on the XRP Ledger in seconds.
           </p>
         </div>
 
@@ -355,58 +208,91 @@ export default function App() {
           </Alert>
         )}
 
-        <div className="grid gap-4 sm:grid-cols-3">
-          {loading ? (
-            <>
-              <Skeleton className="h-20" />
-              <Skeleton className="h-20" />
-              <Skeleton className="h-20" />
-            </>
-          ) : (
-            <>
-              <Stat icon={Banknote} label="Outstanding" value={usd(outstanding)} />
-              <Stat
-                icon={Zap}
-                label="Available today"
-                value={usd(available)}
-                accent
-              />
-              <Stat icon={Clock} label="Avg. wait without Float" value="60 days" />
-            </>
-          )}
-        </div>
+        <Tabs defaultValue="exporter">
+          <TabsList>
+            <TabsTrigger value="exporter">
+              <Wallet className="size-4" />
+              Get paid
+            </TabsTrigger>
+            <TabsTrigger value="pool">
+              <Landmark className="size-4" />
+              Capital &amp; rails
+            </TabsTrigger>
+          </TabsList>
 
-        <div className="flex flex-col gap-4">
-          <h2 className="text-sm font-medium text-muted-foreground">
-            Your invoices
-          </h2>
-          {loading ? (
-            <>
-              <Skeleton className="h-44" />
-              <Skeleton className="h-44" />
-            </>
-          ) : invoices.length === 0 ? (
-            <Card>
-              <CardContent className="py-10 text-center text-muted-foreground">
-                No invoices yet.
-              </CardContent>
-            </Card>
-          ) : (
-            invoices.map((inv) => (
-              <InvoiceCard
-                key={inv.id}
-                invoice={inv}
-                result={results[inv.id]}
-                pending={pendingId === inv.id}
-                onFinance={onFinance}
-              />
-            ))
-          )}
-        </div>
+          {/* ---------------- Exporter view ---------------- */}
+          <TabsContent value="exporter" className="flex flex-col gap-6">
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              {loading ? (
+                <>
+                  <Skeleton className="h-[72px]" />
+                  <Skeleton className="h-[72px]" />
+                  <Skeleton className="h-[72px]" />
+                  <Skeleton className="h-[72px]" />
+                </>
+              ) : (
+                <>
+                  <Stat icon={Banknote} label="Outstanding" value={fmtUSD(outstanding)} />
+                  <Stat icon={Zap} label="Available today" value={fmtUSD(availableToday)} accent />
+                  <Stat
+                    icon={Coins}
+                    label="Live USD→MXN"
+                    value={fxRate ? `${fxRate.toFixed(2)}` : "—"}
+                  />
+                  <Stat icon={Clock} label="Wait without Float" value="30–90 days" />
+                </>
+              )}
+            </div>
 
-        <div className="flex items-center justify-center gap-2 text-xs text-muted-foreground">
+            <div className="grid gap-6 lg:grid-cols-[1.4fr_1fr]">
+              <div className="flex flex-col gap-4">
+                <div className="flex items-center justify-between">
+                  <h2 className="text-sm font-medium text-muted-foreground">Your invoices</h2>
+                  <NewInvoiceDialog
+                    onCreated={(inv) => setInvoices((prev) => [inv, ...prev])}
+                  />
+                </div>
+                {loading ? (
+                  <>
+                    <Skeleton className="h-52" />
+                    <Skeleton className="h-52" />
+                  </>
+                ) : invoices.length === 0 ? (
+                  <Card>
+                    <CardContent className="py-10 text-center text-muted-foreground">
+                      No invoices yet — submit one to get paid today.
+                    </CardContent>
+                  </Card>
+                ) : (
+                  invoices.map((inv) => (
+                    <InvoiceCard
+                      key={inv.id}
+                      invoice={inv}
+                      financeResult={financeResults[inv.id]}
+                      settleResult={settleResults[inv.id]}
+                      pending={pendingId === inv.id ? pendingAction : null}
+                      onFinance={onFinance}
+                      onSettle={onSettle}
+                    />
+                  ))
+                )}
+              </div>
+
+              <div className="flex flex-col gap-4">
+                <FxWidget />
+              </div>
+            </div>
+          </TabsContent>
+
+          {/* ---------------- Capital / DeFi view ---------------- */}
+          <TabsContent value="pool">
+            <PoolPanel pool={pool} loading={poolLoading} onChanged={loadPool} />
+          </TabsContent>
+        </Tabs>
+
+        <div className="flex items-center justify-center gap-2 pt-2 text-xs text-muted-foreground">
           <ShieldCheck className="size-3.5" />
-          Settlement on the XRP Ledger · funds are final in seconds
+          Settlement, FX and lending on the XRP Ledger · XLS-65 vault · XLS-66 lending · AMM
         </div>
       </main>
       <Toaster />

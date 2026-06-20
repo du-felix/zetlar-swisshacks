@@ -4,7 +4,7 @@ import { cn } from "@/lib/utils";
 import { BankButton, BankCard } from "../components/bank";
 import { RailsReveal } from "../components/RailsReveal";
 import { getTenant } from "../../dashboard/data/mock";
-import { financeInvoice, listInvoices, underwrite, openConfirmation, getConfirmation, type ApiInvoice, type ConfirmationStatus, type FinanceResult, type UnderwriteResult } from "../../dashboard/data/api";
+import { acceptContract, financeInvoice, listInvoices, underwrite, openConfirmation, getConfirmation, type ApiInvoice, type ConfirmationStatus, type FinanceResult, type UnderwriteResult } from "../../dashboard/data/api";
 import { mapStatus, STATUS_LABEL_EN, STATUS_LABEL_ES, type DisplayStatus } from "../../dashboard/data/clients";
 import { useAsync } from "../../dashboard/data/useApi";
 import { usd } from "../../dashboard/lib/format";
@@ -32,7 +32,8 @@ function RailsBlock({ invoice }: { invoice: ApiInvoice }) {
   const { t } = useLang();
   const [open, setOpen] = useState(false);
   const hasRails = Boolean(
-    invoice.financing_tx_hash || invoice.receivable_mint_tx_hash || invoice.receivable_mpt_id || invoice.settlement_tx_hash,
+    invoice.financing_tx_hash || invoice.receivable_mint_tx_hash || invoice.receivable_mpt_id ||
+    invoice.settlement_tx_hash || invoice.attestation_tx_hash || invoice.contract_tx_hash,
   );
   if (!hasRails) return null;
   return (
@@ -72,6 +73,10 @@ export function InvoiceDetail({ tenantId, invoiceId, go }: Props) {
   const [conf, setConf] = useState<ConfirmationStatus | null>(null);
   const [confLinks, setConfLinks] = useState<{ buyer: string; bank: string } | null>(null);
   const [confBusy, setConfBusy] = useState(false);
+  // Local overlay so a buyer's on-chain contract acceptance reflects immediately.
+  const [override, setOverride] = useState<ApiInvoice | null>(null);
+  const [accepting, setAccepting] = useState(false);
+  const [acceptError, setAcceptError] = useState<string | null>(null);
 
   const isDraft = fetched?.status === "draft" && !done;
 
@@ -124,6 +129,19 @@ export function InvoiceDetail({ tenantId, invoiceId, go }: Props) {
   };
 
   const confirmed = conf?.status === "confirmed";
+
+  const acceptContractAction = async (id: number) => {
+    setAccepting(true); setAcceptError(null);
+    try {
+      const res = await acceptContract(id);
+      setOverride(res.invoice);
+    } catch (e) {
+      setAcceptError(e instanceof Error ? e.message : "Contract acceptance failed");
+    } finally {
+      setAccepting(false);
+    }
+  };
+
 
   const back = (
     <button onClick={() => go("invoices")} className="flex items-center gap-1 text-[13px] font-medium text-bank-muted hover:text-bank-ink">
@@ -184,7 +202,7 @@ export function InvoiceDetail({ tenantId, invoiceId, go }: Props) {
     );
   }
 
-  const invoice = fetched;
+  const invoice = override ?? fetched;
   const face = Number(invoice.amount);
   const rate = (offer?.advance_rate ?? 0) || Number(invoice.advance_rate);
   const advance = Number(invoice.financed_amount ?? Math.round(face * rate));
@@ -336,6 +354,34 @@ export function InvoiceDetail({ tenantId, invoiceId, go }: Props) {
               </div>
             </div>
           </BankCard>
+
+          {/* On-chain financing contract — the US buyer accepts it on-chain. */}
+          {invoice.contract_tx_hash && (
+            <BankCard className="px-5 py-4">
+              <div className="flex items-start gap-2.5">
+                <Shield className="mt-0.5 size-4 shrink-0 text-bank-mint" />
+                <div className="flex-1">
+                  <div className="text-[13.5px] font-semibold text-bank-ink">Financing contract</div>
+                  <div className="mt-0.5 text-[12.5px] text-bank-muted">
+                    {invoice.contract_accepted
+                      ? `${invoice.debtor_name} accepted the contract on-chain — a trust-minimised agreement on a shared ledger.`
+                      : `Offered to ${invoice.debtor_name} as an on-chain credential, awaiting acceptance.`}
+                  </div>
+                  {acceptError && <div className="mt-2 rounded-lg bg-bank-dangerbg px-3 py-2 text-[12.5px] text-bank-danger">{acceptError}</div>}
+                </div>
+                {invoice.contract_accepted ? (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-bank-mintbg px-2.5 py-1 text-[12px] font-medium text-bank-mint">
+                    <Check className="size-3.5" /> Accepted
+                  </span>
+                ) : (
+                  <BankButton onClick={() => acceptContractAction(invoice.id)} disabled={accepting}>
+                    {accepting ? <><Loader2 className="size-4 animate-spin" /> …</> : <>Buyer accepts</>}
+                  </BankButton>
+                )}
+              </div>
+            </BankCard>
+          )}
+
           <RailsBlock invoice={invoice} />
         </>
       )}

@@ -21,7 +21,7 @@ wants to see.
 
 ## The model
 
-Three **hard gates** can veto any deal outright; five **weighted factors**
+Three **hard gates** can veto any deal outright; six **weighted factors**
 produce a 0–100 score for everything that clears them.
 
 ### Hard gates (any fail → DECLINE)
@@ -36,11 +36,12 @@ produce a 0–100 score for everything that clears them.
 
 | Factor | Weight | What it measures | Main source |
 | ------ | -----: | ---------------- | ----------- |
-| Buyer credit | 35% | Will the **US buyer** pay? (dominant in non-recourse) | credit bureau + CFDI payment history |
-| Seller fraud & delivery | 25% | Is the invoice real; will goods be delivered? (dilution) | CFDI history |
-| Invoice validity | 15% | Confirmed by buyer; sane terms | CFDI + buyer confirmation |
-| Concentration | 10% | Over-exposure to one buyer/seller | internal portfolio |
+| Buyer credit | 30% | Will the **US buyer** pay? (dominant in non-recourse) | credit bureau + CFDI payment history |
+| Seller fraud & delivery | 20% | Is the invoice real; will goods be delivered? (dilution) | CFDI history |
 | Country / macro / FX | 15% | Sector, tariff and peso-volatility risk | macro / trade-policy feeds |
+| **On-chain track record** | **15%** | Has this exporter **financed, repaid — or defaulted — with us before?** | **encrypted credit history on XRPL** |
+| Invoice validity | 12% | Confirmed by buyer; sane terms | CFDI + buyer confirmation |
+| Concentration | 8% | Over-exposure to one buyer/seller | internal portfolio |
 
 Score → decision: **≥70 APPROVE**, **55–70 REVIEW**, **<55 DECLINE**. The advance
 rate is interpolated across the financeable band (≈0.92 → 0.975). Weights and
@@ -63,6 +64,29 @@ the UI shows a **“Demo data”** badge while any feed is stubbed.
 | **Buyer credit** | mock | Dun & Bradstreet (PAYDEX), Experian Business or Creditsafe, keyed on legal name / DUNS | `buyer_credit_score`, `buyer_days_beyond_terms` |
 | **Macro / FX** | deterministic mock | sector indices, an HS-code tariff-exposure model, a peso-volatility feed | `sector_risk`, `tariff_exposure`, `fx_volatility` |
 | **Sanctions** | clears everyone | a real OFAC/EU/UN screening provider | `sanctions_clear` |
+| **On-chain track record** | **LIVE** ✅ | the exporter's OWN history with us, **read straight off the XRP Ledger** — no third party needed | `platform_prior_deals`, `platform_prior_repaid`, `platform_prior_defaults`, `platform_defaulted_amount` |
+
+### On-chain credit memory — the "why chain?" for underwriting
+
+Every advance, repayment and **default** we book for an exporter is anchored to
+the XRP Ledger, attached to that exporter's account, as an **encrypted attestation
+signed by the platform** (`apps/xrpl_gateway/services.py` → `record_credit_event`,
+`crypto.py`). The result is a permanent, tamper-evident credit registry that:
+
+- **no single lender's private database can provide** — it is a neutral *shared*
+  ledger, so it also kills double-pledging across financiers;
+- is **publicly verifiable** (anyone sees an event exists and can check its
+  integrity hash) yet **private in content** (only Float holds the key);
+- the engine **reads back on every assessment** (live ledger state, never cached),
+  so a borrower who has repaid is priced better and one who has **defaulted before
+  is priced worse** — with the evidence on-chain, not our word against theirs.
+
+The same primitive anchors the **invoice** (`attest_invoice`) and the **financing
+contract**, which the US buyer **accepts on-chain** via the XLS-70 Credential
+handshake (`issue_contract` → `accept_contract`). Verify the whole path on Devnet
+with `python manage.py credit_smoketest`. Read an exporter's decrypted history at
+`GET /api/risk/exporters/<address>/history/`; mark a demo default with
+`POST /api/invoices/<id>/default/`.
 
 > **CFDI is the moat.** Mexico's mandatory e-invoicing gives verifiable invoice
 > authenticity, real payment history and concentration that most corridors can't

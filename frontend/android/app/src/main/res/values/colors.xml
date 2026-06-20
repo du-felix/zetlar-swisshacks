@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Zetlar brand — navy rail / status bar, indigo accent -->
+    <color name="colorPrimary">#161E45</color>
+    <color name="colorPrimaryDark">#161E45</color>
+    <color name="colorAccent">#3A53E0</color>
+</resources>

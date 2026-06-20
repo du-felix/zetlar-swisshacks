@@ -283,3 +283,12 @@ body {
 }
 .bank ::selection { background: #d6e4ff; }
 .bank-shadow { box-shadow: 0 1px 2px rgba(22, 36, 92, 0.05), 0 1px 3px rgba(22, 36, 92, 0.04); }
+
+/* ==========================================================================
+   Native app safe-area insets (Capacitor / Android & iOS)
+   On the web these env() values resolve to 0, so they are no-ops there;
+   inside the native shell they keep content clear of the status bar, the
+   notch and the home indicator. Requires <meta viewport-fit=cover>.
+   ========================================================================== */
+.safe-top    { padding-top:    max(var(--pad-top, 0px),    env(safe-area-inset-top)); }
+.safe-bottom { padding-bottom: max(var(--pad-bottom, 0px), env(safe-area-inset-bottom)); }

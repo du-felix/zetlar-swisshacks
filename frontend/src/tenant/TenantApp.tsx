@@ -103,7 +103,10 @@ function Shell({ tenantId, impersonating, onExitImpersonation, onLogout }: Props
 
         {/* main */}
         <div className="min-w-0 flex-1">
-          <header className="sticky top-0 z-10 flex items-center gap-3 border-b border-bank-line bg-bank-bg/85 px-6 py-3.5 backdrop-blur">
+          <header
+            className="safe-top sticky top-0 z-10 flex items-center gap-3 border-b border-bank-line bg-bank-bg/85 px-6 pb-3.5 backdrop-blur"
+            style={{ ["--pad-top" as string]: "0.875rem" }}
+          >
             <div className="flex items-center md:hidden">
               <Wordmark className="text-[19px]" />
             </div>
@@ -134,7 +137,10 @@ function Shell({ tenantId, impersonating, onExitImpersonation, onLogout }: Props
             })}
           </nav>
 
-          <main className="mx-auto max-w-[920px] px-4 py-6 sm:px-6">
+          <main
+            className="safe-bottom mx-auto max-w-[920px] px-4 pt-6 pb-6 sm:px-6"
+            style={{ ["--pad-bottom" as string]: "1.5rem" }}
+          >
             <div key={route} className="z-rise">
               {route === "home" && <Home tenantId={tenantId} go={go} />}
               {route === "invoices" && <Invoices tenantId={tenantId} go={go} />}

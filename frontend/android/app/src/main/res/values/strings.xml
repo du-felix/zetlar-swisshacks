@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Zetlar</string>
+    <string name="title_activity_main">Zetlar</string>
+    <string name="package_name">com.zetlar.app</string>
+    <string name="custom_url_scheme">com.zetlar.app</string>
+</resources>

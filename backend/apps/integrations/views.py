@@ -16,10 +16,12 @@ from __future__ import annotations
 from dataclasses import asdict
 
 from rest_framework import status
-from rest_framework.decorators import api_view
+from rest_framework.decorators import api_view, permission_classes
 from rest_framework.response import Response
 
 from django.conf import settings
+
+from apps.core.permissions import PlatformKeyWhenConfigured
 
 from . import registry
 from .base import ConnectorConfig
@@ -74,6 +76,7 @@ def connections_list(request):
 
 
 @api_view(["POST"])
+@permission_classes([PlatformKeyWhenConfigured])
 def connect(request):
     """Mark a connection connected (after a Belvo link, or a stub connect)."""
     d = request.data or {}
@@ -94,6 +97,7 @@ def connect(request):
 
 
 @api_view(["POST"])
+@permission_classes([PlatformKeyWhenConfigured])
 def disconnect(request):
     d = request.data or {}
     Connection.objects.filter(
@@ -122,6 +126,7 @@ def belvo_widget_token(request):
 
 
 @api_view(["POST"])
+@permission_classes([PlatformKeyWhenConfigured])
 def belvo_import(request):
     """
     Pull CFDIs from the tenant's connected invoice source and create Invoice

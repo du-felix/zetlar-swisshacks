@@ -49,7 +49,10 @@ class AssessView(APIView):
         assessment = services.assess_invoice(
             invoice,
             overrides=req.validated_data.get("overrides"),
-            sync_advance_rate=True,
+            # Scorecard is NOT the canonical writer of Invoice.advance_rate — the
+            # rich verification/decisioning pipeline owns that. Persist the
+            # RiskAssessment record only; do not overwrite the invoice rate.
+            sync_advance_rate=False,
         )
         invoice.refresh_from_db()
         return Response(
@@ -69,8 +72,10 @@ class _RefreshFeedView(APIView):
 
     def post(self, request, invoice_id: int):
         invoice = get_object_or_404(Invoice, pk=invoice_id)
+        # Scorecard does not own Invoice.advance_rate (the verification pipeline
+        # does); refresh the feed + RiskAssessment without touching the invoice.
         assessment = services.assess_invoice(
-            invoice, refresh=(self.feed,), sync_advance_rate=True
+            invoice, refresh=(self.feed,), sync_advance_rate=False
         )
         invoice.refresh_from_db()
         return Response(
@@ -101,8 +106,10 @@ class ImportCfdiView(APIView):
                 setattr(invoice, f, v)
             invoice.save(update_fields=[*updates.keys(), "updated_at"])
 
+        # Scorecard does not own Invoice.advance_rate (the verification pipeline
+        # does); refresh CFDI + RiskAssessment without touching the invoice.
         assessment = services.assess_invoice(
-            invoice, refresh=("cfdi",), sync_advance_rate=True
+            invoice, refresh=("cfdi",), sync_advance_rate=False
         )
         invoice.refresh_from_db()
         return Response(

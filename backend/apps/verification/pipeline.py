@@ -102,9 +102,12 @@ def underwrite_invoice(
     )
     vdecision = verify_invoice(inv_in, **adapters)
 
-    # 2. Price — only meaningful if the gate passed.
-    buyer = buyer or _build_parties(invoice)[0]
-    exporter = exporter or _build_parties(invoice)[1]
+    # 2. Price — only meaningful if the gate passed. Build parties once (each
+    # call does real XRPL reads), only when a caller hasn't supplied them.
+    if buyer is None or exporter is None:
+        bp = _build_parties(invoice)
+        buyer = buyer or bp[0]
+        exporter = exporter or bp[1]
     ctx = context or Context()
 
     inv_assess = InvoiceForAssessment.from_verification(invoice.amount, vdecision)
@@ -156,9 +159,13 @@ def underwrite_invoice(
         and invoice.status == Invoice.Status.DRAFT
         and result.advance_rate > 0
     ):
-        from decimal import Decimal
+        from decimal import ROUND_HALF_UP, Decimal
 
-        invoice.advance_rate = Decimal(str(result.advance_rate))
+        # Quantise to 4dp to match Invoice.advance_rate (DecimalField
+        # max_digits=5, decimal_places=4); mirrors risk.scoring._advance_rate.
+        invoice.advance_rate = Decimal(str(result.advance_rate)).quantize(
+            Decimal("0.0001"), rounding=ROUND_HALF_UP
+        )
         invoice.save(update_fields=["advance_rate", "updated_at"])
 
     return {

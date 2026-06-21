@@ -94,6 +94,12 @@ def create_signin_request(stub_account: str | None = None) -> dict:
     :func:`get_signin_status` with the uuid to learn which address signed.
     """
     if not is_live():
+        if settings.DEBUG is False:
+            raise XamanError(
+                503,
+                "Xaman is not configured (XAMAN_API_KEY/XAMAN_API_SECRET) and stub "
+                "sign-in is disabled in production. Set real Xaman credentials.",
+            )
         token = "stub-" + uuidlib.uuid4().hex[:12]
         _STUB[token] = {"created": time.monotonic(), "account": stub_account or ""}
         return {

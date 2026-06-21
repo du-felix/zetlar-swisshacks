@@ -28,6 +28,9 @@ def env_list(key: str, default: str = "") -> list[str]:
 
 # --- Core ---------------------------------------------------------------------
 SECRET_KEY = os.getenv("DJANGO_SECRET_KEY", "dev-insecure-change-me")
+# Defaults True so the demo runs with no .env. Production MUST set
+# DJANGO_DEBUG=False — and when it does, the boot guard below refuses to start
+# while the insecure dev secrets are still in place.
 DEBUG = env_bool("DJANGO_DEBUG", True)
 # Defaults trust local dev + our PaaS hosts (Django's leading-dot = subdomain
 # wildcard), so the API answers on Railway/Vercel/zetlar WITHOUT any env var.
@@ -295,3 +298,23 @@ XRPL_EXPLORER_ACCOUNT_BASE = os.getenv("XRPL_EXPLORER_ACCOUNT_BASE", "https://de
 # default is fine for the demo — set a real secret in the environment for
 # anything shared, and hold it in a KMS/HSM on Mainnet. See apps/xrpl_gateway/crypto.py.
 PLATFORM_DATA_KEY = os.getenv("PLATFORM_DATA_KEY", "float-devnet-platform-key-change-me")
+
+# --- Production boot guard -----------------------------------------------------
+# Refuse to start in production (DEBUG off) while still carrying the insecure dev
+# defaults for the two secrets that protect on-chain/business data. Demo runs with
+# DEBUG defaulting True, so this never fires locally — it only triggers once a
+# deploy sets DJANGO_DEBUG=False but forgets to set real secrets.
+if not DEBUG:
+    from django.core.exceptions import ImproperlyConfigured
+
+    if SECRET_KEY == "dev-insecure-change-me":
+        raise ImproperlyConfigured(
+            "DJANGO_SECRET_KEY is still the insecure dev default while DEBUG is off. "
+            "Set a real DJANGO_SECRET_KEY for production "
+            "(python -c \"import secrets; print(secrets.token_urlsafe(50))\")."
+        )
+    if PLATFORM_DATA_KEY == "float-devnet-platform-key-change-me":
+        raise ImproperlyConfigured(
+            "PLATFORM_DATA_KEY is still the insecure dev default while DEBUG is off. "
+            "Set a real PLATFORM_DATA_KEY for production (hold it in a KMS/HSM on Mainnet)."
+        )

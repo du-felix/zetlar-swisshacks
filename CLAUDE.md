@@ -47,12 +47,18 @@ swisshacks/
 │   ├── manage.py
 │   ├── config/                 Django project: settings.py, urls.py, asgi/wsgi
 │   └── apps/
-│       ├── core/               health check  → GET /api/health/
-│       ├── invoices/           BUSINESS STATE (Postgres): Invoice model + CRUD + finance/settle
+│       ├── core/               health check (→ GET /api/health/) + PlatformKeyWhenConfigured permission
+│       ├── invoices/           BUSINESS STATE (Postgres): Invoice model + CRUD + finance/settle + banking/KYC
+│       ├── risk/               scorecard + PD/LGD/EAD decisioning, SAT/CFDI validation, credit connectors
+│       ├── verification/       canonical underwriting pipeline (the rich model the agent funds on)
+│       ├── agent/              autonomous financing agent (single-flight loop + guardrails)
+│       ├── fund/               "Zetlar Yield" structured pool: senior/junior waterfall + cycle engine
+│       ├── integrations/       inbound invoice connectors (Belvo, Facturama) + webhook ingestion
 │       └── xrpl_gateway/       THE ONLY CODE THAT TALKS TO XRPL
 │           ├── services.py       ← all xrpl-py calls: payments, AMM/FX, vault, lending
 │           ├── views.py          REST API: status, wallets, accounts, payments, pool, fx
-│           ├── models.py         XrplWallet, LendingPool, Lender, OnChainPayment
+│           ├── models.py         XrplWallet, LendingPool, Lender, OnChainPayment, IdempotencyKey
+│           ├── xaman.py          non-custodial Xaman (XUMM) address-proof sign-in
 │           └── management/commands/   xrpl_check (smoke test) + seed_demo (full demo)
 │
 └── frontend/                  ← React + Vite app

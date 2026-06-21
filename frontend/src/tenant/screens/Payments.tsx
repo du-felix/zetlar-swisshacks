@@ -7,6 +7,7 @@ import { useAsync } from "../../dashboard/data/useApi";
 import { dateShort, usd } from "../../dashboard/lib/format";
 import { fmtNum } from "../../lib/format";
 import { useLang } from "../i18n";
+import type { Dict } from "../i18n";
 
 interface Row {
   id: string; date: string; description: string; counterparty: string;
@@ -123,7 +124,7 @@ export function Payments({ tenantId }: { tenantId: string }) {
   );
 }
 
-function downloadReceipt(row: Row, tenantName: string, t: any) {
+function downloadReceipt(row: Row, tenantName: string, t: Dict) {
   const lines = [
     t.payx.receiptHeader,
     "",

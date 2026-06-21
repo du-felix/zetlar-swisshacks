@@ -231,7 +231,7 @@ function ConnectModal({
         const tok = await getBelvoWidgetToken(card.category);
         if (tok.mode !== "live" || !tok.access) { setPhase("form"); return; }
         await loadBelvoScript();
-        const sdk = (window as { belvoSDK?: any }).belvoSDK;
+        const sdk = (window as { belvoSDK?: { createWidget(token: string, opts: unknown): { build(): void } } }).belvoSDK;
         sdk?.createWidget(tok.access, {
           locale: "es",
           callback: async (linkId: string, institution: string) => {
@@ -247,7 +247,7 @@ function ConnectModal({
 
   async function runMock() {
     setPhase("working");
-    let label = "";
+    let label: string;
     if (card.category === "bank") {
       setStep(t.cnx.stepBankConnecting); await sleep(900);
       setStep(t.cnx.stepBankVerifying); await sleep(1000);

@@ -15,9 +15,10 @@ from decimal import Decimal, InvalidOperation
 from django.conf import settings
 from django.db.models import Sum
 from rest_framework import status
-from rest_framework.decorators import api_view
+from rest_framework.decorators import api_view, permission_classes
 from rest_framework.response import Response
 
+from apps.core.permissions import PlatformKeyWhenConfigured
 from apps.invoices.models import Invoice
 
 from . import services, xaman
@@ -76,6 +77,7 @@ def server_status(_request):
 
 
 @api_view(["GET", "POST"])
+@permission_classes([PlatformKeyWhenConfigured])
 def wallets(request):
     if request.method == "GET":
         qs = XrplWallet.objects.order_by("-created_at")
@@ -124,6 +126,7 @@ def account_balance(_request, address: str):
 
 
 @api_view(["POST"])
+@permission_classes([PlatformKeyWhenConfigured])
 def send_payment(request):
     source_address = request.data.get("source_address")
     destination = request.data.get("destination")
@@ -152,7 +155,11 @@ def send_payment(request):
     if cached is not None:
         return cached
 
-    result = services.send_xrp(wallet.seed, destination, amount)
+    try:
+        result = services.send_xrp(wallet.seed, destination, amount)
+    except Exception:
+        _idempotent_release("payments", idem_key)
+        raise
     payment = OnChainPayment.objects.create(
         tx_hash=result.tx_hash,
         sender=source_address,
@@ -364,6 +371,7 @@ def credential_status(_request, address: str):
 
 
 @api_view(["POST"])
+@permission_classes([PlatformKeyWhenConfigured])
 def issue_credential_view(_request, address: str):
     """
     Run on-chain KYC issuance (XLS-70): the seeded issuer attests EXPORTER_KYC for
@@ -418,6 +426,7 @@ def issue_credential_view(_request, address: str):
 
 
 @api_view(["POST"])
+@permission_classes([PlatformKeyWhenConfigured])
 def lender_deposit(request):
     """
     Add liquidity: faucet a new lender wallet, mint it USD, and deposit into the

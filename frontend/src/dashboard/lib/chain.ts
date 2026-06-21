@@ -5,6 +5,9 @@
 
 import type { PoolStatus } from "../data/api";
 
+// NOTE: shortAddr/txUrl/acctUrl here overlap with helpers in lib/format.ts and
+// dashboard/lib/format.ts (shortHash / EXPLORER). Left un-consolidated to avoid
+// churning imports across many call sites; safe to unify in a dedicated pass.
 const BASE = "https://devnet.xrpl.org";
 export const txUrl = (h: string) => `${BASE}/transactions/${h}`;
 export const acctUrl = (a: string) => `${BASE}/accounts/${a}`;

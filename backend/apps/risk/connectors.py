@@ -31,9 +31,12 @@ data is ``stub`` or ``live`` (see ``RiskAssessment.data_sources``).
 from __future__ import annotations
 
 import hashlib
+import logging
 import random
 
 from . import sat_cfdi
+
+logger = logging.getLogger(__name__)
 
 
 def _rng(seed_text: str) -> random.Random:
@@ -204,6 +207,11 @@ def fetch_platform_history(*, creditor_address: str, creditor_name: str) -> dict
 
         events = services.read_credit_history(creditor_address)
     except Exception:  # ledger unreachable — score on the rest of the signals
+        logger.warning(
+            "fetch_platform_history degraded to zeroed history for creditor_address=%s",
+            creditor_address,
+            exc_info=True,
+        )
         return {**empty, "_source": "error"}
 
     financed = repaid = defaults = 0

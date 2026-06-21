@@ -6,7 +6,8 @@
 
 import { Client, dropsToXrp } from "xrpl";
 
-const WS_URL = import.meta.env.VITE_XRPL_WS_URL ?? "wss://s.altnet.rippletest.net:51233";
+const WS_URL = import.meta.env.VITE_XRPL_WS_URL ?? "wss://s.devnet.rippletest.net:51233";
+const EXPLORER_BASE = import.meta.env.VITE_XRPL_EXPLORER ?? "https://devnet.xrpl.org";
 
 /** Read an account's XRP balance straight from the ledger. */
 export async function getXrpBalance(address: string): Promise<string> {
@@ -19,14 +20,22 @@ export async function getXrpBalance(address: string): Promise<string> {
       ledger_index: "validated",
     });
     return String(dropsToXrp(res.result.account_data.Balance));
-  } catch {
-    return "0"; // unfunded / not found
+  } catch (err) {
+    // An unfunded / non-existent account is a normal state → show "0".
+    // Any other failure (transport, rate-limit, malformed) must surface so
+    // callers don't silently render a fake zero balance on a network error.
+    const code = (err as { data?: { error?: string }; message?: string } | undefined);
+    const xrplError = code?.data?.error;
+    if (xrplError === "actNotFound" || /actNotFound/i.test(code?.message ?? "")) {
+      return "0"; // unfunded / not found
+    }
+    throw err;
   } finally {
     await client.disconnect();
   }
 }
 
-/** Testnet explorer link for a transaction hash. */
+/** Devnet explorer link for a transaction hash (env-overridable). */
 export function explorerTxUrl(hash: string): string {
-  return `https://testnet.xrpl.org/transactions/${hash}`;
+  return `${EXPLORER_BASE}/transactions/${hash}`;
 }

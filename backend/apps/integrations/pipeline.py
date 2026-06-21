@@ -120,7 +120,10 @@ def _run_assessment(invoice, overrides: dict | None = None) -> tuple[str, str | 
     try:
         from apps.risk.services import assess_invoice
 
-        assessment = assess_invoice(invoice, sync_advance_rate=True, overrides=overrides)
+        # The scorecard is NOT the canonical writer of Invoice.advance_rate — the
+        # verification/decisioning pipeline owns that. Persist the RiskAssessment
+        # (and surface its recommendation in the event) without mutating the rate.
+        assessment = assess_invoice(invoice, sync_advance_rate=False, overrides=overrides)
         return (
             str(getattr(assessment, "decision", "REVIEW")),
             str(getattr(assessment, "recommended_advance_rate", "")) or None,

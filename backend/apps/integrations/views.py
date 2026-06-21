@@ -275,6 +275,7 @@ def pull(request, key: str):
 
 
 @api_view(["POST"])
+@permission_classes([PlatformKeyWhenConfigured])
 def webhook(request, key: str):
     """Inbound new-invoice webhook → map → underwrite → event (webhookOnNewInvoice)."""
     try:

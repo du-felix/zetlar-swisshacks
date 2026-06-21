@@ -15,6 +15,7 @@ from datetime import date
 from decimal import Decimal
 
 from django.conf import settings
+from django.db import transaction
 from django.db.models import Sum
 from rest_framework import status as http
 from rest_framework.decorators import api_view, permission_classes
@@ -51,6 +52,21 @@ def _balance(creditor: str) -> dict:
         "mxn_available": mxn_available,
         "currency": "USD",
     }
+
+
+def _lock_creditor_ledger(creditor: str) -> None:
+    """
+    Serialise concurrent withdrawals for one creditor.
+
+    ``available`` is derived from the creditor's prior Payout/Conversion rows, so
+    taking a row-lock on those (inside an open transaction) forces two concurrent
+    withdraw-or-convert requests to run one-after-another — closing the read-check
+    -create TOCTOU where both could pass the ``amount > available`` check. Must be
+    called inside a ``transaction.atomic()`` block. No-op effect on the values; it
+    only blocks a competing transaction until this one commits.
+    """
+    list(Conversion.objects.filter(creditor_name=creditor).select_for_update())
+    list(Payout.objects.filter(creditor_name=creditor).select_for_update())
 
 
 def _usd_mxn_rate() -> Decimal:
@@ -100,17 +116,21 @@ def conversions(request):
         usd = Decimal(str(d.get("usd", "0")))
     except (ValueError, TypeError):
         return Response({"detail": "invalid amount"}, status=http.HTTP_400_BAD_REQUEST)
-    avail = _balance(creditor)["available"]
     if usd <= ZERO:
         return Response({"detail": "amount must be positive"}, status=http.HTTP_400_BAD_REQUEST)
-    if usd > avail:
-        return Response(
-            {"detail": "amount exceeds available USD", "available": str(avail)},
-            status=http.HTTP_400_BAD_REQUEST,
-        )
     rate = _usd_mxn_rate()
     mxn = (usd * rate).quantize(Decimal("0.01"))
-    conv = Conversion.objects.create(creditor_name=creditor, usd_amount=usd, mxn_amount=mxn, rate=rate)
+    # Lock → re-check → create atomically so two concurrent conversions can't both
+    # pass the available-balance check on the same funds.
+    with transaction.atomic():
+        _lock_creditor_ledger(creditor)
+        avail = _balance(creditor)["available"]
+        if usd > avail:
+            return Response(
+                {"detail": "amount exceeds available USD", "available": str(avail)},
+                status=http.HTTP_400_BAD_REQUEST,
+            )
+        conv = Conversion.objects.create(creditor_name=creditor, usd_amount=usd, mxn_amount=mxn, rate=rate)
     return Response({"conversion": conv.as_dict(), "balance": _ser(_balance(creditor))})
 
 
@@ -129,22 +149,26 @@ def payouts(request):
         amount = Decimal(str(d.get("amount", "0")))
     except (ValueError, TypeError):
         return Response({"detail": "invalid amount"}, status=http.HTTP_400_BAD_REQUEST)
-    avail = _balance(creditor)["available"]
     if amount <= ZERO:
         return Response({"detail": "amount must be positive"}, status=http.HTTP_400_BAD_REQUEST)
-    if amount > avail:
-        return Response(
-            {"detail": "amount exceeds available balance", "available": str(avail)},
-            status=http.HTTP_400_BAD_REQUEST,
+    # Lock → re-check → create atomically so two concurrent withdrawals can't both
+    # pass the available-balance check on the same funds.
+    with transaction.atomic():
+        _lock_creditor_ledger(creditor)
+        avail = _balance(creditor)["available"]
+        if amount > avail:
+            return Response(
+                {"detail": "amount exceeds available balance", "available": str(avail)},
+                status=http.HTTP_400_BAD_REQUEST,
+            )
+        p = Payout.objects.create(
+            creditor_name=creditor,
+            amount=amount,
+            currency=d.get("currency", "USD"),
+            clabe=d.get("clabe", ""),
+            institution=d.get("institution", ""),
+            status="paid",
+            spei_ref="SPEI-" + secrets.token_hex(5).upper(),
+            value_date=date.today(),
         )
-    p = Payout.objects.create(
-        creditor_name=creditor,
-        amount=amount,
-        currency=d.get("currency", "USD"),
-        clabe=d.get("clabe", ""),
-        institution=d.get("institution", ""),
-        status="paid",
-        spei_ref="SPEI-" + secrets.token_hex(5).upper(),
-        value_date=date.today(),
-    )
     return Response({"payout": p.as_dict(), "balance": _ser(_balance(creditor))})

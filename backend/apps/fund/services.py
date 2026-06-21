@@ -80,43 +80,39 @@ def senior_deposit(pool: StructuredPool, name: str, amount: Decimal) -> dict:
 
 def junior_deposit(pool: StructuredPool, name: str, amount: Decimal) -> dict:
     """
-    Add a JUNIOR (first-loss / equity) investor:
-      1. faucet a wallet, mint it USD (their committed capital),
-      2. move that USD into the broker's XLS-66 COVER (first-loss buffer),
-      3. mint them JUNIOR MPT (1 token == 1 USD) as their tranche claim.
-    Levered, asymmetric residual — first to absorb losses, uncapped upside.
+    Add a JUNIOR (first-loss / equity) investor, custodial / fiat-only:
+      1. issuer mints RLUSD to the CUSTODIAN (fiat→RLUSD),
+      2. custodian routes it to the broker, which posts it as XLS-66 first-loss COVER,
+      3. the broker mints JUNIOR MPT (1 token == 1 USD) to the CUSTODIAN.
+    The investor never holds a wallet — a JuniorLender row records their claim.
     """
     lp = pool.lending_pool
     issuer = _wallet("issuer")
     broker = _wallet("broker")
+    custodian = _wallet("custodian")
     usd = _usd()
     amt = Decimal(amount).quantize(_C)
     amt_s = str(amt)
 
-    funded = xrpl.create_funded_wallet()
-    XrplWallet.objects.create(
-        label=f"junior:{funded.address[:6]}", address=funded.address, seed=funded.seed,
-        public_key=funded.public_key, network=settings.XRPL_NETWORK,
-    )
-    xrpl.set_trust_line(funded.seed, usd, issuer.address)
-    # 1. The investor's stablecoin capital.
-    xrpl.send_iou(issuer.seed, funded.address, usd, issuer.address, amt_s)
-    # 2. Route it into the broker and post it as first-loss cover.
-    xrpl.send_iou(funded.seed, broker.address, usd, issuer.address, amt_s)
+    xrpl.set_trust_line(custodian.seed, usd, issuer.address)        # idempotent
+    xrpl.send_iou(issuer.seed, custodian.address, usd, issuer.address, amt_s)  # fiat→RLUSD
+    xrpl.send_iou(custodian.seed, broker.address, usd, issuer.address, amt_s)  # → broker
     cover = xrpl.loan_broker_cover_deposit(broker.seed, lp.loan_broker_id, usd, issuer.address, amt_s)
-    # 3. Tokenize the claim: opt in, then the fund manager mints JUNIOR MPT.
-    tokens = int(amt)  # 1 token == 1 USD
+    if not cover.validated or cover.engine_result != "tesSUCCESS":
+        raise FundError(f"Cover deposit not settled: {cover.engine_result}")
+
+    tokens = int(amt)  # 1 token == 1 USD of cover
     mint_hash = ""
     if pool.junior_issuance_id:
-        xrpl.authorize_mpt(funded.seed, pool.junior_issuance_id)
-        mint = xrpl.send_mpt(broker.seed, funded.address, pool.junior_issuance_id, tokens)
+        xrpl.authorize_mpt(custodian.seed, pool.junior_issuance_id)   # custodian opts in (idempotent)
+        mint = xrpl.send_mpt(broker.seed, custodian.address, pool.junior_issuance_id, tokens)
         mint_hash = mint.tx_hash
 
     jl = JuniorLender.objects.create(
-        pool=pool, name=name, address=funded.address, committed=amt,
+        pool=pool, name=name, address=custodian.address, committed=amt,
         junior_tokens=Decimal(tokens), cover_tx_hash=cover.tx_hash, mint_tx_hash=mint_hash,
     )
-    return {"tranche": "junior", "junior_lender_id": jl.id, "address": funded.address,
+    return {"tranche": "junior", "junior_lender_id": jl.id, "custodian_address": custodian.address,
             "committed": amt_s, "junior_tokens": tokens, "cover_tx_hash": cover.tx_hash,
             "mint_tx_hash": mint_hash, "engine_result": cover.engine_result}
 

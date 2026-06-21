@@ -55,3 +55,36 @@ class SeniorDepositCustodialTest(TestCase):
              mock.patch.object(fsvc.xrpl, "vault_deposit", return_value=bad):
             with self.assertRaises(fsvc.FundError):
                 fsvc.senior_deposit(self.pool, "JPMorgan", Decimal("100000"))
+
+
+from apps.fund.models import JuniorLender
+
+
+class JuniorDepositCustodialTest(TestCase):
+    def setUp(self):
+        self.pool = _pool()
+        self.pool.junior_issuance_id = "MPT1"
+        self.pool.junior_issuer_address = "rBroker"
+        self.pool.save()
+        XrplWallet.objects.create(label="issuer", address="rIssuer", seed="sIssuer")
+        XrplWallet.objects.create(label="broker", address="rBroker", seed="sBroker")
+        XrplWallet.objects.create(label="custodian", address="rCustodian", seed="sCustodian")
+
+    def test_junior_capital_held_by_custodian(self):
+        with mock.patch.object(fsvc.xrpl, "create_funded_wallet") as faucet, \
+             mock.patch.object(fsvc.xrpl, "set_trust_line", return_value=_ok()), \
+             mock.patch.object(fsvc.xrpl, "send_iou", return_value=_ok()), \
+             mock.patch.object(fsvc.xrpl, "loan_broker_cover_deposit", return_value=_ok("COVER1")) as cover, \
+             mock.patch.object(fsvc.xrpl, "authorize_mpt", return_value=_ok()) as auth, \
+             mock.patch.object(fsvc.xrpl, "send_mpt", return_value=_ok("MINT1")) as mint:
+            result = fsvc.junior_deposit(self.pool, "Equity Partner", Decimal("20000"))
+
+        faucet.assert_not_called()
+        self.assertEqual(auth.call_args.args[0], "sCustodian")    # custodian opts in to JUNIOR MPT
+        self.assertEqual(mint.call_args.args[1], "rCustodian")    # JUNIOR MPT minted TO the custodian
+        self.assertEqual(cover.call_args.args[0], "sBroker")      # broker posts the cover
+        jl = JuniorLender.objects.get(id=result["junior_lender_id"])
+        self.assertEqual(jl.address, "rCustodian")
+        self.assertEqual(jl.committed, Decimal("20000.00"))
+        self.assertEqual(result["junior_tokens"], 20000)
+        self.assertFalse(XrplWallet.objects.filter(label__startswith="junior:").exists())

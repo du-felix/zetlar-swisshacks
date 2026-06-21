@@ -105,9 +105,24 @@ def fetch_cfdi(
                 }
             )
             return signals
-        # SAT unreachable / unparseable → flag, fall through to stub values.
-        signals["_sat_error"] = result.get("error")
+        # Real fiscal IDs were supplied but SAT could not confirm them. CFDI
+        # validity is the strongest anti-fraud signal, so FAIL CLOSED: an invoice
+        # we cannot validate is treated as not-valid (the cfdi_valid hard gate
+        # DECLINEs / blocks auto-funding) rather than waved through on optimistic
+        # stub values. Only invoices WITHOUT fiscal IDs use the demo stub below.
+        signals.update(
+            {
+                "cfdi_valid": False,
+                "invoice_authenticity": 0.0,
+                "_source": "sat_unverified",
+                "_sat_error": result.get("error"),
+            }
+        )
+        return signals
 
+    # No fiscal IDs (e.g. demo invoices) → deterministic mock so the engine still
+    # runs end-to-end. Absence of IDs is not evidence of fraud; the live SAT gate
+    # above is what guards real receivables.
     r = _rng(f"cfdi::{invoice_reference}::{creditor_name}")
     signals.update(
         {

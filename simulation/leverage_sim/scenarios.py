@@ -92,6 +92,13 @@ REALISTIC = BASE.copy(
     ltv=0.83,
 )
 
+# Ideal (the pitch deck's operating point): the REALISTIC asset financed with a
+# ~10%/yr senior coupon — interest_rate 0.0241/cycle, since (1.0241^4 - 1) ~ 10%.
+# This exact parameter set reproduces every headline metric in the deck. Verify
+# with `python verify_deck_metrics.py` (the numbers) and `python validate.py`
+# (the engine's 26 identities). Each value is defended with a source in METRICS.md.
+IDEAL = REALISTIC.copy(interest_rate=0.0241)
+
 PRESETS: Dict[str, TowerParams] = {
     "base": BASE,
     "conservative": CONSERVATIVE,
@@ -99,4 +106,5 @@ PRESETS: Dict[str, TowerParams] = {
     "shrinking": SHRINKING,
     "stress": STRESS,
     "realistic": REALISTIC,
+    "ideal": IDEAL,
 }

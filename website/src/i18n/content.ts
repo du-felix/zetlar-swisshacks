@@ -21,6 +21,7 @@ export interface Content {
   };
   hero: {
     badge: string;
+    kicker: string;
     title: string;
     titleAccent: string;
     subhead: string;
@@ -109,6 +110,7 @@ export const content: Record<Lang, Content> = {
     },
     hero: {
       badge: 'Pre-launch · The MX → US receivables ledger',
+      kicker: 'Why wait 90 days to settle?',
       title: 'Get paid today on your',
       titleAccent: 'US invoices',
       subhead:
@@ -292,6 +294,7 @@ export const content: Record<Lang, Content> = {
     },
     hero: {
       badge: 'Pre-lanzamiento · El ledger de cobranza MX → EE. UU.',
+      kicker: '¿Por qué esperar 90 días para cobrar?',
       title: 'Cobra hoy tus facturas de',
       titleAccent: 'EE. UU.',
       subhead:

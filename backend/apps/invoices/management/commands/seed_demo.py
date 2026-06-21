@@ -16,6 +16,7 @@ Creates the on-chain DeFi stack the product runs on:
 USD). After this, the UI's "Get paid today" funds the exporter on-chain.
 """
 import datetime
+import time
 from decimal import Decimal
 
 from django.conf import settings
@@ -25,6 +26,10 @@ from apps.invoices import confirmation
 from apps.invoices.models import Invoice
 from apps.xrpl_gateway import services
 from apps.xrpl_gateway.models import Lender, LendingPool, XrplWallet
+
+# Deliberate spacing between successive faucet-funded wallet creations so the
+# public Devnet faucet doesn't rate-limit us (429) mid-seed.
+FAUCET_PACING_SECONDS = 2
 
 DEMO_LABELS = ["issuer", "mm", "broker", "lender1", "lender2", "exporter", "buyer", "bank"]
 DEMO_REFERENCES = [
@@ -63,10 +68,13 @@ class Command(BaseCommand):
         def make_wallet(label: str) -> XrplWallet:
             w(f"  funding {label} (faucet)…")
             funded = services.create_funded_wallet()
-            return XrplWallet.objects.create(
+            wallet = XrplWallet.objects.create(
                 label=label, address=funded.address, seed=funded.seed,
                 public_key=funded.public_key, network=net,
             )
+            # Pace successive faucet calls so the public Devnet faucet doesn't 429.
+            time.sleep(FAUCET_PACING_SECONDS)
+            return wallet
 
         # 1. Issuer — issues both demo tokens; DefaultRipple lets them circulate.
         w("Creating wallets…")

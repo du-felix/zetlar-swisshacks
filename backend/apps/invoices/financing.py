@@ -157,8 +157,8 @@ def anchor_credit_memory(invoice: Invoice, principal: Decimal) -> dict:
                 "hash": invoice.attestation_hash,
                 "explorer_url": _tx_url(att.tx_hash),
             }
-    except Exception:
-        pass
+    except Exception as exc:
+        out.setdefault("warnings", []).append(f"invoice attestation not anchored on-chain: {exc}")
 
     # 2. Offer the financing contract to the buyer as an on-chain credential.
     buyer = XrplWallet.objects.filter(label="buyer").first()
@@ -191,11 +191,14 @@ def anchor_credit_memory(invoice: Invoice, principal: Decimal) -> dict:
                     "accepted": invoice.contract_accepted,
                     "explorer_url": _tx_url(con.tx_hash),
                 }
-        except Exception:
-            pass
+        except Exception as exc:
+            out.setdefault("warnings", []).append(f"financing contract not offered on-chain: {exc}")
 
     # 3. Append the FINANCED event to the exporter's on-chain credit history.
-    out.update(_record_credit_event(invoice, "FINANCED", principal))
+    ce = _record_credit_event(invoice, "FINANCED", principal)
+    out.update(ce)
+    if "credit_event" not in ce:
+        out.setdefault("warnings", []).append("FINANCED credit event not recorded on-chain")
 
     if saved_fields:
         invoice.save(update_fields=[*saved_fields, "updated_at"])
@@ -321,10 +324,17 @@ def finance_invoice(invoice: Invoice, *, financed_by: str = "manual") -> dict:
     #    FINANCED event to the exporter's permanent, Float-only credit history.
     credit_memory = anchor_credit_memory(invoice, principal)
 
+    # Surface best-effort on-chain artifacts that didn't land, so a Devnet hiccup
+    # shows as "pending" instead of a financed invoice with silently-missing proof.
+    on_chain_warnings = list(credit_memory.get("warnings", []))
+    if not invoice.receivable_mpt_id:
+        on_chain_warnings.append("receivable token (MPT) not minted on-chain")
+
     return {
         "principal_usd": str(principal),
         "payout_currency": invoice.payout_currency,
         "payout_amount": str(invoice.payout_amount),
+        "on_chain_warnings": on_chain_warnings,
         "fx": fx,
         "loan": {
             "loan_id": loan.created_id,

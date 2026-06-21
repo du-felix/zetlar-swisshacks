@@ -23,7 +23,7 @@ from django.conf import settings
 
 from apps.invoices import financing
 from apps.invoices.models import Invoice
-from apps.risk import services as risk_services
+from apps.verification.pipeline import underwrite_invoice
 from apps.xrpl_gateway import services as xrpl_services
 from apps.xrpl_gateway.models import LendingPool, XrplWallet
 
@@ -36,6 +36,59 @@ def _annualized_pd(pd: Decimal, term_days: int) -> Decimal:
     """Scale a per-deal default probability to an annual rate for spread maths."""
     term = max(term_days, 1)
     return (pd * Decimal(365) / Decimal(term)).quantize(Decimal("0.0001"))
+
+
+def _band(score: Decimal) -> str:
+    """A–F band from a 0–100 score (for the decision audit log)."""
+    s = float(score)
+    for cut, letter in ((85, "A"), (75, "B"), (65, "C"), (55, "D"), (45, "E")):
+        if s >= cut:
+            return letter
+    return "F"
+
+
+class _Underwriting:
+    """
+    Adapter over the rich underwriting pipeline (verification → decisioning), so
+    the agent funds on the SAME buyer-anchored PD/LGD/EAD model an operator
+    inspects on the invoice page — not the legacy flat scorecard. Exposes just
+    the fields the guardrails need, derived from the pipeline's persisted result.
+    """
+
+    def __init__(self, invoice: Invoice) -> None:
+        uw = underwrite_invoice(invoice, sync_advance_rate=True)
+        invoice.refresh_from_db()
+        bd = uw.get("breakdown") or {}
+        econ = bd.get("economics") or {}
+        el = bd.get("expected_loss") or {}
+
+        self.decision = uw.get("decision") or "DECLINE"
+        self.score = Decimal(str(uw.get("score") or 0))
+        _pd = bd.get("pd")
+        if _pd is None:
+            _pd = el.get("pd")
+        self.pd = Decimal(str(_pd or 0))
+        self.band = bd.get("band") or _band(self.score)
+        self.term_days = int(econ.get("term_days") or 60)
+        self.requires_insurance = bool(uw.get("requires_insurance"))
+        self.priced_spread = uw.get("priced_spread")
+        self.expected_loss_usd = uw.get("expected_loss")
+        self.reasons = uw.get("reasons") or []
+
+        # Gross fee yield, annualised (discount fee / capital deployed / term),
+        # so the agent's existing spread hurdle stays meaningful and its policy
+        # knobs (pool_cost_apr, recovery_rate) still bite.
+        adv = Decimal(str(econ.get("advance") or 0))
+        fee = Decimal(str(econ.get("discount_fee") or 0))
+        yf = Decimal(str(self.term_days)) / Decimal("365")
+        self.implied_apr = (fee / adv / yf) if adv > 0 and yf > 0 else None
+
+        # Hard gates that failed. decisioning stores breakdown["gates"] as
+        # {name: bool}; a verification block surfaces as blocked_at.
+        gates = bd.get("gates") or {}
+        self.gates_failed = [k for k, v in gates.items() if v is False]
+        if not self.gates_failed and bd.get("blocked_at") == "verification":
+            self.gates_failed = ["verification"]
 
 
 def _record(invoice, action, rule, rationale, *, inputs=None, amount=None,
@@ -62,26 +115,30 @@ def evaluate_invoice(invoice: Invoice, policy: AgentPolicy, pool: LendingPool, *
     AgentDecision recorded. Pure-ish: all side effects are the on-chain financing
     call plus the single decision row.
     """
-    # 1. Underwrite. assess (sync_advance_rate) so the financed principal uses the
-    #    risk-priced advance rate — the agent acts on our score, by construction.
-    assessment = risk_services.assess_invoice(invoice, sync_advance_rate=True)
+    # 1. Underwrite through the rich pipeline (sync_advance_rate) so the financed
+    #    principal uses the risk-priced advance rate — and so the agent acts on the
+    #    exact buyer-anchored model an operator sees on the invoice page.
+    uw = _Underwriting(invoice)
     invoice.refresh_from_db()
 
-    score = Decimal(str(assessment.score))
-    pd = Decimal(str(assessment.default_probability))
+    score = uw.score
+    pd = uw.pd
     advance_rate = Decimal(str(invoice.advance_rate))
     principal = (invoice.amount * advance_rate).quantize(Decimal("0.01"))
-    implied_apr = Decimal(str(assessment.implied_apr)) if assessment.implied_apr is not None else None
-    term_days = int(assessment.inputs.get("term_days", 60) or 60)
+    implied_apr = uw.implied_apr
+    term_days = uw.term_days
 
     inputs = {
         "score": float(score),
-        "band": assessment.band,
-        "decision": assessment.decision,
+        "band": uw.band,
+        "decision": uw.decision,
         "default_probability": float(pd),
         "advance_rate": str(advance_rate),
         "principal_usd": str(principal),
         "implied_apr": float(implied_apr) if implied_apr is not None else None,
+        "priced_spread": uw.priced_spread,
+        "expected_loss_usd": uw.expected_loss_usd,
+        "requires_insurance": uw.requires_insurance,
         "pool_cost_apr": float(policy.pool_cost_apr),
         "term_days": term_days,
         "available_liquidity": str(available),
@@ -97,13 +154,12 @@ def evaluate_invoice(invoice: Invoice, policy: AgentPolicy, pool: LendingPool, *
                        inputs=inputs, amount=principal, trigger=trigger)
 
     # 2. Underwriting gate — only APPROVE is auto-fundable.
-    if assessment.decision != "APPROVE":
-        failed = [k for k, g in (assessment.gates or {}).items() if not g.get("passed", True)]
-        if failed:
+    if uw.decision != "APPROVE":
+        if uw.gates_failed:
             return skip("gate_failed",
-                        f"Underwriting hard-gate failed ({', '.join(failed)}); not financeable.")
+                        f"Underwriting hard-gate failed ({', '.join(uw.gates_failed)}); not financeable.")
         return skip("not_approved",
-                    f"Underwriting decision is {assessment.decision} (score {score:.0f}, "
+                    f"Underwriting decision is {uw.decision} (score {score:.0f}, "
                     f"needs ≥{policy.min_score:.0f}). Left for a human.")
     if score < policy.min_score:
         return skip("below_min_score",
@@ -169,7 +225,7 @@ def evaluate_invoice(invoice: Invoice, policy: AgentPolicy, pool: LendingPool, *
     cur = result.get("payout_currency")
     rationale = (
         f"Funded ${principal:,.0f} → {invoice.creditor_name}: SAT/CFDI clear, "
-        f"KYC ✓, score {score:.0f}/{assessment.band}, default prob {pd * 100:.1f}%, "
+        f"KYC ✓, score {score:.0f}/{uw.band}, default prob {pd * 100:.1f}%, "
         f"priced {((implied_apr or ZERO) * 100):.1f}% APR > pool cost {policy.pool_cost_apr * 100:.1f}% "
         f"({spread_txt}). Delivered {payout} {cur} from the XLS-65 vault."
     )

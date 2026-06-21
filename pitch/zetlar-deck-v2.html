@@ -148,7 +148,7 @@ h1.hero{font-size:68px;line-height:1.0;margin-top:0}
         <div class="lab">Why it stays cheap</div>
         <div style="display:flex;align-items:center;gap:22px;margin-top:14px">
           <div id="dotgrid" style="display:grid;grid-template-columns:repeat(10,1fr);gap:5px;width:170px;flex:none"></div>
-          <div><div class="bignum gap" style="font-size:40px;color:var(--gap)">4.4%</div><div class="mono" style="font-size:12px;color:var(--ink3);margin-top:4px">of MX SMBs get bank credit</div></div>
+          <div><div class="bignum gap" style="font-size:40px;color:var(--gap)">~5%</div><div class="mono" style="font-size:12px;color:var(--ink3);margin-top:4px">of MX firms borrow from a bank · INEGI '24</div></div>
         </div>
         <p class="cap">Banks won't originate it; institutions can't price it. The supply is enormous and underbanked — and whoever can underwrite it owns the spread.</p>
       </div>
@@ -516,7 +516,7 @@ h1.hero{font-size:68px;line-height:1.0;margin-top:0}
 
 <div id="hud"><button id="prev">‹</button><span id="count">01 / 17</span><button id="next">›</button><span class="mode" id="modeBtn">▦ all</span></div>
 <script>
-(function(){var g=document.getElementById('dotgrid');if(g){for(var k=0;k<100;k++){var d=document.createElement('div');d.style.cssText='width:12px;height:12px;border-radius:50%;background:'+(k<4?'#2f54eb':'#e6e8ee');g.appendChild(d);}}})();
+(function(){var g=document.getElementById('dotgrid');if(g){for(var k=0;k<100;k++){var d=document.createElement('div');d.style.cssText='width:12px;height:12px;border-radius:50%;background:'+(k<5?'#2f54eb':'#e6e8ee');g.appendChild(d);}}})();
 var slides=[].slice.call(document.querySelectorAll('.slide')),i=0;
 function fit(){var s=document.getElementById('stage');if(document.body.classList.contains('pm')){s.style.transform='none';return;}s.style.transform='scale('+Math.min(innerWidth/1280,innerHeight/720)+')';}
 function show(n){i=Math.max(0,Math.min(slides.length-1,n));slides.forEach(function(s,k){s.classList.toggle('active',k===i);});document.getElementById('count').textContent=('0'+(i+1)).slice(-2)+' / '+('0'+slides.length).slice(-2);}

@@ -10,12 +10,31 @@ in well under a second), with a one-factor credit-correlation model, five cure
 strategies, a parameter-sweep harness, and a publication-style Matplotlib
 figure set behind a single CLI.
 
+## Verify it yourself (start here)
+
+Every number in the Zetlar pitch deck is reproducible from this engine in ~1 second:
+
+```bash
+pip install -r requirements.txt
+python validate.py             # 26/26 engine identities + a 300k-path benchmark (~0.06s)
+python verify_deck_metrics.py  # reproduces every deck metric: claim vs computed vs PASS/FAIL
+```
+
+`verify_deck_metrics.py` checks each headline number (senior ~10%/yr, equity ~40%/yr,
+ruin <0.5%, correlation ×10, the uninsured −40% tail) against what the engine computes
+under the **`ideal`** preset — the deck's operating point. Every parameter is justified
+with a source in **[METRICS.md](METRICS.md)**, next to the external stats (US Census
+trade data, INEGI bank-credit share, RLUSD + MXNB on XRPL).
+
 ```
 simulation/
 ├── README.md            ← this file (the model write-up)
 ├── requirements.txt     ← numpy, scipy, matplotlib
 ├── run.py               ← CLI: report | figures | sweep | heatmap | policies
 ├── validate.py          ← 26 analytical-invariant checks + a benchmark
+├── verify_deck_metrics.py  ← reproduces every pitch-deck metric (claim vs computed)
+├── METRICS.md           ← every deck number + its source (model + external)
+├── deck.py · roi.py     ← risk-analysis PDF · auditable ROI figures
 └── leverage_sim/
     ├── model.py         ← TowerParams + the vectorised engine (the math)
     ├── metrics.py       ← ROE, VaR, CVaR/Expected-Shortfall, prob-of-ruin
@@ -258,7 +277,8 @@ python run.py report   --scenario base --set n_rungs=8 ltv=1.05 advance_rate=0.7
 ```
 
 Presets: `base`, `conservative`, `aggressive`, `shrinking` (smaller invoices,
-widening spreads), `stress`. Every `TowerParams` field is overridable via
+widening spreads), `stress`, `realistic`, and **`ideal`** (the deck's operating
+point — see [METRICS.md](METRICS.md)). Every `TowerParams` field is overridable via
 `--set key=value`.
 
 ### As a library

@@ -1,6 +1,7 @@
-import { AlertCircle, Copy, ExternalLink, Loader2, Mail, MailCheck } from "lucide-react";
+import { useState } from "react";
+import { AlertCircle, Copy, ExternalLink, Loader2, Mail, MailCheck, Send } from "lucide-react";
 import { Panel, Pill } from "../components/primitives";
-import { listConfirmationOutbox, type OutboxEmail } from "../data/api";
+import { listConfirmationOutbox, listInvoices, openConfirmation, type ConfirmationMode, type OutboxEmail } from "../data/api";
 import { useAsync } from "../data/useApi";
 import { dateShort, usd } from "../lib/format";
 
@@ -27,6 +28,32 @@ export function Confirmations() {
   const emails = data?.emails ?? [];
   const groups = groupByInvoice(emails);
 
+  // Invoices the operator can still send signing requests for (not already in the outbox).
+  const { data: invData, refetch: refetchInvoices } = useAsync(() => listInvoices({ status: "draft,financed" }));
+  const requestedRefs = new Set(emails.map((e) => e.invoice_reference));
+  const candidates = (invData?.results ?? []).filter((i) => !requestedRefs.has(i.reference));
+
+  const [selId, setSelId] = useState<number | "">("");
+  const [mode, setMode] = useState<ConfirmationMode>("buyer_and_bank");
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<{ tone: "ok" | "err"; text: string } | null>(null);
+
+  async function generate() {
+    if (selId === "") return;
+    setBusy(true);
+    setMsg(null);
+    try {
+      const r = await openConfirmation(Number(selId), mode);
+      setSelId("");
+      await Promise.all([refetch(), refetchInvoices()]);
+      setMsg({ tone: "ok", text: `Sent ${r.emails.length} signing request${r.emails.length === 1 ? "" : "s"} — links are below.` });
+    } catch (e) {
+      setMsg({ tone: "err", text: e instanceof Error ? e.message : "Could not generate the signing requests." });
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return (
     <div className="space-y-5">
       <Panel className="flex items-start gap-3">
@@ -42,6 +69,47 @@ export function Confirmations() {
         </div>
       </Panel>
 
+      {/* Operator can generate the links itself — no need to wait for the seller. */}
+      <Panel className="space-y-3">
+        <div className="text-[13px] font-semibold text-z-ink">Send a signing request</div>
+        <p className="text-[12.5px] text-z-muted">
+          Pick an invoice that still needs confirmation and dispatch the buyer (and bank) their signing links.
+          The links then appear in the outbox below.
+        </p>
+        <div className="flex flex-wrap items-center gap-2">
+          <select
+            value={selId}
+            onChange={(e) => setSelId(e.target.value === "" ? "" : Number(e.target.value))}
+            disabled={busy || candidates.length === 0}
+            className="min-w-[220px] max-w-full rounded-lg border border-z-line bg-z-surface px-2.5 py-1.5 text-[12.5px] text-z-ink disabled:opacity-60"
+          >
+            <option value="">{candidates.length === 0 ? "No invoices awaiting a request" : "Select an invoice…"}</option>
+            {candidates.map((i) => (
+              <option key={i.id} value={i.id}>{i.reference} · {i.debtor_name} · {usd(Number(i.amount))}</option>
+            ))}
+          </select>
+          <select
+            value={mode}
+            onChange={(e) => setMode(e.target.value as ConfirmationMode)}
+            disabled={busy}
+            className="rounded-lg border border-z-line bg-z-surface px-2.5 py-1.5 text-[12.5px] text-z-ink disabled:opacity-60"
+          >
+            <option value="buyer_and_bank">Buyer + bank</option>
+            <option value="buyer_only">Buyer only</option>
+          </select>
+          <button
+            onClick={generate}
+            disabled={busy || selId === ""}
+            className="inline-flex items-center gap-1.5 rounded-lg bg-z-mint/10 px-3 py-1.5 text-[12.5px] font-medium text-z-mint transition-colors hover:bg-z-mint/15 disabled:opacity-50"
+          >
+            {busy ? <Loader2 className="size-3.5 animate-spin" /> : <Send className="size-3.5" />} Send signing links
+          </button>
+          {msg && (
+            <span className={msg.tone === "ok" ? "text-[12px] text-z-mint" : "text-[12px] text-z-coral"}>{msg.text}</span>
+          )}
+        </div>
+      </Panel>
+
       {loading ? (
         <Panel className="grid place-items-center py-16 text-z-muted">
           <Loader2 className="size-5 animate-spin" />
@@ -54,7 +122,7 @@ export function Confirmations() {
         </Panel>
       ) : groups.length === 0 ? (
         <Panel className="grid place-items-center py-16 text-center text-[13.5px] text-z-muted">
-          No confirmation requests sent yet. They appear here once a seller requests confirmation on an invoice.
+          No confirmation requests sent yet. Use “Send a signing request” above, or a seller can request confirmation on an invoice.
         </Panel>
       ) : (
         <div className="space-y-4">

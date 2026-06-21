@@ -34,7 +34,7 @@ from apps.xrpl_gateway.models import Lender, LendingPool, XrplWallet
 # public Devnet faucet doesn't rate-limit us (429) mid-seed.
 FAUCET_PACING_SECONDS = 2
 
-DEMO_LABELS = ["issuer", "mm", "broker", "lender1", "lender2", "exporter", "buyer", "bank"]
+DEMO_LABELS = ["issuer", "mm", "broker", "lender1", "lender2", "exporter", "buyer", "bank", "custodian"]
 DEMO_REFERENCES = [
     "INV-2026-0042", "INV-2026-0043", "INV-2026-0044", "INV-2026-0045", "INV-2026-0046",
 ]
@@ -97,12 +97,13 @@ class Command(BaseCommand):
         exporter = make_wallet("exporter")
         buyer = make_wallet("buyer")
         bank = make_wallet("bank")   # buyer's bank — XLS-70 confirmation credential issuer
+        custodian = make_wallet("custodian")  # qualified custodian — holds fund assets on behalf of investors
 
         # 2. Trust lines (each holder must trust the issuer before holding a token).
         w("Setting trust lines…")
         for wal, currencies in [
             (mm, [usd, mxn]), (broker, [usd]), (lender1, [usd]), (lender2, [usd]),
-            (exporter, [usd, mxn]), (buyer, [usd]),
+            (exporter, [usd, mxn]), (buyer, [usd]), (custodian, [usd]),
         ]:
             for cur in currencies:
                 services.set_trust_line(wal.seed, cur, issuer.address)

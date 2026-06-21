@@ -72,6 +72,12 @@ class Invoice(models.Model):
     # "agent" when an autonomous agent originated the advance, "manual" otherwise.
     financed_by = models.CharField(max_length=16, blank=True)
 
+    # Concurrency claim: set while an on-chain finance/settle is in flight so two
+    # concurrent callers (e.g. an agent tick overlapping a manual click) can't both
+    # originate/settle the same invoice. Claimed and released via atomic UPDATEs in
+    # apps.invoices.financing. Not part of the user-facing lifecycle.
+    is_processing = models.BooleanField(default=False)
+
     # --- on-chain credit memory (encrypted attestations; see apps.xrpl_gateway) ---
     # The invoice itself, anchored on the ledger: a public integrity hash + an
     # encrypted copy only Float can read. Kills double-pledging on a shared ledger.

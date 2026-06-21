@@ -21,10 +21,53 @@ from rest_framework.response import Response
 from apps.invoices.models import Invoice
 
 from . import services, xaman
-from .models import Lender, LendingPool, OnChainPayment, XrplWallet
+from .models import IdempotencyKey, Lender, LendingPool, OnChainPayment, XrplWallet
 from .serializers import OnChainPaymentSerializer, XrplWalletSerializer
 
 BANK_FX_SPREAD = Decimal("0.03")  # typical all-in bank markup on a USD→MXN conversion
+
+
+def _idempotent_begin(request, scope):
+    """
+    Replay guard for money-moving POST endpoints. Returns (key, cached_response):
+
+      * No `Idempotency-Key` header/body field → (None, None); caller proceeds
+        without dedup (back-compatible).
+      * Key seen and completed → (key, Response) replaying the stored result.
+      * Key seen but still in flight → (key, 409 Response).
+      * Fresh key → (key, None); the (scope, key) row is claimed atomically so a
+        concurrent retry cannot also submit. Caller must call _idempotent_finish.
+    """
+    key = request.headers.get("Idempotency-Key") or request.data.get("idempotency_key")
+    if not key:
+        return None, None
+    key = str(key)[:128]
+    rec, created = IdempotencyKey.objects.get_or_create(scope=scope, key=key)
+    if not created:
+        if rec.completed:
+            return key, Response(rec.response_json, status=rec.response_status)
+        return key, Response(
+            {"detail": "A request with this Idempotency-Key is already in progress."},
+            status=status.HTTP_409_CONFLICT,
+        )
+    return key, None
+
+
+def _idempotent_finish(scope, key, response):
+    """Persist a fresh request's response so a later replay of `key` returns it."""
+    if key:
+        IdempotencyKey.objects.filter(scope=scope, key=key).update(
+            completed=True,
+            response_status=response.status_code,
+            response_json=response.data,
+        )
+    return response
+
+
+def _idempotent_release(scope, key):
+    """Drop an unfinished claim so a failed request can be retried with the same key."""
+    if key:
+        IdempotencyKey.objects.filter(scope=scope, key=key, completed=False).delete()
 
 
 @api_view(["GET"])
@@ -104,6 +147,11 @@ def send_payment(request):
             status=status.HTTP_404_NOT_FOUND,
         )
 
+    # Replay guard: a retried POST with the same Idempotency-Key must not pay twice.
+    idem_key, cached = _idempotent_begin(request, "payments")
+    if cached is not None:
+        return cached
+
     result = services.send_xrp(wallet.seed, destination, amount)
     payment = OnChainPayment.objects.create(
         tx_hash=result.tx_hash,
@@ -115,7 +163,10 @@ def send_payment(request):
         engine_result=result.engine_result,
         raw_result=result.raw,
     )
-    return Response(OnChainPaymentSerializer(payment).data, status=status.HTTP_201_CREATED)
+    return _idempotent_finish(
+        "payments", idem_key,
+        Response(OnChainPaymentSerializer(payment).data, status=status.HTTP_201_CREATED),
+    )
 
 
 # --- Wallet sign-in: non-custodial address proof via Xaman (XUMM) ---------------
@@ -383,6 +434,12 @@ def lender_deposit(request):
     except (InvalidOperation, ValueError):
         return Response({"detail": "amount must be numeric."}, status=status.HTTP_400_BAD_REQUEST)
 
+    # Replay guard: a retried deposit with the same Idempotency-Key must not mint +
+    # deposit a second lender's worth of USD.
+    idem_key, cached = _idempotent_begin(request, "pool_deposit")
+    if cached is not None:
+        return cached
+
     try:
         issuer = XrplWallet.objects.get(label="issuer")
         funded = services.create_funded_wallet()
@@ -394,6 +451,7 @@ def lender_deposit(request):
         services.send_iou(issuer.seed, lender.address, usd, issuer.address, str(amount))
         dep = services.vault_deposit(lender.seed, pool.vault_id, usd, issuer.address, str(amount))
         if not dep.validated or dep.engine_result != "tesSUCCESS":
+            _idempotent_release("pool_deposit", idem_key)
             return Response(
                 {"detail": f"Deposit not validated: {dep.engine_result}"},
                 status=status.HTTP_502_BAD_GATEWAY,
@@ -401,9 +459,10 @@ def lender_deposit(request):
         Lender.objects.create(name=name, address=lender.address, deposited=amount)
         vault = services.vault_info(pool.vault_id) or {}
     except Exception as exc:
+        _idempotent_release("pool_deposit", idem_key)
         return Response({"detail": f"Deposit failed: {exc}"}, status=status.HTTP_503_SERVICE_UNAVAILABLE)
 
-    return Response(
+    return _idempotent_finish("pool_deposit", idem_key, Response(
         {
             "name": name,
             "deposited": str(amount),
@@ -412,4 +471,4 @@ def lender_deposit(request):
             "tvl": vault.get("assets_total"),
         },
         status=status.HTTP_201_CREATED,
-    )
+    ))

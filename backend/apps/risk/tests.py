@@ -213,7 +213,9 @@ class SatCfdiTests(TestCase):
         self.assertEqual(s["_source"], "stub")
         self.assertTrue(s["cfdi_valid"])
 
-    def test_connector_falls_back_when_sat_unreachable(self):
+    def test_connector_fails_closed_when_sat_unreachable_with_ids(self):
+        # Real fiscal IDs but SAT can't confirm them → must NOT be waved through on
+        # optimistic stub values. cfdi_valid=False fails the hard gate downstream.
         with mock.patch.object(
             sat_cfdi, "consulta_cfdi", return_value={"ok": False, "error": "boom"},
         ):
@@ -221,5 +223,8 @@ class SatCfdiTests(TestCase):
                 invoice_reference="INV-1", creditor_name="C", debtor_name="D",
                 cfdi_uuid="U", issuer_rfc="AAA", receiver_rfc="BBB", total="100.00",
             )
-        self.assertEqual(s["_source"], "stub")
+        self.assertEqual(s["_source"], "sat_unverified")
+        self.assertFalse(s["cfdi_valid"])
+        self.assertEqual(s["invoice_authenticity"], 0.0)
+        self.assertEqual(s["_sat_error"], "boom")
         self.assertEqual(s["_sat_error"], "boom")

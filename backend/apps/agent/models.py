@@ -36,6 +36,13 @@ class AgentPolicy(models.Model):
     # Assumed recovery on default = first-loss cover rate (see services.create_loan_broker).
     recovery_rate = models.DecimalField(max_digits=5, decimal_places=4, default=Decimal("0.0500"))
 
+    # Single-flight lock: set while a cycle is executing so two overlapping ticks
+    # (the polling loop and a manual POST /tick/) can't both run and double-spend
+    # the per-cycle cap, each starting from a fresh budget. Reclaimable if older
+    # than the stale window (crash safety). See engine.run_cycle.
+    tick_running = models.BooleanField(default=False)
+    tick_started_at = models.DateTimeField(null=True, blank=True)
+
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:

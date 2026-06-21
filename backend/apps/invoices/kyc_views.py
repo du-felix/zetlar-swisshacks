@@ -2,9 +2,11 @@
 Storage in prod, local disk in dev) and metadata in Postgres. `subject` is the
 exporter's XRPL wallet address (or a name key when no wallet exists)."""
 from rest_framework import status
-from rest_framework.decorators import api_view, parser_classes
+from rest_framework.decorators import api_view, parser_classes, permission_classes
 from rest_framework.parsers import FormParser, MultiPartParser
 from rest_framework.response import Response
+
+from apps.core.permissions import PlatformKeyWhenConfigured
 
 from .models import KycDocument
 from .serializers import KycDocumentSerializer
@@ -30,6 +32,7 @@ def _bad_subject(subject: str) -> bool:
 
 
 @api_view(["GET", "POST"])
+@permission_classes([PlatformKeyWhenConfigured])
 @parser_classes([MultiPartParser, FormParser])
 def kyc_documents(request, subject: str):
     if _bad_subject(subject):
@@ -61,6 +64,7 @@ def kyc_documents(request, subject: str):
 
 
 @api_view(["DELETE"])
+@permission_classes([PlatformKeyWhenConfigured])
 def kyc_document_detail(_request, subject: str, pk: int):
     try:
         doc = KycDocument.objects.get(pk=pk, subject=subject)

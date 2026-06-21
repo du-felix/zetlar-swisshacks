@@ -9,7 +9,9 @@ Network endpoints come from Django settings (Testnet by default).
 """
 from __future__ import annotations
 
+import hashlib
 import json
+import os
 import time
 from dataclasses import dataclass
 from decimal import Decimal
@@ -17,7 +19,7 @@ from decimal import Decimal
 from django.conf import settings
 
 from xrpl.clients import JsonRpcClient
-from xrpl.models.amounts import IssuedCurrencyAmount
+from xrpl.models.amounts import IssuedCurrencyAmount, MPTAmount
 from xrpl.models.currencies import IssuedCurrency
 from xrpl.models.requests import (
     AccountInfo,
@@ -36,12 +38,17 @@ from xrpl.models.transactions import (
     AMMCreate,
     CredentialAccept,
     CredentialCreate,
+    EscrowCancel,
+    EscrowCreate,
+    EscrowFinish,
     LoanBrokerCoverDeposit,
+    LoanBrokerCoverWithdraw,
     LoanBrokerSet,
     LoanManage,
     LoanPay,
     LoanSet,
     Memo,
+    MPTokenAuthorize,
     MPTokenIssuanceCreate,
     MPTokenIssuanceCreateFlag,
     Payment,
@@ -259,6 +266,7 @@ class TxResult:
     raw: dict
     created_id: str | None = None       # CreatedNode index (vault/broker/loan)
     delivered: str | None = None        # delivered_amount value (cross-currency)
+    sequence: int | None = None         # tx Sequence (an escrow is referenced by it)
 
 
 def _result(response, created_type: str | None = None) -> TxResult:
@@ -278,6 +286,9 @@ def _result(response, created_type: str | None = None) -> TxResult:
         delivered = da.get("value")
     elif isinstance(da, str):
         delivered = da
+    sequence = result.get("Sequence")
+    if sequence is None:
+        sequence = (result.get("tx_json") or {}).get("Sequence")
     return TxResult(
         tx_hash=result.get("hash", ""),
         validated=bool(result.get("validated")),
@@ -285,6 +296,7 @@ def _result(response, created_type: str | None = None) -> TxResult:
         raw=result,
         created_id=created_id,
         delivered=delivered,
+        sequence=sequence,
     )
 
 
@@ -899,3 +911,227 @@ def accept_contract(buyer_seed: str, issuer_address: str, reference: str) -> TxR
 def contract_status(buyer_address: str, issuer_address: str, reference: str) -> dict:
     """Whether the buyer has ACCEPTED the on-chain contract for this invoice."""
     return has_credential(buyer_address, issuer_address, _contract_type(reference))
+
+
+# ==============================================================================
+# Tokenized tranches — Multi-Purpose Tokens (XLS-33).
+#
+# Used by the structured product (apps/fund): the SENIOR tranche is the XLS-65
+# vault share MPT (free); the JUNIOR (first-loss) tranche is its own MPT issued
+# here, whose underlying USD sits in the XLS-66 broker cover. MPT amounts are
+# integers (no trust line): we mint 1 junior token per 1 USD committed, so the
+# balance reads straight as dollars. (Distinct from mint_receivable_token, which
+# tokenizes an individual receivable — see the escrow section below for that.)
+# ==============================================================================
+
+
+def create_mpt_issuance(
+    issuer_seed: str,
+    *,
+    asset_scale: int = 0,
+    maximum_amount: str | None = "9999999999999999",
+    transfer_fee: int = 0,
+    metadata: str | None = None,
+    can_transfer: bool = True,
+    can_escrow: bool = True,
+    can_clawback: bool = True,
+) -> TxResult:
+    """Create an MPT *class* (e.g. the junior tranche share). Returns the
+    MPTokenIssuanceID in `created_id`. `metadata` is hex-encoded if given."""
+    issuer = Wallet.from_seed(issuer_seed)
+    flags = 0
+    if can_transfer:
+        flags |= MPTokenIssuanceCreateFlag.TF_MPT_CAN_TRANSFER
+    if can_escrow:
+        flags |= MPTokenIssuanceCreateFlag.TF_MPT_CAN_ESCROW
+    if can_clawback:
+        flags |= MPTokenIssuanceCreateFlag.TF_MPT_CAN_CLAWBACK
+    tx = MPTokenIssuanceCreate(
+        account=issuer.address,
+        asset_scale=asset_scale,
+        maximum_amount=maximum_amount,
+        transfer_fee=transfer_fee if can_transfer else 0,
+        mptoken_metadata=metadata,
+        flags=flags,
+    )
+    res = _submit(tx, issuer)
+    meta = res.raw.get("meta") if isinstance(res.raw.get("meta"), dict) else {}
+    if meta and meta.get("mpt_issuance_id"):
+        res.created_id = meta["mpt_issuance_id"]
+    return res
+
+
+def authorize_mpt(holder_seed: str, issuance_id: str) -> TxResult:
+    """Holder opts in to an MPT issuance (the MPT analogue of a trust line)."""
+    holder = Wallet.from_seed(holder_seed)
+    tx = MPTokenAuthorize(account=holder.address, mptoken_issuance_id=issuance_id)
+    return _submit(tx, holder)
+
+
+def send_mpt(sender_seed: str, destination: str, issuance_id: str, value: str | int) -> PaymentResult:
+    """Send/mint an MPT amount. The holder must have opted in (authorize_mpt) first."""
+    client = get_client()
+    sender = Wallet.from_seed(sender_seed)
+    payment = Payment(
+        account=sender.address,
+        destination=destination,
+        amount=MPTAmount(mpt_issuance_id=issuance_id, value=str(value)),
+    )
+    response = submit_and_wait(payment, client, sender)
+    result = response.result
+    meta = result.get("meta", {})
+    engine_result = meta.get("TransactionResult") if isinstance(meta, dict) else None
+    return PaymentResult(
+        tx_hash=result.get("hash", ""),
+        validated=bool(result.get("validated")),
+        engine_result=engine_result or result.get("engine_result", "unknown"),
+        raw=result,
+    )
+
+
+def mpt_balance(address: str, issuance_id: str) -> Decimal:
+    """Holder's balance of a specific MPT issuance (0 if not opted in)."""
+    resp = get_client().request(
+        AccountObjects(account=address, type=AccountObjectType.MPTOKEN, ledger_index="validated")
+    )
+    if "error" in resp.result:
+        return Decimal("0")
+    for obj in resp.result.get("account_objects", []):
+        if obj.get("MPTokenIssuanceID") == issuance_id:
+            return Decimal(str(obj.get("MPTAmount", "0")))
+    return Decimal("0")
+
+
+def mpt_issuance_info(issuer_address: str, issuance_id: str) -> dict | None:
+    """Issuance-level state: tokens outstanding (junior capital tokenized)."""
+    resp = get_client().request(
+        AccountObjects(account=issuer_address, type=AccountObjectType.MPT_ISSUANCE, ledger_index="validated")
+    )
+    if "error" in resp.result:
+        return None
+    for obj in resp.result.get("account_objects", []):
+        if obj.get("mpt_issuance_id") == issuance_id or obj.get("MPTokenIssuanceID") == issuance_id:
+            return {
+                "issuance_id": issuance_id,
+                "outstanding": str(obj.get("OutstandingAmount", "0")),
+                "maximum": str(obj.get("MaximumAmount", "0")),
+                "asset_scale": obj.get("AssetScale", 0),
+                "raw": obj,
+            }
+    return None
+
+
+def loan_broker_cover_withdraw(
+    owner_seed: str, broker_id: str, currency: str, issuer: str, value, destination: str | None = None
+) -> TxResult:
+    """Pull first-loss cover back out of the broker (the slice not pledged against
+    outstanding debt) — returns junior capital or moves an absorbed loss out."""
+    owner = Wallet.from_seed(owner_seed)
+    tx = LoanBrokerCoverWithdraw(
+        account=owner.address,
+        loan_broker_id=broker_id,
+        amount=_iou(currency, issuer, value),
+        destination=destination,
+    )
+    return _submit(tx, owner)
+
+
+# ==============================================================================
+# Tokenized receivables + fractional collateral — MPT shares in Escrow.
+#
+# Instead of handing the whole invoice to the lender, the originator tokenizes the
+# receivable into N shares and ESCROWS only a fraction as collateral — keeping the
+# rest as retained interest (skin in the game, expressed as shares). The escrow is
+# conditional: default → lender FINISHES (reveals the fulfillment) and claims the
+# shares; repay → after cancel_after the originator CANCELS and reclaims them.
+# PREIMAGE-SHA-256 condition is hand-rolled (no extra dependency).
+# ==============================================================================
+
+_RIPPLE_EPOCH = 946684800  # seconds between the Unix and Ripple epochs (2000-01-01)
+
+
+def make_condition() -> tuple[str, str]:
+    """Generate a PREIMAGE-SHA-256 (condition, fulfillment) pair. `condition` is
+    published on-ledger; `fulfillment` is the secret that unlocks it."""
+    preimage = os.urandom(32)
+    digest = hashlib.sha256(preimage).digest()
+    condition = (bytes([0xA0, 0x25, 0x80, 0x20]) + digest + bytes([0x81, 0x01, 0x20])).hex().upper()
+    fulfillment = (bytes([0xA0, 0x22, 0x80, 0x20]) + preimage).hex().upper()
+    return condition, fulfillment
+
+
+def ripple_time_from_now(seconds: int) -> int:
+    """A Ripple-epoch timestamp `seconds` into the future (for finish/cancel_after)."""
+    return int(time.time()) - _RIPPLE_EPOCH + seconds
+
+
+def create_invoice_token(
+    issuer_seed: str,
+    holder_address: str,
+    holder_seed: str,
+    total_shares: int,
+    metadata: str | None = None,
+) -> TxResult:
+    """Tokenize a receivable into `total_shares` shares (its own MPT) and mint all
+    of them to the holder (the originator/exporter). Returns the issuance id."""
+    res = create_mpt_issuance(
+        issuer_seed,
+        maximum_amount=str(total_shares),
+        metadata=metadata,
+        can_transfer=True,
+        can_escrow=True,
+        can_clawback=False,
+    )
+    issuance_id = res.created_id
+    if not issuance_id:
+        return res
+    authorize_mpt(holder_seed, issuance_id)
+    send_mpt(issuer_seed, holder_address, issuance_id, total_shares)
+    return res
+
+
+def escrow_mpt(
+    owner_seed: str,
+    destination_address: str,
+    issuance_id: str,
+    shares: int,
+    condition: str,
+    cancel_after_seconds: int = 3600,
+) -> TxResult:
+    """Lock `shares` of an MPT from the owner into a conditional escrow payable to
+    `destination`. The owner keeps every share not escrowed. `TxResult.sequence`
+    is the escrow reference. `cancel_after_seconds` must be comfortably ahead of
+    the ledger close time (under ~30s ⇒ tecNO_PERMISSION); 60s is the safe floor."""
+    owner = Wallet.from_seed(owner_seed)
+    tx = EscrowCreate(
+        account=owner.address,
+        amount=MPTAmount(mpt_issuance_id=issuance_id, value=str(shares)),
+        destination=destination_address,
+        condition=condition,
+        cancel_after=ripple_time_from_now(cancel_after_seconds),
+    )
+    return _submit(tx, owner)
+
+
+def finish_mpt_escrow(
+    submitter_seed: str, owner_address: str, offer_sequence: int, condition: str, fulfillment: str
+) -> TxResult:
+    """Reveal the fulfillment and release the escrowed shares to the destination
+    (the default / claim-the-collateral path)."""
+    submitter = Wallet.from_seed(submitter_seed)
+    tx = EscrowFinish(
+        account=submitter.address,
+        owner=owner_address,
+        offer_sequence=offer_sequence,
+        condition=condition,
+        fulfillment=fulfillment,
+    )
+    return _submit(tx, submitter)
+
+
+def cancel_mpt_escrow(submitter_seed: str, owner_address: str, offer_sequence: int) -> TxResult:
+    """Return the escrowed shares to the owner after `cancel_after` (the repay /
+    release path). Cancel ignores the condition."""
+    submitter = Wallet.from_seed(submitter_seed)
+    tx = EscrowCancel(account=submitter.address, owner=owner_address, offer_sequence=offer_sequence)
+    return _submit(tx, submitter)

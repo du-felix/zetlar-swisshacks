@@ -16,11 +16,14 @@ Creates the on-chain DeFi stack the product runs on:
 USD). After this, the UI's "Get paid today" funds the exporter on-chain.
 """
 import datetime
+import json
 from decimal import Decimal
 
 from django.conf import settings
 from django.core.management.base import BaseCommand
 
+from apps.fund import services as fund_services
+from apps.fund.models import EngineRun, JuniorLender, StructuredPool
 from apps.invoices import confirmation
 from apps.invoices.models import Invoice
 from apps.xrpl_gateway import services
@@ -51,10 +54,16 @@ class Command(BaseCommand):
 
         if options["reset"]:
             XrplWallet.objects.filter(label__in=DEMO_LABELS).delete()
+            # Tranche wallets the structured pool faucets are labelled junior:* / senior:*.
+            XrplWallet.objects.filter(label__startswith="junior:").delete()
+            XrplWallet.objects.filter(label__startswith="senior:").delete()
             Invoice.objects.filter(reference__in=DEMO_REFERENCES).delete()
+            EngineRun.objects.all().delete()
+            JuniorLender.objects.all().delete()
+            StructuredPool.objects.all().delete()
             LendingPool.objects.all().delete()
             Lender.objects.all().delete()
-            w(self.style.WARNING("Reset: cleared prior demo wallets, invoices, pool, lenders."))
+            w(self.style.WARNING("Reset: cleared prior demo wallets, invoices, pool, tranches, lenders."))
 
         if XrplWallet.objects.filter(label="broker").exists():
             w(self.style.WARNING("Already seeded (broker exists). Use --reset to redo."))
@@ -141,10 +150,34 @@ class Command(BaseCommand):
         w(f"  broker {lb.engine_result} id={broker_id}")
 
         # 8. Persist the protocol deployment.
-        LendingPool.objects.create(
+        pool = LendingPool.objects.create(
             vault_id=vault_id, loan_broker_id=broker_id, asset_currency=usd,
             issuer_address=issuer.address, broker_address=broker.address, mm_address=mm.address,
         )
+
+        # 8b. Structured product "Zetlar Yield" on top: tokenize the JUNIOR tranche
+        #     (XLS-33 MPT issued by the fund manager/broker) and capitalise it as
+        #     first-loss cover. Senior = the vault (400k); junior = 100k ⇒ 5× book.
+        w("Tokenizing the junior tranche (XLS-33 MPT) + capitalising it…")
+        jmeta = json.dumps({  # XLS-89d so explorers can discover it
+            "ticker": "ZYJ", "name": "Zetlar Yield Junior",
+            "desc": "First-loss equity tranche of the Zetlar export-receivables pool",
+            "icon": "https://zetlar.com/zyj.png", "asset_class": "rwa", "issuer_name": "Zetlar",
+        })
+        jiss = services.create_mpt_issuance(broker.seed, metadata=jmeta.encode("utf-8").hex().upper())
+        structured = StructuredPool.objects.create(
+            lending_pool=pool, name="Zetlar Yield",
+            junior_issuance_id=jiss.created_id or "", junior_issuer_address=broker.address,
+            target_leverage=Decimal("5"), senior_coupon_apr=Decimal("0.10"),
+            gross_spread_apr=Decimal("0.18"), mgmt_fee_apr=Decimal("0.02"),
+            advance_rate=Decimal("0.90"), base_default_prob=Decimal("0.01"),
+            recovery_rate=Decimal("0.20"), correlation=Decimal("0.05"),
+            cycle_days=60, avg_invoice_face=Decimal("10000"),
+        )
+        # Float GP co-invests in first loss alongside a risk-seeking on-chain LP.
+        fund_services.junior_deposit(structured, "Zetlar GP (sponsor)", Decimal("20000"))
+        fund_services.junior_deposit(structured, "Cobalt Frontier Capital", Decimal("80000"))
+        w(f"  junior tranche tokenized: 100,000 {usd} first-loss · JUNIOR MPT {jiss.created_id}")
 
         # 9. Demo invoices awaiting financing (Mexico → US export receivables).
         today = datetime.date.today()

@@ -1,3 +1,5 @@
+import os
+import re
 from decimal import Decimal
 
 from django.db import models
@@ -87,6 +89,30 @@ class Invoice(models.Model):
     # --- set when a financed invoice defaults (XLS-66 LoanManage) ---
     default_tx_hash = models.CharField(max_length=80, blank=True)
 
+    # --- Fractional share collateral (XLS-33 MPT in Escrow) ---
+    # The receivable is minted into `total_shares` shares; the exporter escrows
+    # `pledged_shares` to the pool as collateral and keeps `retained_shares` as its
+    # retained interest. The escrow is referenced by (escrow_owner, escrow_sequence)
+    # and unlocked by the fulfillment (kept server-side, never serialized).
+    class Collateral(models.TextChoices):
+        NONE = "none", "Not tokenized"
+        PLEDGED = "pledged", "Pledged (in escrow)"
+        RELEASED = "released", "Released to exporter (repaid)"
+        CLAIMED = "claimed", "Claimed by pool (defaulted)"
+
+    token_issuance_id = models.CharField(max_length=80, blank=True)   # per-invoice share MPT id
+    total_shares = models.IntegerField(default=0)
+    pledged_shares = models.IntegerField(default=0)      # escrowed to the pool as collateral
+    retained_shares = models.IntegerField(default=0)     # kept by the exporter (skin in the game)
+    escrow_owner_address = models.CharField(max_length=64, blank=True)
+    escrow_sequence = models.IntegerField(null=True, blank=True)
+    escrow_condition = models.CharField(max_length=80, blank=True)    # public PREIMAGE-SHA-256 condition
+    escrow_fulfillment = models.CharField(max_length=80, blank=True)  # secret — NOT exposed via the API
+    collateral_status = models.CharField(max_length=10, choices=Collateral.choices, default=Collateral.NONE)
+    tokenize_tx_hash = models.CharField(max_length=80, blank=True)
+    pledge_tx_hash = models.CharField(max_length=80, blank=True)
+    collateral_tx_hash = models.CharField(max_length=80, blank=True)  # finish (claim) or cancel (release)
+
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
     # Audit timestamps: when the advance was originated / when the invoice settled.
@@ -106,10 +132,30 @@ class Invoice(models.Model):
         return f"{self.reference} — {self.amount} {self.currency} ({self.status})"
 
 
+_UNSAFE_SEGMENT_CHARS = re.compile(r"[^A-Za-z0-9._-]")
+
+
+def _safe_segment(value: str, fallback: str) -> str:
+    """One storage-path segment that cannot escape its parent.
+
+    Takes the basename only (drops any directory parts), replaces separators,
+    control chars and anything exotic with `_`, and strips leading dots so a
+    segment can never become `.`/`..` or a hidden traversal token. Falls back to
+    a constant when nothing usable remains. The original value is kept verbatim
+    in the model field — only the on-disk key is sanitized.
+    """
+    raw = str(value or "").replace("\\", "/")
+    seg = os.path.basename(raw).strip()
+    seg = _UNSAFE_SEGMENT_CHARS.sub("_", seg).lstrip(".")
+    return seg or fallback
+
+
 def kyc_document_path(instance, filename: str) -> str:
     """Object key for an uploaded KYC document: kyc/<subject>/<doc_type>/<file>."""
-    safe = filename.replace("/", "_").replace("\\", "_")
-    return f"kyc/{instance.subject}/{instance.doc_type}/{safe}"
+    subject = _safe_segment(instance.subject, "unknown")
+    doc_type = _safe_segment(instance.doc_type, "document")
+    name = _safe_segment(filename, "file")
+    return f"kyc/{subject}/{doc_type}/{name}"
 
 
 class KycDocument(models.Model):

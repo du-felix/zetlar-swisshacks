@@ -88,3 +88,48 @@ class JuniorDepositCustodialTest(TestCase):
         self.assertEqual(jl.committed, Decimal("20000.00"))
         self.assertEqual(result["junior_tokens"], 20000)
         self.assertFalse(XrplWallet.objects.filter(label__startswith="junior:").exists())
+
+
+from rest_framework.test import APIClient
+
+
+class SeniorRedeemTest(TestCase):
+    def setUp(self):
+        self.client = APIClient()
+        self.pool = _pool()
+        XrplWallet.objects.create(label="issuer", address="rIssuer", seed="sIssuer")
+        XrplWallet.objects.create(label="custodian", address="rCustodian", seed="sCustodian")
+        self.lender = Lender.objects.create(name="JPMorgan", address="rCustodian", deposited=Decimal("100000.00"))
+
+    def test_redeem_withdraws_via_custodian_and_decrements(self):
+        with mock.patch.object(fsvc.xrpl, "vault_withdraw", return_value=_ok("WD1")) as wd, \
+             mock.patch.object(fsvc.xrpl, "send_iou", return_value=_ok()):
+            r = self.client.post("/api/fund/senior/redeem/",
+                                 {"lender_id": self.lender.id, "amount": "40000"}, format="json")
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertEqual(wd.call_args.args[0], "sCustodian")     # custodian withdraws
+        self.lender.refresh_from_db()
+        self.assertEqual(self.lender.deposited, Decimal("60000.00"))
+        self.assertEqual(r.json()["redeemed"], "40000.00")
+
+    def test_redeem_more_than_held_is_400(self):
+        r = self.client.post("/api/fund/senior/redeem/",
+                             {"lender_id": self.lender.id, "amount": "999999"}, format="json")
+        self.assertEqual(r.status_code, 400, r.content)
+
+    def test_redeem_unknown_lender_is_404(self):
+        r = self.client.post("/api/fund/senior/redeem/",
+                             {"lender_id": 99999, "amount": "10"}, format="json")
+        self.assertEqual(r.status_code, 404, r.content)
+
+    def test_redeem_non_positive_is_400(self):
+        r = self.client.post("/api/fund/senior/redeem/",
+                             {"lender_id": self.lender.id, "amount": "0"}, format="json")
+        self.assertEqual(r.status_code, 400, r.content)
+
+    def test_failed_withdraw_is_502(self):
+        bad = mock.Mock(validated=False, engine_result="tecNO_LINE", tx_hash="")
+        with mock.patch.object(fsvc.xrpl, "vault_withdraw", return_value=bad):
+            r = self.client.post("/api/fund/senior/redeem/",
+                                 {"lender_id": self.lender.id, "amount": "10000"}, format="json")
+        self.assertEqual(r.status_code, 502, r.content)

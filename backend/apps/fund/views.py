@@ -34,9 +34,12 @@ def _acct_url(addr: str) -> str:
 
 def _amount(request) -> Decimal:
     try:
-        return Decimal(str(request.data.get("amount"))).quantize(Decimal("0.01"))
+        amt = Decimal(str(request.data.get("amount"))).quantize(Decimal("0.01"))
     except (InvalidOperation, TypeError):
         raise ValueError("amount must be a number")
+    if amt <= 0:
+        raise ValueError("amount must be positive")
+    return amt
 
 
 def _stack(pool: StructuredPool) -> dict:
@@ -140,8 +143,34 @@ def senior_deposit(request):
     name = request.data.get("name") or "Senior LP"
     try:
         result = services.senior_deposit(pool, name, amount)
+    except services.FundError as exc:
+        return Response({"detail": str(exc)}, status=status.HTTP_502_BAD_GATEWAY)
     except Exception as exc:
         return Response({"detail": f"Senior deposit failed: {exc}"}, status=status.HTTP_503_SERVICE_UNAVAILABLE)
+    result["explorer_url"] = _tx_url(result.get("tx_hash", ""))
+    return Response({**result, "stack": _stack(pool)})
+
+
+@api_view(["POST"])
+def senior_redeem(request):
+    pool = StructuredPool.current()
+    if not pool:
+        return Response({"detail": "Not seeded."}, status=status.HTTP_503_SERVICE_UNAVAILABLE)
+    lender = Lender.objects.filter(id=request.data.get("lender_id")).first()
+    if not lender:
+        return Response({"detail": "Senior investor not found."}, status=status.HTTP_404_NOT_FOUND)
+    try:
+        amount = _amount(request)
+    except ValueError as exc:
+        return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+    try:
+        result = services.senior_redeem(pool, lender, amount)
+    except ValueError as exc:
+        return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+    except services.FundError as exc:
+        return Response({"detail": str(exc)}, status=status.HTTP_502_BAD_GATEWAY)
+    except Exception as exc:
+        return Response({"detail": f"Senior redeem failed: {exc}"}, status=status.HTTP_503_SERVICE_UNAVAILABLE)
     result["explorer_url"] = _tx_url(result.get("tx_hash", ""))
     return Response({**result, "stack": _stack(pool)})
 
@@ -158,6 +187,8 @@ def junior_deposit(request):
     name = request.data.get("name") or "Junior LP"
     try:
         result = services.junior_deposit(pool, name, amount)
+    except services.FundError as exc:
+        return Response({"detail": str(exc)}, status=status.HTTP_502_BAD_GATEWAY)
     except Exception as exc:
         return Response({"detail": f"Junior deposit failed: {exc}"}, status=status.HTTP_503_SERVICE_UNAVAILABLE)
     result["cover_explorer_url"] = _tx_url(result.get("cover_tx_hash", ""))

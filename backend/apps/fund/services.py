@@ -117,6 +117,32 @@ def junior_deposit(pool: StructuredPool, name: str, amount: Decimal) -> dict:
             "mint_tx_hash": mint_hash, "engine_result": cover.engine_result}
 
 
+def senior_redeem(pool: StructuredPool, lender: Lender, amount: Decimal) -> dict:
+    """
+    Redeem senior capital, custodial / fiat-only: the custodian withdraws from the
+    XLS-65 vault and returns the RLUSD to the issuer (RLUSD→fiat). The investor's
+    off-chain Lender row is decremented. Raises ValueError on a bad amount.
+    """
+    issuer = _wallet("issuer")
+    custodian = _wallet("custodian")
+    usd = _usd()
+    amt = Decimal(amount).quantize(_C)
+    if amt <= 0:
+        raise ValueError("amount must be positive")
+    if amt > lender.deposited:
+        raise ValueError("amount exceeds the investor's senior balance")
+
+    wd = xrpl.vault_withdraw(custodian.seed, pool.lending_pool.vault_id, usd, issuer.address, str(amt))
+    if not wd.validated or wd.engine_result != "tesSUCCESS":
+        raise FundError(f"Vault withdraw not settled: {wd.engine_result}")
+    xrpl.send_iou(custodian.seed, issuer.address, usd, issuer.address, str(amt))  # RLUSD→fiat (best-effort)
+
+    lender.deposited = (lender.deposited - amt).quantize(_C)
+    lender.save(update_fields=["deposited"])
+    return {"tranche": "senior", "lender_id": lender.id, "redeemed": str(amt),
+            "remaining": str(lender.deposited), "tx_hash": wd.tx_hash}
+
+
 def run_engine(pool: StructuredPool, onchain_advances: int = 2, advance_principal: Decimal | None = None,
                label: str = "") -> EngineRun:
     """

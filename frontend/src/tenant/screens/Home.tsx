@@ -5,6 +5,7 @@ import { getTenant } from "../../dashboard/data/mock";
 import { convertCurrency, createPayout, getBalance, getBankAccounts, getFxQuote, listInvoices, type BankAccount, type FxQuote } from "../../dashboard/data/api";
 import { useAsync } from "../../dashboard/data/useApi";
 import { usd } from "../../dashboard/lib/format";
+import { fmtNum } from "../../lib/format";
 import { useLang } from "../i18n";
 import { useTenantTasks, type TaskKind } from "../lib/tasks";
 import type { TenantRoute } from "../TenantApp";
@@ -61,7 +62,7 @@ export function Home({ tenantId, go }: { tenantId: string; go: (r: TenantRoute, 
                 </span>
                 {mxnAvail > 0 && (
                   <span className="flex items-center gap-1.5 border-l border-bank-line pl-4">
-                    <span className="tnum font-medium text-bank-ink">{usd(mxnAvail)}</span> {t.homex.inMxn}
+                    <span className="tnum font-medium text-bank-ink">{fmtNum(mxnAvail)}</span> {t.homex.inMxn}
                   </span>
                 )}
               </div>
@@ -221,7 +222,7 @@ function ConvertModal({
         {done ? (
           <div className="mt-6 grid place-items-center gap-2 py-4 text-center">
             <span className="grid size-14 place-items-center rounded-full bg-bank-mintbg text-bank-mint"><ArrowLeftRight className="size-7" /></span>
-            <div className="tnum font-serif text-[28px] font-medium text-bank-ink">{usd(Number(done.mxn))} <span className="text-[18px] text-bank-muted">MXN</span></div>
+            <div className="tnum font-serif text-[28px] font-medium text-bank-ink">{fmtNum(Number(done.mxn), 2)} <span className="text-[18px] text-bank-muted">MXN</span></div>
             <div className="text-[13px] text-bank-muted">{t.homex.convertRateLine.replace("{rate}", String(done.rate))}</div>
             <BankButton onClick={onClose} className="mt-2 w-full">{t.homex.done}</BankButton>
           </div>

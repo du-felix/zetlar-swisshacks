@@ -1,3 +1,4 @@
+from django.core.serializers.json import DjangoJSONEncoder
 from django.db import models
 
 
@@ -83,3 +84,26 @@ class OnChainPayment(models.Model):
 
     def __str__(self) -> str:
         return f"{self.amount} {self.currency} → {self.destination[:8]}… ({self.status})"
+
+
+class IdempotencyKey(models.Model):
+    """
+    Replay guard for money-moving POST endpoints. A client that retries a request
+    (timeout, double-click, proxy replay) sends the same `Idempotency-Key`; the
+    first call claims the (scope, key) row and stores its response, and every
+    later call with that key returns the stored response instead of submitting a
+    second on-chain payment. (scope, key) is unique so the claim is atomic.
+    """
+
+    scope = models.CharField(max_length=40)              # which endpoint (e.g. "payments")
+    key = models.CharField(max_length=128)               # client-supplied idempotency key
+    completed = models.BooleanField(default=False)        # response stored / request done
+    response_status = models.IntegerField(default=0)
+    response_json = models.JSONField(default=dict, blank=True, encoder=DjangoJSONEncoder)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        unique_together = ("scope", "key")
+
+    def __str__(self) -> str:
+        return f"{self.scope}:{self.key} ({'done' if self.completed else 'pending'})"

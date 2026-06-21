@@ -390,20 +390,40 @@ def convert_currency(
     spend_currency: str,
     spend_max,
     deliver_currency: str,
+    max_slippage: Decimal = Decimal("0.02"),
 ) -> TxResult:
     """
     Convert one issued currency to another through the AMM (a cross-currency
     payment to self). Spends up to `spend_max` of `spend_currency` and delivers as
     much `deliver_currency` as that buys. `TxResult.delivered` holds the amount
     actually received.
+
+    A `DeliverMin` floor is derived from the live AMM mid price minus
+    `max_slippage`, so a thin/imbalanced pool can never silently under-deliver:
+    the ledger rejects (tecPATH_PARTIAL) any fill below the floor instead of
+    handing back near-zero `deliver_currency` on a tesSUCCESS partial payment.
     """
     client = get_client()
     holder = Wallet.from_seed(holder_seed)
+
+    # Floor = expected output at the current mid, minus the slippage tolerance.
+    # amm_info(base=spend, quote=deliver) → mid_price is deliver per 1 spend.
+    deliver_min = None
+    pool = amm_info(issuer, spend_currency, deliver_currency)
+    mid = Decimal(str(pool.get("mid_price", "0"))) if pool else Decimal("0")
+    if mid > 0:
+        floor = (Decimal(str(spend_max)) * mid * (Decimal("1") - max_slippage)).quantize(
+            Decimal("0.000001")
+        )
+        if floor > 0:
+            deliver_min = _iou(deliver_currency, issuer, floor)
+
     tx = Payment(
         account=holder.address,
         destination=holder.address,
         amount=_iou(deliver_currency, issuer, "999999999999"),  # ceiling; partial pays the real amount
         send_max=_iou(spend_currency, issuer, spend_max),
+        deliver_min=deliver_min,  # slippage floor (None only if the pool can't be quoted)
         flags=PaymentFlag.TF_PARTIAL_PAYMENT,
     )
     return _result(submit_and_wait(tx, client, holder))

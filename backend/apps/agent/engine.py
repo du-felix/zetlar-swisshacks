@@ -17,9 +17,11 @@ rationale and, when it acts, the on-chain tx hashes. Nothing here is silent.
 """
 from __future__ import annotations
 
+from datetime import timedelta
 from decimal import Decimal
 
 from django.conf import settings
+from django.db.models import Q
 from django.utils import timezone
 
 from apps.invoices import financing
@@ -288,15 +290,42 @@ def settle_matured_invoice(invoice: Invoice, *, trigger: str) -> AgentDecision:
     )
 
 
+# A cycle held longer than this is presumed crashed and its lock is reclaimable.
+STALE_TICK = timedelta(minutes=10)
+
+
 def run_cycle(trigger: str = "loop") -> dict:
     """
-    One full agent pass over all DRAFT invoices. Returns a summary the API / CLI
-    surface. Safe to call repeatedly (idempotent: financed invoices leave DRAFT).
+    One full agent pass, guarded by a single-flight lock.
+
+    Two ticks must never run at once — the polling loop overlapping a manual
+    ``POST /agent/tick/`` would otherwise each start from a fresh
+    ``max_advance_per_cycle`` budget and collectively spend up to 2× the cap. The
+    lock is claimed with one atomic conditional UPDATE (reclaimable if stale), so
+    a concurrent tick is skipped rather than double-spending.
     """
     policy = AgentPolicy.load()
     if not policy.enabled:
         return {"enabled": False, "considered": 0, "funded": 0, "decisions": [],
                 "detail": "Agent is disabled (kill switch off)."}
+
+    now = timezone.now()
+    claimed = AgentPolicy.objects.filter(pk=policy.pk).filter(
+        Q(tick_running=False) | Q(tick_started_at__isnull=True) | Q(tick_started_at__lt=now - STALE_TICK)
+    ).update(tick_running=True, tick_started_at=now)
+    if not claimed:
+        return {"enabled": True, "considered": 0, "funded": 0, "settled": 0,
+                "decisions": [], "decision_ids": [],
+                "detail": "A cycle is already running — skipped to avoid double-spend."}
+    try:
+        return _run_cycle_inner(trigger=trigger)
+    finally:
+        AgentPolicy.objects.filter(pk=policy.pk).update(tick_running=False)
+
+
+def _run_cycle_inner(trigger: str = "loop") -> dict:
+    """One full agent pass over all DRAFT invoices. Caller (run_cycle) holds the lock."""
+    policy = AgentPolicy.load()
 
     pool = LendingPool.current()
     if not pool:

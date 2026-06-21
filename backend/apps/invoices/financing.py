@@ -26,6 +26,7 @@ from .confirmation import effective_advance_rate
 from .models import Invoice, InvoiceConfirmation
 
 BANK_FX_SPREAD = Decimal("0.03")  # typical all-in bank markup on USD→MXN
+ORIGINATION_FEE_RATE = Decimal("0.03")  # platform origination fee, % of face, skimmed from the advance
 
 
 class FinancingError(Exception):
@@ -237,6 +238,31 @@ def _record_credit_event(invoice: Invoice, event: str, amount: Decimal) -> dict:
 
 def finance_invoice(invoice: Invoice, *, financed_by: str = "manual") -> dict:
     """
+    Atomically claim the invoice, then originate the advance on-chain.
+
+    The claim (DRAFT → is_processing) is a single conditional UPDATE, so two
+    concurrent callers — e.g. the autonomous agent's tick overlapping a manual
+    click — can never both originate a loan against the same receivable. The
+    claim is released by the inner function's final save (status → FINANCED) or
+    by the finally on any failure, leaving the invoice retryable.
+    """
+    if not invoice.creditor_address:
+        raise FinancingError("Invoice has no creditor_address to pay.")
+    claimed = Invoice.objects.filter(
+        pk=invoice.pk, status=Invoice.Status.DRAFT, is_processing=False
+    ).update(is_processing=True)
+    if not claimed:
+        raise FinancingError(
+            f"Invoice is not awaiting financing or is already being processed (status: {invoice.status})."
+        )
+    try:
+        return _finance_invoice_inner(invoice, financed_by=financed_by)
+    finally:
+        Invoice.objects.filter(pk=invoice.pk, is_processing=True).update(is_processing=False)
+
+
+def _finance_invoice_inner(invoice: Invoice, *, financed_by: str = "manual") -> dict:
+    """
     Originate the advance on XRPL and return the full on-chain proof.
 
     1. Mint the receivable as an MPToken (XLS-33) — the tokenized paper.
@@ -244,12 +270,9 @@ def finance_invoice(invoice: Invoice, *, financed_by: str = "manual") -> dict:
        face value); principal is disbursed to the exporter in USD.
     3. If the exporter wants pesos, convert USD→MXN through the AMM atomically.
 
-    Mutates and saves the invoice to FINANCED on success.
+    Mutates and saves the invoice to FINANCED on success. Caller (finance_invoice)
+    holds the concurrency claim.
     """
-    if invoice.status != Invoice.Status.DRAFT:
-        raise FinancingError(f"Invoice is not awaiting financing (status: {invoice.status}).")
-    if not invoice.creditor_address:
-        raise FinancingError("Invoice has no creditor_address to pay.")
     _ensure_confirmed(invoice)
 
     pool = LendingPool.current()
@@ -266,7 +289,12 @@ def finance_invoice(invoice: Invoice, *, financed_by: str = "manual") -> dict:
 
     # The confirmation tier sets the effective rate: buyer+bank funds the full
     # underwritten rate, buyer-only funds less (see confirmation.effective_advance_rate).
+    # `principal` is the loan amount drawn from the vault (repaid principal+interest at
+    # settlement). The platform skims an origination fee off it; the exporter nets the
+    # rest now and the reserve (face − principal) when the buyer pays.
     principal = (invoice.amount * effective_advance_rate(invoice)).quantize(Decimal("0.01"))
+    fee = min(principal, (invoice.amount * ORIGINATION_FEE_RATE).quantize(Decimal("0.01")))
+    net_advance = (principal - fee).quantize(Decimal("0.01"))
 
     # 1. Tokenize the verified receivable (best-effort, never blocks financing).
     band = getattr(getattr(invoice, "risk", None), "band", None)
@@ -279,25 +307,32 @@ def finance_invoice(invoice: Invoice, *, financed_by: str = "manual") -> dict:
     if not loan.validated or loan.engine_result != "tesSUCCESS":
         raise FinancingError(f"Loan origination not validated: {loan.engine_result}")
 
-    # 3. Payout currency: USD direct, or MXN via on-chain FX.
+    # 3. Skim the origination fee from the advance → platform (broker) revenue, in
+    #    USD before any FX so the fee is charged on a stable base.
+    if fee > 0:
+        fee_tx = services.send_iou(exporter.seed, broker.address, usd, pool.issuer_address, fee)
+        if not fee_tx.validated or fee_tx.engine_result != "tesSUCCESS":
+            raise FinancingError(f"Origination fee transfer not validated: {fee_tx.engine_result}")
+
+    # 4. Payout currency: USD direct, or MXN via on-chain FX — on the NET advance.
     fx = None
     if invoice.payout_currency == Invoice.Currency.MXN:
-        conv = services.convert_currency(exporter.seed, pool.issuer_address, usd, principal, mxn)
+        conv = services.convert_currency(exporter.seed, pool.issuer_address, usd, net_advance, mxn)
         if not conv.validated or conv.engine_result != "tesSUCCESS" or not conv.delivered:
             raise FinancingError(f"FX conversion not validated: {conv.engine_result}")
         delivered = Decimal(conv.delivered)
         invoice.fx_tx_hash = conv.tx_hash
-        invoice.fx_rate = (delivered / principal).quantize(Decimal("0.000001"))
+        invoice.fx_rate = (delivered / net_advance).quantize(Decimal("0.000001"))
         invoice.payout_amount = delivered.quantize(Decimal("0.01"))
 
         amm = services.amm_info(pool.issuer_address, usd, mxn) or {}
         mid = Decimal(amm.get("mid_price", "0"))
         bank_rate = (mid * (Decimal("1") - BANK_FX_SPREAD)).quantize(Decimal("0.0001"))
-        bank_out = (principal * bank_rate).quantize(Decimal("0.01"))
+        bank_out = (net_advance * bank_rate).quantize(Decimal("0.01"))
         fx = {
             "from_currency": usd,
             "to_currency": mxn,
-            "usd_in": str(principal),
+            "usd_in": str(net_advance),
             "mxn_out": str(invoice.payout_amount),
             "effective_rate": str(invoice.fx_rate),
             "amm_mid_price": str(mid),
@@ -308,7 +343,7 @@ def finance_invoice(invoice: Invoice, *, financed_by: str = "manual") -> dict:
             "explorer_url": _tx_url(conv.tx_hash),
         }
     else:
-        invoice.payout_amount = principal
+        invoice.payout_amount = net_advance
 
     exporter_usd = services.iou_balance(exporter.address, usd, pool.issuer_address)
     exporter_mxn = services.iou_balance(exporter.address, mxn, pool.issuer_address)
@@ -332,6 +367,8 @@ def finance_invoice(invoice: Invoice, *, financed_by: str = "manual") -> dict:
 
     return {
         "principal_usd": str(principal),
+        "fee_usd": str(fee),
+        "net_advance_usd": str(net_advance),
         "payout_currency": invoice.payout_currency,
         "payout_amount": str(invoice.payout_amount),
         "on_chain_warnings": on_chain_warnings,
@@ -360,6 +397,29 @@ def finance_invoice(invoice: Invoice, *, financed_by: str = "manual") -> dict:
 
 
 def settle_invoice(invoice: Invoice) -> dict:
+    """
+    Atomically claim the invoice (FINANCED → is_processing), then settle it.
+
+    Same concurrency guard as finance_invoice: the agent's settlement pass and a
+    manual settle can't both repay the same loan. Released by the inner function's
+    final save (status → SETTLED) or by the finally on failure.
+    """
+    if not invoice.loan_id:
+        raise FinancingError("Invoice has no on-chain loan to repay.")
+    claimed = Invoice.objects.filter(
+        pk=invoice.pk, status=Invoice.Status.FINANCED, is_processing=False
+    ).update(is_processing=True)
+    if not claimed:
+        raise FinancingError(
+            f"Invoice is not awaiting settlement or is already being processed (status: {invoice.status})."
+        )
+    try:
+        return _settle_invoice_inner(invoice)
+    finally:
+        Invoice.objects.filter(pk=invoice.pk, is_processing=True).update(is_processing=False)
+
+
+def _settle_invoice_inner(invoice: Invoice) -> dict:
     """
     Maturity, modelled as a *true-sale* factoring settlement (non-recourse):
 

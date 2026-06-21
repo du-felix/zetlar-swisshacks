@@ -26,6 +26,7 @@ import {
   type UnderwriteResult,
 } from "../data/api";
 import { EXPLORER, usd } from "../lib/format";
+import { fmtMXN } from "../../lib/format";
 
 const STATUS_TONE: Record<string, "muted" | "mint" | "blue" | "coral" | "amber"> = {
   draft: "muted",
@@ -163,7 +164,7 @@ export function InvoiceDetail({
         <Stat label="Face value" value={usd(Number(inv.amount))} accent />
         <Stat label="Advance rate" value={Number(inv.advance_rate) > 0 ? `${(Number(inv.advance_rate) * 100).toFixed(0)}%` : "—"} />
         <Stat label="Advanced" value={inv.financed_amount ? usd(Number(inv.financed_amount)) : "—"} />
-        <Stat label="Payout" value={inv.payout_amount ? `${usd(Number(inv.payout_amount))} ${inv.payout_currency}` : `— ${inv.payout_currency}`} />
+        <Stat label="Payout" value={inv.payout_amount ? (inv.payout_currency === "MXN" ? fmtMXN(Number(inv.payout_amount)) : `${usd(Number(inv.payout_amount))} ${inv.payout_currency}`) : `— ${inv.payout_currency}`} />
       </div>
 
       {/* status banners */}

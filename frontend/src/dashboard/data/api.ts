@@ -4,6 +4,16 @@
 
 const BASE = import.meta.env.VITE_API_BASE_URL ?? "http://localhost:8000/api";
 
+// Shared platform secret for protected write endpoints (money-out / KYC /
+// connectors). Empty in dev/demo → header omitted and those endpoints stay open;
+// set VITE_API_KEY (matching the backend PLATFORM_API_KEY) in prod to authorize.
+const API_KEY = import.meta.env.VITE_API_KEY ?? "";
+
+/** Merge the platform API key into a header set when one is configured. */
+function withApiKey(headers: Record<string, string> = {}): Record<string, string> {
+  return API_KEY ? { ...headers, "X-API-Key": API_KEY } : headers;
+}
+
 export interface ApiInvoice {
   id: number;
   reference: string;
@@ -59,8 +69,11 @@ export interface ApiInvoice {
 
 async function req<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(`${BASE}${path}`, {
-    headers: { "Content-Type": "application/json" },
     ...init,
+    headers: withApiKey({
+      "Content-Type": "application/json",
+      ...(init?.headers as Record<string, string> | undefined),
+    }),
   });
   if (!res.ok) {
     let detail = `${res.status} ${res.statusText}`;
@@ -375,6 +388,8 @@ export interface CreditMemory {
 export interface FinanceResult {
   invoice: ApiInvoice;
   principal_usd: string;
+  fee_usd: string;
+  net_advance_usd: string;
   payout_currency: string;
   payout_amount: string;
   loan: {
@@ -784,6 +799,7 @@ export async function uploadKycDocument(
   const res = await fetch(`${BASE}/kyc/${encodeURIComponent(subject)}/documents/`, {
     method: "POST",
     body: fd,
+    headers: withApiKey(),
   });
   if (!res.ok) {
     let detail = `${res.status} ${res.statusText}`;

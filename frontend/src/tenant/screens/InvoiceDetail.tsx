@@ -299,8 +299,10 @@ export function InvoiceDetail({ tenantId, invoiceId, go }: Props) {
 
   // ---- success moment (just financed) ----
   if (done) {
-    const net = Number(done.principal_usd);
-    const holdback = Math.max(0, Number(done.invoice.amount) - net);
+    // Net cash that lands now (advance − origination fee); reserve is face − the
+    // gross loan principal, released when the buyer pays — matches the offer card.
+    const net = Number(done.net_advance_usd ?? done.principal_usd);
+    const holdback = Math.max(0, Number(done.invoice.amount) - Number(done.principal_usd));
     return (
       <div className="mx-auto max-w-lg space-y-4 py-2">
         {back}

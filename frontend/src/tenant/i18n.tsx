@@ -82,6 +82,14 @@ const en = {
     stepBankConnecting: "Connecting to your bank…", stepBankVerifying: "Verifying the account (micro-deposit)…", stepSatAuthorizing: "Authorizing with the SAT…", stepSatImporting: "Importing your CFDIs…", stepProviderConnecting: "Connecting {provider}…", stepSyncing: "Syncing invoices…",
     modalTitle: "Connect · {name}", openingBelvo: "Opening Belvo…", labelBank: "Bank", labelClabe: "CLABE (18 digits)", labelRfc: "RFC", labelCiec: "CIEC password", ciecNotice: "Your credentials go straight to the SAT via Belvo — we don't store them.", labelProvider: "Provider",
   },
+  wallet: {
+    title: "Your XRPL wallet", subtitle: "Connect your own wallet to prove you control the payout address — non-custodial, no keys shared.",
+    connect: "Connect wallet", blurb: "Receive advances to an address only you control.",
+    scanTitle: "Scan with Xaman", scanSub: "Open the Xaman app and scan, or tap the link on your phone.", openApp: "Open in Xaman",
+    waiting: "Waiting for approval…", demoNote: "Demo mode · resolves to your seeded address (goes live once Xaman keys are set).",
+    connected: "Wallet connected", proven: "Address proof verified in your wallet — no seed ever left your device.",
+    balance: "Balance", viewExplorer: "View on explorer", disconnect: "Disconnect", retry: "Try again", cancelled: "Sign-in cancelled. Try again.",
+  },
   payx: {
     earlyPayment: "Early payment", financingFee: "Financing fee", bankTransfer: "Transfer to your bank", conversion: "Conversion USD → MXN · {mxn} MXN",
     csvDate: "Date", csvDescription: "Description", csvCounterparty: "Counterparty", csvAmount: "Amount", csvStatus: "Status", balance: "Balance {amount}",
@@ -185,6 +193,14 @@ const es: typeof en = {
     badgeReady: "Listo", badgePending: "Pendiente", statusConnected: "Conectado", statusAvailable: "Disponible", btnDisconnect: "Desconectar", btnConnect: "Conectar", btnSync: "Sincronizar", importedCount: "{count} facturas importadas", importReady: "Listo para importar tus CFDIs",
     stepBankConnecting: "Conectando con tu banco…", stepBankVerifying: "Verificando la cuenta (micro-depósito)…", stepSatAuthorizing: "Autorizando con el SAT…", stepSatImporting: "Importando tus CFDIs…", stepProviderConnecting: "Conectando {provider}…", stepSyncing: "Sincronizando facturas…",
     modalTitle: "Conectar · {name}", openingBelvo: "Abriendo Belvo…", labelBank: "Banco", labelClabe: "CLABE (18 dígitos)", labelRfc: "RFC", labelCiec: "Contraseña CIEC", ciecNotice: "Tus credenciales van directo al SAT vía Belvo — no las guardamos.", labelProvider: "Proveedor",
+  },
+  wallet: {
+    title: "Tu wallet XRPL", subtitle: "Conecta tu propia wallet para comprobar que controlas la dirección de cobro — sin custodia, sin compartir llaves.",
+    connect: "Conectar wallet", blurb: "Recibe los anticipos en una dirección que solo tú controlas.",
+    scanTitle: "Escanea con Xaman", scanSub: "Abre la app de Xaman y escanea, o toca el enlace en tu móvil.", openApp: "Abrir en Xaman",
+    waiting: "Esperando aprobación…", demoNote: "Modo demo · se resuelve con tu dirección sembrada (en vivo al configurar las llaves de Xaman).",
+    connected: "Wallet conectada", proven: "Prueba de dirección verificada en tu wallet — ninguna llave salió de tu dispositivo.",
+    balance: "Saldo", viewExplorer: "Ver en el explorador", disconnect: "Desconectar", retry: "Reintentar", cancelled: "Inicio de sesión cancelado. Inténtalo de nuevo.",
   },
   payx: {
     earlyPayment: "Pago anticipado", financingFee: "Comisión de financiamiento", bankTransfer: "Transferencia a tu banco", conversion: "Conversión USD → MXN · {mxn} MXN",

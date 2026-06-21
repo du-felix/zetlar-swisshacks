@@ -20,7 +20,7 @@ from rest_framework.response import Response
 
 from apps.invoices.models import Invoice
 
-from . import services
+from . import services, xaman
 from .models import Lender, LendingPool, OnChainPayment, XrplWallet
 from .serializers import OnChainPaymentSerializer, XrplWalletSerializer
 
@@ -116,6 +116,74 @@ def send_payment(request):
         raw_result=result.raw,
     )
     return Response(OnChainPaymentSerializer(payment).data, status=status.HTTP_201_CREATED)
+
+
+# --- Wallet sign-in: non-custodial address proof via Xaman (XUMM) ---------------
+
+
+def _demo_exporter_address() -> str:
+    """Best-effort exporter address for stub-mode sign-in (no creds configured)."""
+    w = XrplWallet.objects.filter(label__icontains="exporter").first()
+    if w:
+        return w.address
+    inv = (
+        Invoice.objects.exclude(creditor_address="")
+        .order_by("-id")
+        .values_list("creditor_address", flat=True)
+        .first()
+    )
+    if inv:
+        return inv
+    w = XrplWallet.objects.exclude(label__in=["issuer", "broker", "buyer"]).first()
+    return w.address if w else ""
+
+
+@api_view(["POST"])
+def wallet_connect(_request):
+    """
+    Begin a Xaman (XUMM) wallet sign-in. The exporter scans the returned QR /
+    taps the deeplink and approves in their own wallet — this PROVES they control
+    the address, without ever sharing a seed and without signing any value
+    transaction. Poll `wallet_connect_status` with the returned uuid.
+
+    Live once XAMAN_API_KEY/XAMAN_API_SECRET are set; otherwise runs in stub mode
+    and resolves to the seeded exporter address so the demo works offline.
+    """
+    try:
+        data = xaman.create_signin_request(stub_account=_demo_exporter_address())
+    except xaman.XamanError as exc:
+        return Response(
+            {"detail": f"Xaman sign-in could not be opened: {exc}"},
+            status=status.HTTP_502_BAD_GATEWAY,
+        )
+    return Response(data, status=status.HTTP_201_CREATED)
+
+
+@api_view(["GET"])
+def wallet_connect_status(_request, payload_uuid: str):
+    """
+    Poll a Xaman sign-in. Once signed, returns the proven XRPL `account` plus its
+    live balance + explorer link (read-only) so the UI can show the connection.
+    """
+    try:
+        data = xaman.get_signin_status(payload_uuid)
+    except xaman.XamanError as exc:
+        return Response(
+            {"detail": f"Xaman status check failed: {exc}"},
+            status=status.HTTP_502_BAD_GATEWAY,
+        )
+
+    account = data.get("account")
+    data["funded"] = False
+    data["balance_xrp"] = None
+    data["explorer_url"] = None
+    if account:
+        info = services.account_info(account)
+        if info is not None:
+            data["funded"] = True
+            data["balance_xrp"] = str(services.xrp_balance(account))
+        data["explorer_url"] = f"{settings.XRPL_EXPLORER_ACCOUNT_BASE}{account}"
+    return Response(data)
 
 
 # --- DeFi: liquidity pool + FX (read live from the ledger) ----------------------

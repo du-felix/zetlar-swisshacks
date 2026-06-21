@@ -213,6 +213,31 @@ export function importBelvoInvoices(
   });
 }
 
+// --- wallet sign-in: non-custodial address proof via Xaman (XUMM) ------------
+export interface WalletConnectStart {
+  uuid: string;
+  qr_png: string | null; // live: PNG url to render; stub: null
+  deeplink: string | null;
+  live: boolean;
+}
+export interface WalletConnectStatus {
+  resolved: boolean;
+  signed: boolean;
+  cancelled?: boolean;
+  expired?: boolean;
+  account: string | null; // the proven XRPL address once signed
+  live: boolean;
+  funded: boolean;
+  balance_xrp: string | null;
+  explorer_url: string | null;
+}
+export function startWalletConnect(): Promise<WalletConnectStart> {
+  return req<WalletConnectStart>("/xrpl/wallet/connect/", { method: "POST", body: "{}" });
+}
+export function getWalletConnectStatus(uuid: string): Promise<WalletConnectStatus> {
+  return req<WalletConnectStatus>(`/xrpl/wallet/connect/${encodeURIComponent(uuid)}/`);
+}
+
 // --- banking core: balance + payouts to bank (CLABE) -------------------------
 export interface Balance {
   available: string;

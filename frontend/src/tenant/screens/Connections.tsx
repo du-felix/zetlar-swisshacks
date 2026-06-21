@@ -4,6 +4,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { BankButton, BankCard, Modal, SectionLabel } from "../components/bank";
+import { WalletConnect } from "../components/WalletConnect";
 import { useLang } from "../i18n";
 import { getTenant } from "../../dashboard/data/mock";
 import {
@@ -81,6 +82,8 @@ export function Connections({ tenantId }: { tenantId: string }) {
         <ShieldCheck className="size-3.5 text-bank-mint" />
         {belvoLive ? t.cnx.shieldLive : t.cnx.shieldDemo}
       </p>
+
+      <WalletConnect />
 
       {active && (
         <ConnectModal

@@ -79,6 +79,10 @@ BELVO_SECRET_ID = os.environ.get("BELVO_SECRET_ID", "")
 BELVO_SECRET_PASSWORD = os.environ.get("BELVO_SECRET_PASSWORD", "")
 BELVO_ENV = os.environ.get("BELVO_ENV", "sandbox")
 BELVO_LINK_ID = os.environ.get("BELVO_LINK_ID", "")  # exporter's consented link (demo: single)
+# Xaman (XUMM) wallet sign-in — blank → stub mode (demo resolves to a seeded address).
+# Address-proof only (TransactionType: SignIn); we never ask Xaman to sign value txns.
+XAMAN_API_KEY = os.environ.get("XAMAN_API_KEY", "")
+XAMAN_API_SECRET = os.environ.get("XAMAN_API_SECRET", "")
 
 MIDDLEWARE = [
     "corsheaders.middleware.CorsMiddleware",

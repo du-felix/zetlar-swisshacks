@@ -1,26 +1,15 @@
 ---
-// Wordmark "zetlar" (lowercase) + lightning bolt in a mint circle.
+// Zetlar brand — the full "{ zetlar }" name, no icon tile (single mark).
 interface Props {
-  variant?: 'light' | 'dark'; // text colour: dark = navy text (light bg), light = white text (dark bg)
+  variant?: 'light' | 'dark'; // text colour: light = white (dark bg), dark = ink (light bg)
   class?: string;
 }
 const { variant = 'dark', class: cls = '' } = Astro.props;
 const textColor = variant === 'light' ? 'text-white' : 'text-ink';
 ---
 
-<span class={`inline-flex items-center gap-2.5 ${cls}`} aria-label="Zetlar">
-  <span
-    class="grid h-8 w-8 place-items-center rounded-full bg-mint shadow-[0_4px_12px_-4px_rgba(11,195,154,0.6)]"
-    aria-hidden="true"
-  >
-    <svg width="15" height="15" viewBox="0 0 24 24" fill="none">
-      <path
-        d="M13.5 2 5 13.2h5.2L9.4 22 19 9.6h-5.3L15.4 2z"
-        fill="#0A1A2F"
-        stroke="#0A1A2F"
-        stroke-width="0.5"
-        stroke-linejoin="round"></path>
-    </svg>
+<span class={`inline-flex items-baseline ${cls}`} aria-label="Zetlar">
+  <span class={`flex items-baseline gap-1 text-[1.6rem] font-bold lowercase tracking-tight ${textColor}`}>
+    <span class="text-mint">{'{'}</span>zetlar<span class="text-mint">{'}'}</span>
   </span>
-  <span class={`text-[1.35rem] font-semibold tracking-tight ${textColor}`}>zetlar</span>
 </span>

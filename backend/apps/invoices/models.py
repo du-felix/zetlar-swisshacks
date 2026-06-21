@@ -1,3 +1,5 @@
+import os
+import re
 from decimal import Decimal
 
 from django.db import models
@@ -130,10 +132,30 @@ class Invoice(models.Model):
         return f"{self.reference} — {self.amount} {self.currency} ({self.status})"
 
 
+_UNSAFE_SEGMENT_CHARS = re.compile(r"[^A-Za-z0-9._-]")
+
+
+def _safe_segment(value: str, fallback: str) -> str:
+    """One storage-path segment that cannot escape its parent.
+
+    Takes the basename only (drops any directory parts), replaces separators,
+    control chars and anything exotic with `_`, and strips leading dots so a
+    segment can never become `.`/`..` or a hidden traversal token. Falls back to
+    a constant when nothing usable remains. The original value is kept verbatim
+    in the model field — only the on-disk key is sanitized.
+    """
+    raw = str(value or "").replace("\\", "/")
+    seg = os.path.basename(raw).strip()
+    seg = _UNSAFE_SEGMENT_CHARS.sub("_", seg).lstrip(".")
+    return seg or fallback
+
+
 def kyc_document_path(instance, filename: str) -> str:
     """Object key for an uploaded KYC document: kyc/<subject>/<doc_type>/<file>."""
-    safe = filename.replace("/", "_").replace("\\", "_")
-    return f"kyc/{instance.subject}/{instance.doc_type}/{safe}"
+    subject = _safe_segment(instance.subject, "unknown")
+    doc_type = _safe_segment(instance.doc_type, "document")
+    name = _safe_segment(filename, "file")
+    return f"kyc/{subject}/{doc_type}/{name}"
 
 
 class KycDocument(models.Model):
@@ -228,3 +250,92 @@ class InvoiceConfirmation(models.Model):
 
     def __str__(self) -> str:
         return f"Confirmation({self.invoice.reference}: {self.status})"
+
+
+class Payout(models.Model):
+    """
+    A withdrawal of the exporter's available balance to their own bank account
+    (CLABE, over SPEI). Demo settles instantly ("paid"); a real rail would track
+    submitted → paid. Reduces the available balance.
+    """
+
+    creditor_name = models.CharField(max_length=200, db_index=True)
+    amount = models.DecimalField(max_digits=20, decimal_places=2)
+    currency = models.CharField(max_length=8, default="USD")
+    clabe = models.CharField(max_length=24, blank=True)
+    institution = models.CharField(max_length=120, blank=True)
+    status = models.CharField(max_length=20, default="paid")   # demo: instant SPEI
+    spei_ref = models.CharField(max_length=40, blank=True)
+    value_date = models.DateField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def as_dict(self) -> dict:
+        return {
+            "id": self.id,
+            "amount": str(self.amount),
+            "currency": self.currency,
+            "clabe": self.clabe,
+            "institution": self.institution,
+            "status": self.status,
+            "spei_ref": self.spei_ref,
+            "value_date": self.value_date.isoformat() if self.value_date else None,
+            "created_at": self.created_at.isoformat(),
+        }
+
+
+class ConfirmationEmail(models.Model):
+    """
+    Outbox record of a (mock) signing e-mail sent to a confirmation party. The
+    e-mail itself is delivered via Django's console backend; this row is the
+    audit trail the operator dashboard / admin reads back.
+    """
+
+    class Role(models.TextChoices):
+        BUYER = "buyer", "Buyer"
+        BANK = "bank", "Bank"
+
+    confirmation = models.ForeignKey(
+        InvoiceConfirmation, on_delete=models.CASCADE, related_name="emails"
+    )
+    role = models.CharField(max_length=10, choices=Role.choices)
+    to_name = models.CharField(max_length=200)
+    to_email = models.EmailField()
+    subject = models.CharField(max_length=255)
+    body = models.TextField()
+    link = models.URLField(max_length=300)
+    sent_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-sent_at"]
+
+    def __str__(self) -> str:
+        return f"Email({self.role} → {self.to_email})"
+
+
+class Conversion(models.Model):
+    """
+    A USD→MXN conversion of the exporter's available balance through the on-chain
+    AMM (XLS-30). Moves balance from USD-available into MXN-available at the AMM
+    rate (near-mid), beating a bank's ~3% spread.
+    """
+
+    creditor_name = models.CharField(max_length=200, db_index=True)
+    usd_amount = models.DecimalField(max_digits=20, decimal_places=2)
+    mxn_amount = models.DecimalField(max_digits=20, decimal_places=2)
+    rate = models.DecimalField(max_digits=12, decimal_places=4)   # MXN per USD applied
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def as_dict(self) -> dict:
+        return {
+            "id": self.id,
+            "usd_amount": str(self.usd_amount),
+            "mxn_amount": str(self.mxn_amount),
+            "rate": str(self.rate),
+            "created_at": self.created_at.isoformat(),
+        }

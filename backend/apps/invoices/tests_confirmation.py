@@ -200,6 +200,62 @@ class EndpointTest(TestCase):
         self.assertIn("/confirm/", body["bank_link"])
         self.assertEqual(body["confirmation"]["status"], "pending")
 
+    def test_opening_emails_buyer_and_bank(self):
+        from django.core import mail
+
+        from .models import ConfirmationEmail
+
+        r = self.client.post(f"/api/invoices/{self.inv.id}/confirmation/")
+        body = r.json()
+        # Receipts returned to the seller name each party — but not their tokens/links.
+        roles = sorted(e["role"] for e in body["emails"])
+        self.assertEqual(roles, ["bank", "buyer"])
+        for e in body["emails"]:
+            self.assertNotIn("token", json.dumps(e).lower())
+        # Two messages "sent" (console backend) and two rows persisted to the outbox.
+        self.assertEqual(len(mail.outbox), 2)
+        conf = self.inv.confirmation
+        emails = ConfirmationEmail.objects.filter(confirmation=conf)
+        self.assertEqual(emails.count(), 2)
+        # The buyer's link reaches the buyer's inbox, the bank's link the bank's.
+        buyer = emails.get(role=ConfirmationEmail.Role.BUYER)
+        self.assertIn(conf.buyer_token, buyer.link)
+        bank = emails.get(role=ConfirmationEmail.Role.BANK)
+        self.assertIn(conf.bank_token, bank.link)
+        self.assertNotIn(conf.bank_token, buyer.link)
+
+    def test_operator_outbox_lists_sent_emails_with_links(self):
+        self.client.post(f"/api/invoices/{self.inv.id}/confirmation/")
+        r = self.client.get("/api/invoices/confirmation-outbox/")
+        self.assertEqual(r.status_code, 200, r.content)
+        emails = r.json()["emails"]
+        self.assertEqual(len(emails), 2)
+        conf = self.inv.confirmation
+        by_role = {e["role"]: e for e in emails}
+        # Operator (super-admin) sees the actual signing links — the codes.
+        self.assertIn(conf.buyer_token, by_role["buyer"]["link"])
+        self.assertIn(conf.bank_token, by_role["bank"]["link"])
+        # And the surrounding context to act on it.
+        self.assertEqual(by_role["buyer"]["invoice_reference"], self.inv.reference)
+        self.assertFalse(by_role["buyer"]["signed"])
+
+    def test_outbox_surfaces_signer_name_and_signed_at(self):
+        self.client.post(f"/api/invoices/{self.inv.id}/confirmation/")
+        conf = self.inv.confirmation
+        self.client.post(
+            f"/api/confirm/{conf.buyer_token}/sign/",
+            {"signer_name": "Jane Buyer", "decision": "sign"}, format="json",
+        )
+        by_role = {e["role"]: e for e in self.client.get("/api/invoices/confirmation-outbox/").json()["emails"]}
+        # The signed party shows who signed and when.
+        self.assertTrue(by_role["buyer"]["signed"])
+        self.assertEqual(by_role["buyer"]["signer_name"], "Jane Buyer")
+        self.assertIsNotNone(by_role["buyer"]["signed_at"])
+        # The party that hasn't signed exposes the fields as empty/null, not missing.
+        self.assertFalse(by_role["bank"]["signed"])
+        self.assertEqual(by_role["bank"]["signer_name"], "")
+        self.assertIsNone(by_role["bank"]["signed_at"])
+
     def test_counterparty_get_is_fiat_only(self):
         self.client.post(f"/api/invoices/{self.inv.id}/confirmation/")
         conf = self.inv.confirmation

@@ -156,6 +156,151 @@ export function deleteInvoice(id: number): Promise<void> {
   return req<void>(`/invoices/${id}/`, { method: "DELETE" });
 }
 
+// --- connections (Belvo bank/SAT + accounting) -------------------------------
+export interface ConnectionCard {
+  connector_key: string;
+  provider: string;
+  category: "bank" | "sat" | "accounting";
+  name: string;
+  blurb: string;
+  unlocks: string;
+  status: "disconnected" | "connected" | "error";
+  label: string;
+  metadata: Record<string, unknown>;
+}
+export interface ConnectionsResp {
+  tenant: string;
+  belvo_live: boolean;
+  connections: ConnectionCard[];
+}
+export interface BankAccount {
+  id: string;
+  institution: string;
+  name: string;
+  category: string;
+  currency: string;
+  clabe: string;
+  identifier_kind: string;
+  balance_current: string;
+}
+
+export function getConnections(tenant: string): Promise<ConnectionsResp> {
+  return req<ConnectionsResp>(`/integrations/connections/?tenant=${encodeURIComponent(tenant)}`);
+}
+export function connectConnection(
+  tenant: string,
+  connectorKey: string,
+  opts?: { link_id?: string; label?: string; metadata?: Record<string, unknown> },
+): Promise<ConnectionCard> {
+  return req<ConnectionCard>("/integrations/connections/connect/", {
+    method: "POST",
+    body: JSON.stringify({ tenant, connector_key: connectorKey, ...opts }),
+  });
+}
+export function disconnectConnection(tenant: string, connectorKey: string): Promise<void> {
+  return req<void>("/integrations/connections/disconnect/", {
+    method: "POST",
+    body: JSON.stringify({ tenant, connector_key: connectorKey }),
+  });
+}
+export function getBelvoWidgetToken(category: string): Promise<{ mode: string; access: string; detail?: string }> {
+  return req("/integrations/belvo/widget-token/", {
+    method: "POST",
+    body: JSON.stringify({ category }),
+  });
+}
+export function getBankAccounts(tenant: string): Promise<{ accounts: BankAccount[]; live: boolean }> {
+  return req(`/integrations/belvo/accounts/?tenant=${encodeURIComponent(tenant)}`);
+}
+export function importBelvoInvoices(
+  tenant: string,
+  creditorName: string,
+  connectorKey: string,
+): Promise<{ imported: number; skipped: number; total: number }> {
+  return req("/integrations/belvo/import/", {
+    method: "POST",
+    body: JSON.stringify({ tenant, creditor_name: creditorName, connector_key: connectorKey }),
+  });
+}
+
+// --- wallet sign-in: non-custodial address proof via Xaman (XUMM) ------------
+export interface WalletConnectStart {
+  uuid: string;
+  qr_png: string | null; // live: PNG url to render; stub: null
+  deeplink: string | null;
+  live: boolean;
+}
+export interface WalletConnectStatus {
+  resolved: boolean;
+  signed: boolean;
+  cancelled?: boolean;
+  expired?: boolean;
+  account: string | null; // the proven XRPL address once signed
+  live: boolean;
+  funded: boolean;
+  balance_xrp: string | null;
+  explorer_url: string | null;
+}
+export function startWalletConnect(): Promise<WalletConnectStart> {
+  return req<WalletConnectStart>("/xrpl/wallet/connect/", { method: "POST", body: "{}" });
+}
+export function getWalletConnectStatus(uuid: string): Promise<WalletConnectStatus> {
+  return req<WalletConnectStatus>(`/xrpl/wallet/connect/${encodeURIComponent(uuid)}/`);
+}
+
+// --- banking core: balance + payouts to bank (CLABE) -------------------------
+export interface Balance {
+  available: string;
+  in_transit: string;
+  received: string;
+  paid_out: string;
+  mxn_available: string;
+  currency: string;
+}
+export interface FxQuote {
+  pair: string; mid_price: string; our_rate: string; our_fee_pct: string;
+  bank_rate: string; bank_spread_pct: string; usd_in: string;
+  our_mxn_out: string; bank_mxn_out: string; you_keep_extra_mxn: string;
+}
+export interface Conversion {
+  id: number; usd_amount: string; mxn_amount: string; rate: string; created_at: string;
+}
+export function getFxQuote(usd: number): Promise<FxQuote> {
+  return req<FxQuote>(`/xrpl/fx/?usd=${usd}`);
+}
+export function getConversions(creditor: string): Promise<{ conversions: Conversion[] }> {
+  return req(`/conversions/?creditor=${encodeURIComponent(creditor)}`);
+}
+export function convertCurrency(creditor: string, usd: string): Promise<{ conversion: Conversion; balance: Balance }> {
+  return req("/conversions/", { method: "POST", body: JSON.stringify({ creditor_name: creditor, usd }) });
+}
+export interface Payout {
+  id: number;
+  amount: string;
+  currency: string;
+  clabe: string;
+  institution: string;
+  status: string;
+  spei_ref: string;
+  value_date: string | null;
+  created_at: string;
+}
+export function getBalance(creditor: string): Promise<Balance> {
+  return req<Balance>(`/balance/?creditor=${encodeURIComponent(creditor)}`);
+}
+export function getPayouts(creditor: string): Promise<{ payouts: Payout[] }> {
+  return req(`/payouts/?creditor=${encodeURIComponent(creditor)}`);
+}
+export function createPayout(input: {
+  creditor_name: string;
+  amount: string;
+  clabe?: string;
+  institution?: string;
+  currency?: string;
+}): Promise<{ payout: Payout; balance: Balance }> {
+  return req("/payouts/", { method: "POST", body: JSON.stringify(input) });
+}
+
 /** Run the real underwriting pipeline (verify → buyer-anchored assess). */
 export interface SatSignal { estado?: string | null; efos_flagged?: boolean; es_cancelable?: string | null; estatus_cancelacion?: string | null; source?: string; error?: string | null }
 export interface RugSignal { pledged?: boolean; holder?: string | null; garantia_folio?: string | null; source?: string }
@@ -489,15 +634,56 @@ export interface ConfirmDocument {
   };
 }
 
+export interface EmailReceipt {
+  role: "buyer" | "bank";
+  to_name: string;
+  to_email: string;
+  subject: string;
+}
+
 export function openConfirmation(invoiceId: number, mode?: ConfirmationMode) {
-  return req<{ confirmation: ConfirmationStatus; buyer_link: string; bank_link: string }>(
-    `/invoices/${invoiceId}/confirmation/`,
-    { method: "POST", body: JSON.stringify(mode ? { mode } : {}) },
-  );
+  return req<{
+    confirmation: ConfirmationStatus;
+    buyer_link: string;
+    bank_link: string;
+    emails: EmailReceipt[];
+  }>(`/invoices/${invoiceId}/confirmation/`, {
+    method: "POST",
+    body: JSON.stringify(mode ? { mode } : {}),
+  });
+}
+
+// Operator-only outbox: every signing e-mail sent to a counterparty, WITH the
+// signing link. The super-admin holds all the codes here.
+export interface OutboxEmail {
+  id: number;
+  role: "buyer" | "bank";
+  to_name: string;
+  to_email: string;
+  subject: string;
+  link: string;
+  sent_at: string;
+  invoice_reference: string;
+  buyer_name: string;
+  seller_name: string;
+  amount: string;
+  currency: string;
+  confirmation_status: ConfirmationStatus["status"];
+  signed: boolean;
+  signed_at: string | null;
+  signer_name: string;
+}
+
+export function listConfirmationOutbox() {
+  return req<{ emails: OutboxEmail[] }>(`/invoices/confirmation-outbox/`);
 }
 
 export function getConfirmation(invoiceId: number) {
-  return req<{ confirmation: ConfirmationStatus }>(`/invoices/${invoiceId}/confirmation/`);
+  // no-store: this is polled for live signing status — never serve a cached copy.
+  return req<{ confirmation: ConfirmationStatus }>(
+    `/invoices/${invoiceId}/confirmation/`,
+    { cache: "no-store" },
+  );
 }
 
 export function getConfirmDoc(token: string) {

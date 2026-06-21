@@ -1,3 +1,4 @@
+from django.conf import settings
 from django.db.models import Count, DecimalField, Q, Sum
 from django.db.models.functions import Coalesce
 from rest_framework import status, viewsets
@@ -6,10 +7,10 @@ from rest_framework.response import Response
 
 from apps.xrpl_gateway.models import XrplWallet
 
-from . import collateral, confirmation, financing
+from . import collateral, confirmation, financing, notifications
 from .collateral import CollateralError
 from .financing import FinancingError
-from .models import Invoice
+from .models import ConfirmationEmail, Invoice
 from .pagination import InvoicePagination
 from .serializers import InvoiceConfirmationSerializer, InvoiceSerializer
 
@@ -34,7 +35,10 @@ def _filter_invoices(qs, params):
     if params.get("queue") == "open":
         qs = qs.filter(status__in=OPEN_STATES)
     if creditor := params.get("creditor"):
-        qs = qs.filter(creditor_name=creditor)
+        # Tolerant match: login personas (e.g. "Aceros de Monterrey") are a
+        # case-insensitive prefix of the seeded creditor_name ("Aceros de
+        # Monterrey SA"). An exact match would show zero invoices.
+        qs = qs.filter(creditor_name__istartswith=creditor)
     if financed_by := params.get("financed_by"):
         qs = qs.filter(financed_by=financed_by)
     if q := (params.get("q") or "").strip():
@@ -120,12 +124,21 @@ class InvoiceViewSet(viewsets.ModelViewSet):
                 )
             except confirmation.ConfirmationError as exc:
                 return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
-            base = request.build_absolute_uri("/").rstrip("/")
+            # The /confirm/<token> portal is served by the FRONTEND, not this API.
+            base = settings.FRONTEND_BASE_URL
+            buyer_link = f"{base}/confirm/{conf.buyer_token}"
+            bank_link = f"{base}/confirm/{conf.bank_token}"
+            # Auto-deliver each party's link to their own (mock) inbox. The seller
+            # never sees these links — only that the requests were sent.
+            emails = notifications.send_confirmation_requests(
+                invoice, conf, buyer_link=buyer_link, bank_link=bank_link
+            )
             return Response(
                 {
                     "confirmation": InvoiceConfirmationSerializer(conf).data,
-                    "buyer_link": f"{base}/confirm/{conf.buyer_token}",
-                    "bank_link": f"{base}/confirm/{conf.bank_token}",
+                    "buyer_link": buyer_link,
+                    "bank_link": bank_link,
+                    "emails": emails,
                 },
                 status=status.HTTP_201_CREATED,
             )
@@ -133,6 +146,44 @@ class InvoiceViewSet(viewsets.ModelViewSet):
         if conf is None:
             return Response({"detail": "No confirmation opened."}, status=status.HTTP_404_NOT_FOUND)
         return Response({"confirmation": InvoiceConfirmationSerializer(conf).data})
+
+    @action(detail=False, methods=["get"], url_path="confirmation-outbox")
+    def confirmation_outbox(self, request):
+        """
+        Operator-only view of every (mock) signing e-mail sent to a counterparty,
+        including the signing link. The super-admin holds all the codes here — the
+        seller only ever sees that the requests went out (see InvoiceDetail).
+        """
+        emails = (
+            ConfirmationEmail.objects.select_related("confirmation__invoice")
+            .all()
+            .order_by("-sent_at")
+        )
+        out = []
+        for e in emails:
+            conf = e.confirmation
+            inv = conf.invoice
+            signed_at = conf.buyer_signed_at if e.role == "buyer" else conf.bank_signed_at
+            signer_name = conf.buyer_signer_name if e.role == "buyer" else conf.bank_signer_name
+            out.append({
+                "id": e.id,
+                "role": e.role,
+                "to_name": e.to_name,
+                "to_email": e.to_email,
+                "subject": e.subject,
+                "link": e.link,
+                "sent_at": e.sent_at.isoformat(),
+                "invoice_reference": inv.reference,
+                "buyer_name": inv.debtor_name,
+                "seller_name": inv.creditor_name,
+                "amount": str(inv.amount),
+                "currency": inv.currency,
+                "confirmation_status": conf.status,
+                "signed": bool(signed_at),
+                "signed_at": signed_at.isoformat() if signed_at else None,
+                "signer_name": signer_name,
+            })
+        return Response({"emails": out})
 
     @action(detail=True, methods=["post"])
     def finance(self, request, pk=None):

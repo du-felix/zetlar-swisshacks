@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { Bot, Building2, Landmark, Layers, LayoutDashboard, Plug, ShieldAlert, Workflow } from "lucide-react";
+import { Bot, Building2, Landmark, Layers, LayoutDashboard, MailCheck, Plug, RefreshCw, ShieldAlert, Workflow } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useAuth } from "../auth/AuthContext";
 import { RailsProvider } from "./lib/rails";
@@ -7,10 +7,13 @@ import { Sidebar } from "./components/Sidebar";
 import { Topbar } from "./components/Topbar";
 import { Overview } from "./screens/Overview";
 import { Pipeline } from "./screens/Pipeline";
+import { InvoiceDetail } from "./screens/InvoiceDetail";
 import { RiskPortfolio } from "./screens/RiskPortfolio";
 import { CapitalVault } from "./screens/CapitalVault";
+import { CapitalFlywheel } from "./screens/CapitalFlywheel";
 import { Yield } from "./screens/Yield";
 import { Tenants } from "./screens/Tenants";
+import { Confirmations } from "./screens/Confirmations";
 import { TenantDetail } from "./screens/TenantDetail";
 import { BuyerDetail } from "./screens/BuyerDetail";
 import { Integrations } from "./screens/Integrations";
@@ -21,8 +24,10 @@ const MOBILE_NAV: { key: RouteName; label: string; icon: typeof LayoutDashboard 
   { key: "overview", label: "Overview", icon: LayoutDashboard },
   { key: "pipeline", label: "Pipeline", icon: Workflow },
   { key: "tenants", label: "Tenants", icon: Building2 },
+  { key: "confirmations", label: "Confirm", icon: MailCheck },
   { key: "risk", label: "Risk", icon: ShieldAlert },
   { key: "capital", label: "Capital", icon: Landmark },
+  { key: "flywheel", label: "Cycle", icon: RefreshCw },
   { key: "yield", label: "Yield", icon: Layers },
   { key: "integrations", label: "Apps", icon: Plug },
   { key: "agent", label: "Agent", icon: Bot },
@@ -47,13 +52,13 @@ export function AdminApp() {
 
   return (
     <RailsProvider>
-      <div className="flex min-h-screen bg-z-base text-z-ink">
+      <div className="onyx-canvas flex min-h-screen text-z-ink">
         <Sidebar active={route.name} onSelect={go} onLogout={logout} />
 
         <div className="flex min-w-0 flex-1 flex-col">
           <Topbar title={meta.title} sub={meta.sub} />
 
-          <nav className="flex gap-1 overflow-x-auto border-b border-z-line/60 bg-z-surface/70 px-3 py-2 lg:hidden">
+          <nav className="flex gap-1 overflow-x-auto border-b border-z-line/70 bg-white/60 px-3 py-2 backdrop-blur-xl lg:hidden">
             {MOBILE_NAV.map((item) => {
               const isActive =
                 route.name === item.key ||
@@ -66,7 +71,7 @@ export function AdminApp() {
                   onClick={() => go(item.key)}
                   className={cn(
                     "flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-1.5 text-[12.5px] font-medium transition-colors",
-                    isActive ? "bg-z-panel text-z-mint z-ring" : "text-z-muted",
+                    isActive ? "bg-z-onyx text-white" : "text-z-muted",
                   )}
                 >
                   <Icon className="size-3.5" /> {item.label}
@@ -76,15 +81,19 @@ export function AdminApp() {
           </nav>
 
           <main className="w-full flex-1 px-5 py-6 sm:px-8 2xl:px-10">
-            <div key={route.name + (route.invoiceId ?? route.tenantName ?? route.buyerName ?? "")} className="z-rise">
+            <div key={route.name + (route.invoice?.id ?? route.tenantName ?? route.buyerName ?? "")} className="z-rise">
               {route.name === "overview" && <Overview />}
-              {route.name === "pipeline" && <Pipeline />}
+              {route.name === "pipeline" && <Pipeline onOpen={(inv) => navigate({ name: "invoice", invoice: inv })} />}
+              {route.name === "invoice" && route.invoice && (
+                <InvoiceDetail invoice={route.invoice} onBack={back} />
+              )}
               {route.name === "tenants" && (
                 <Tenants
                   onViewAs={viewAs}
                   onOpen={(name) => navigate({ name: "tenant", tenantName: name })}
                 />
               )}
+              {route.name === "confirmations" && <Confirmations />}
               {route.name === "tenant" && route.tenantName && (
                 <TenantDetail
                   name={route.tenantName}
@@ -102,6 +111,7 @@ export function AdminApp() {
               )}
               {route.name === "risk" && <RiskPortfolio />}
               {route.name === "capital" && <CapitalVault />}
+              {route.name === "flywheel" && <CapitalFlywheel />}
               {route.name === "yield" && <Yield />}
               {route.name === "integrations" && <Integrations />}
               {route.name === "agent" && <Agent />}

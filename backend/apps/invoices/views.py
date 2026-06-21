@@ -35,7 +35,10 @@ def _filter_invoices(qs, params):
     if params.get("queue") == "open":
         qs = qs.filter(status__in=OPEN_STATES)
     if creditor := params.get("creditor"):
-        qs = qs.filter(creditor_name=creditor)
+        # Tolerant match: login personas (e.g. "Aceros de Monterrey") are a
+        # case-insensitive prefix of the seeded creditor_name ("Aceros de
+        # Monterrey SA"). An exact match would show zero invoices.
+        qs = qs.filter(creditor_name__istartswith=creditor)
     if financed_by := params.get("financed_by"):
         qs = qs.filter(financed_by=financed_by)
     if q := (params.get("q") or "").strip():

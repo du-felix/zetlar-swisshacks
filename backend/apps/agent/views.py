@@ -22,6 +22,14 @@ from . import engine
 from .models import AgentDecision, AgentPolicy
 from .serializers import AgentDecisionSerializer, AgentPolicySerializer
 
+
+def _as_bool(v):
+    """Parse a JSON/string boolean. ``bool("false")`` is ``True`` in Python, so
+    the kill switch couldn't be disabled via ``false``/"false". Treat a value as
+    True only for real ``True`` or truthy strings; everything else is False."""
+    return v is True or (isinstance(v, str) and v.strip().lower() in {"true", "1", "yes", "on"})
+
+
 _EDITABLE = {
     "enabled": bool,
     "require_kyc": bool,
@@ -93,7 +101,7 @@ def agent_policy(request):
             continue
         raw = request.data[field]
         try:
-            value = bool(raw) if caster is bool else Decimal(str(raw))
+            value = _as_bool(raw) if caster is bool else Decimal(str(raw))
         except (InvalidOperation, ValueError):
             return Response({"detail": f"{field} is invalid."}, status=status.HTTP_400_BAD_REQUEST)
         setattr(policy, field, value)

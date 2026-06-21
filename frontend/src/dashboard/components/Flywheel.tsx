@@ -23,6 +23,7 @@ function nodePos(i: number, total: number) {
 export function Flywheel({ stages, activeKey, onSelect, centerTop, centerBottom }: FlywheelProps) {
   const total = stages.length;
   const gid = useId();
+  const activeIdx = activeKey ? stages.findIndex((s) => s.key === activeKey) : -1;
 
   return (
     <svg viewBox="0 0 400 400" className="mx-auto w-full max-w-[460px]" role="img" aria-label="Capital cycle">
@@ -48,6 +49,18 @@ export function Flywheel({ stages, activeKey, onSelect, centerTop, centerBottom 
         style={{ fontSize: 19, fontWeight: 700 }}>{centerTop}</text>
       <text x={CX} y={CY + 16} textAnchor="middle" className="fill-[var(--color-z-muted)]"
         style={{ fontSize: 12.5 }}>{centerBottom}</text>
+
+      {/* Highlight token — fades in on the active stage during Play (keyed so it
+          re-fades on each step). No travel: a calm dot, not a flying one. */}
+      {activeIdx >= 0 && (() => {
+        const p = nodePos(activeIdx, total);
+        return (
+          <g key={`token-${activeKey}`} className="z-dissolve">
+            <circle cx={p.x} cy={p.y} r={11} fill="var(--color-z-mint)" opacity={0.18} />
+            <circle cx={p.x} cy={p.y} r={5.5} fill="var(--color-z-mint)" stroke="var(--color-z-surface)" strokeWidth={1.5} />
+          </g>
+        );
+      })()}
 
       {/* Nodes */}
       {stages.map((s, i) => {

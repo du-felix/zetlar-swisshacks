@@ -85,6 +85,12 @@ BELVO_LINK_ID = os.environ.get("BELVO_LINK_ID", "")  # exporter's consented link
 XAMAN_API_KEY = os.environ.get("XAMAN_API_KEY", "")
 XAMAN_API_SECRET = os.environ.get("XAMAN_API_SECRET", "")
 
+# Shared secret protecting money-movement / KYC / connector write endpoints.
+# Unset (dev/demo) → those endpoints stay open so the keyless frontend works; set
+# in prod (and as VITE_API_KEY on the frontend) → anonymous callers are blocked.
+# See apps.core.permissions.PlatformKeyWhenConfigured.
+PLATFORM_API_KEY = os.environ.get("PLATFORM_API_KEY", "")
+
 MIDDLEWARE = [
     "corsheaders.middleware.CorsMiddleware",
     "django.middleware.security.SecurityMiddleware",

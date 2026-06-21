@@ -17,8 +17,10 @@ from decimal import Decimal
 from django.conf import settings
 from django.db.models import Sum
 from rest_framework import status as http
-from rest_framework.decorators import api_view
+from rest_framework.decorators import api_view, permission_classes
 from rest_framework.response import Response
+
+from apps.core.permissions import PlatformKeyWhenConfigured
 
 from .models import Conversion, Invoice, Payout
 
@@ -84,6 +86,7 @@ def balance(request):
 
 
 @api_view(["GET", "POST"])
+@permission_classes([PlatformKeyWhenConfigured])
 def conversions(request):
     """GET the tenant's USD→MXN conversions, or POST to convert available USD."""
     if request.method == "GET":
@@ -112,6 +115,7 @@ def conversions(request):
 
 
 @api_view(["GET", "POST"])
+@permission_classes([PlatformKeyWhenConfigured])
 def payouts(request):
     if request.method == "GET":
         creditor = request.query_params.get("creditor", "")

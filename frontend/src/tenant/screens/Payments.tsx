@@ -5,6 +5,7 @@ import { getTenant } from "../../dashboard/data/mock";
 import { getConversions, getPayouts, listInvoices } from "../../dashboard/data/api";
 import { useAsync } from "../../dashboard/data/useApi";
 import { dateShort, usd } from "../../dashboard/lib/format";
+import { fmtNum } from "../../lib/format";
 import { useLang } from "../i18n";
 
 interface Row {
@@ -41,7 +42,7 @@ export function Payments({ tenantId }: { tenantId: string }) {
     rows.push({ id: "po-" + p.id, date: p.created_at, description: `${t.payx.bankTransfer} · ${p.institution || "SPEI"}`, counterparty: p.spei_ref, amount: -Number(p.amount), status: "completed", kind: "payout" });
   });
   convs.forEach((c) => {
-    rows.push({ id: "cv-" + c.id, date: c.created_at, description: `${t.payx.conversion.replace("{mxn}", String(usd(Number(c.mxn_amount))))}`, counterparty: `AMM · ${c.rate} MXN/USD`, amount: -Number(c.usd_amount), status: "completed", kind: "convert" });
+    rows.push({ id: "cv-" + c.id, date: c.created_at, description: `${t.payx.conversion.replace("{mxn}", fmtNum(Number(c.mxn_amount), 2))}`, counterparty: `AMM · ${c.rate} MXN/USD`, amount: -Number(c.usd_amount), status: "completed", kind: "convert" });
   });
 
   // Running balance over completed cash movements (oldest → newest), then show newest first.

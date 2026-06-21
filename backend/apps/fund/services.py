@@ -23,6 +23,10 @@ from .models import EngineRun, JuniorLender, StructuredPool
 _C = Decimal("0.01")
 
 
+class FundError(Exception):
+    """A fund on-chain operation did not validate / settle successfully."""
+
+
 def _usd() -> str:
     return settings.XRPL_STABLECOIN_CURRENCY
 
@@ -52,24 +56,25 @@ def live_capital(pool: StructuredPool) -> tuple[Decimal, Decimal, dict]:
 
 def senior_deposit(pool: StructuredPool, name: str, amount: Decimal) -> dict:
     """
-    Add a SENIOR lender: faucet a wallet, mint it USD (their stablecoin capital),
-    deposit into the XLS-65 vault → they receive vault share MPTs. Capped, protected.
+    Add a SENIOR investor, custodial / fiat-only: the investor sends fiat; the
+    issuer mints RLUSD to the CUSTODIAN (fiat→RLUSD) and the custodian makes the
+    omnibus XLS-65 vault deposit. The investor never holds a wallet — only an
+    off-chain Lender row records their committed capital.
     """
     lp = pool.lending_pool
     issuer = _wallet("issuer")
+    custodian = _wallet("custodian")
     usd = _usd()
     amt = str(Decimal(amount).quantize(_C))
 
-    funded = xrpl.create_funded_wallet()
-    XrplWallet.objects.create(
-        label=f"senior:{funded.address[:6]}", address=funded.address, seed=funded.seed,
-        public_key=funded.public_key, network=settings.XRPL_NETWORK,
-    )
-    xrpl.set_trust_line(funded.seed, usd, issuer.address)
-    xrpl.send_iou(issuer.seed, funded.address, usd, issuer.address, amt)
-    dep = xrpl.vault_deposit(funded.seed, lp.vault_id, usd, issuer.address, amt)
-    lender = Lender.objects.create(name=name, address=funded.address, deposited=Decimal(amt))
-    return {"tranche": "senior", "lender_id": lender.id, "address": funded.address,
+    xrpl.set_trust_line(custodian.seed, usd, issuer.address)        # idempotent
+    xrpl.send_iou(issuer.seed, custodian.address, usd, issuer.address, amt)  # fiat→RLUSD
+    dep = xrpl.vault_deposit(custodian.seed, lp.vault_id, usd, issuer.address, amt)
+    if not dep.validated or dep.engine_result != "tesSUCCESS":
+        raise FundError(f"Vault deposit not settled: {dep.engine_result}")
+
+    lender = Lender.objects.create(name=name, address=custodian.address, deposited=Decimal(amt))
+    return {"tranche": "senior", "lender_id": lender.id, "custodian_address": custodian.address,
             "deposited": amt, "tx_hash": dep.tx_hash, "engine_result": dep.engine_result}
 
 

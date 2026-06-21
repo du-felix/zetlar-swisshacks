@@ -17,7 +17,7 @@ from rest_framework import status
 from rest_framework.decorators import api_view
 from rest_framework.response import Response
 
-from apps.xrpl_gateway.models import Lender
+from apps.xrpl_gateway.models import Lender, XrplWallet
 
 from . import engine, services
 from .models import StructuredPool
@@ -156,7 +156,11 @@ def senior_redeem(request):
     pool = StructuredPool.current()
     if not pool:
         return Response({"detail": "Not seeded."}, status=status.HTTP_503_SERVICE_UNAVAILABLE)
-    lender = Lender.objects.filter(id=request.data.get("lender_id")).first()
+    custodian = XrplWallet.objects.filter(label="custodian").first()
+    lender = (
+        Lender.objects.filter(id=request.data.get("lender_id"), address=custodian.address).first()
+        if custodian else None
+    )
     if not lender:
         return Response({"detail": "Senior investor not found."}, status=status.HTTP_404_NOT_FOUND)
     try:

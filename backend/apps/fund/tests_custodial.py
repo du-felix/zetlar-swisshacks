@@ -133,3 +133,9 @@ class SeniorRedeemTest(TestCase):
             r = self.client.post("/api/fund/senior/redeem/",
                                  {"lender_id": self.lender.id, "amount": "10000"}, format="json")
         self.assertEqual(r.status_code, 502, r.content)
+
+    def test_redeem_non_custodial_lender_is_404(self):
+        other = Lender.objects.create(name="Direct LP", address="rSomeoneElse", deposited=Decimal("5000.00"))
+        r = self.client.post("/api/fund/senior/redeem/",
+                             {"lender_id": other.id, "amount": "100"}, format="json")
+        self.assertEqual(r.status_code, 404, r.content)

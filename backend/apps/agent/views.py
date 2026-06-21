@@ -11,6 +11,7 @@ from __future__ import annotations
 from decimal import Decimal, InvalidOperation
 
 from django.conf import settings
+from django.utils import timezone
 from rest_framework import generics, status
 from rest_framework.decorators import api_view
 from rest_framework.response import Response
@@ -37,11 +38,18 @@ def _stats() -> dict:
     qs = AgentDecision.objects.all()
     funded = qs.filter(action=AgentDecision.Action.ACTED)
     total = sum((d.amount or Decimal("0")) for d in funded)
+    settled = qs.filter(action=AgentDecision.Action.SETTLED)
+    settled_total = sum((d.amount or Decimal("0")) for d in settled)
     return {
         "decisions_total": qs.count(),
         "funded_count": funded.count(),
         "funded_total_usd": str(total),
+        "settled_count": settled.count(),
+        "settled_total_usd": str(settled_total),
         "drafts_waiting": Invoice.objects.filter(status=Invoice.Status.DRAFT).count(),
+        "matured_waiting": Invoice.objects.filter(
+            status=Invoice.Status.FINANCED, due_date__lte=timezone.now().date()
+        ).count(),
         "blocked_count": qs.filter(action=AgentDecision.Action.BLOCKED).count(),
     }
 

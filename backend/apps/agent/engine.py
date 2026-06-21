@@ -20,6 +20,7 @@ from __future__ import annotations
 from decimal import Decimal
 
 from django.conf import settings
+from django.utils import timezone
 
 from apps.invoices import financing
 from apps.invoices.models import Invoice
@@ -185,6 +186,52 @@ def evaluate_invoice(invoice: Invoice, policy: AgentPolicy, pool: LendingPool, *
     )
 
 
+def settle_matured_invoice(invoice: Invoice, *, trigger: str) -> AgentDecision:
+    """
+    Close ONE matured advance on-chain through the same true-sale settlement path a
+    human click uses: the buyer repays the assigned receivable to the factor, the
+    XLS-66 loan is cleared back into the XLS-65 vault with lender yield, and a
+    REPAID event is appended to the exporter's on-chain credit history. Returns the
+    AgentDecision recorded.
+    """
+    usd = settings.XRPL_STABLECOIN_CURRENCY
+    principal = invoice.financed_amount or ZERO
+    inputs = {
+        "reference": getattr(invoice, "reference", ""),
+        "face_usd": str(invoice.amount),
+        "financed_usd": str(principal),
+        "due_date": invoice.due_date.isoformat() if invoice.due_date else None,
+        "loan_id": invoice.loan_id,
+    }
+
+    try:
+        result = financing.settle_invoice(invoice)
+    except financing.FinancingError as exc:
+        return _record(invoice, AgentDecision.Action.BLOCKED, "settle_precondition", str(exc),
+                       inputs=inputs, amount=principal, trigger=trigger)
+    except Exception as exc:  # XRPL / network
+        return _record(invoice, AgentDecision.Action.ERROR, "onchain_settle_error",
+                       f"On-chain settlement failed: {exc}", inputs=inputs, amount=principal,
+                       trigger=trigger)
+
+    repay = result.get("repayment_usd")
+    repay_dec = Decimal(str(repay)) if repay is not None else principal
+    rationale = (
+        f"Settled {inputs['reference'] or invoice.creditor_name} at maturity: the buyer paid the "
+        f"${invoice.amount:,.0f} receivable to the factor, the XLS-66 loan was repaid "
+        f"({repay} {usd}) into the XLS-65 vault with lender yield, and a REPAID event was "
+        f"written to the exporter's on-chain credit history."
+    )
+    return _record(
+        invoice, AgentDecision.Action.SETTLED, "auto_settle", rationale,
+        inputs={**inputs, "result": result},
+        amount=repay_dec,
+        tx_hash=result.get("repayment_tx_hash", "") or "",
+        loan_id=invoice.loan_id or "",
+        trigger=trigger,
+    )
+
+
 def run_cycle(trigger: str = "loop") -> dict:
     """
     One full agent pass over all DRAFT invoices. Returns a summary the API / CLI
@@ -221,11 +268,34 @@ def run_cycle(trigger: str = "loop") -> dict:
             # Re-read free liquidity after deploying capital.
             available = Decimal((xrpl_services.vault_info(pool.vault_id) or {}).get("assets_available") or "0")
 
+    # Settlement pass — close matured advances on-chain (buyer repays at maturity →
+    # loan cleared into the vault with yield). Returns capital, so it runs under the
+    # same kill switch but no spending guardrail. Only invoices that have actually
+    # reached maturity are touched, so a not-yet-due advance never produces a row.
+    today = timezone.now().date()
+    matured = list(
+        Invoice.objects.filter(status=Invoice.Status.FINANCED, due_date__lte=today)
+        .filter(loan_id__isnull=False).exclude(loan_id="").order_by("due_date")
+    )
+    settled = 0
+    settled_total = ZERO
+    for invoice in matured:
+        decision = settle_matured_invoice(invoice, trigger=trigger)
+        decisions.append(decision)
+        if decision.action == AgentDecision.Action.SETTLED:
+            settled += 1
+            settled_total += decision.amount or ZERO
+            # Capital flows back into the vault — refresh free liquidity.
+            available = Decimal((xrpl_services.vault_info(pool.vault_id) or {}).get("assets_available") or "0")
+
     return {
         "enabled": True,
         "trigger": trigger,
         "considered": len(drafts),
         "funded": funded,
+        "matured": len(matured),
+        "settled": settled,
+        "settled_total_usd": str(settled_total),
         "asset_currency": usd,
         "available_after": str(available),
         "cycle_remaining_after": str(cycle_remaining),

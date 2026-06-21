@@ -55,6 +55,7 @@ class AgentDecision(models.Model):
 
     class Action(models.TextChoices):
         ACTED = "ACTED", "Funded"          # originated the advance on-chain
+        SETTLED = "SETTLED", "Settled"     # closed a matured advance on-chain
         SKIPPED = "SKIPPED", "Skipped"     # not eligible / nothing to do
         BLOCKED = "BLOCKED", "Blocked"     # a guardrail stopped it
         ERROR = "ERROR", "Error"           # on-chain / system failure

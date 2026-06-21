@@ -1,0 +1,175 @@
+"""
+Fund operations: capitalise the tranches and run the origination engine.
+
+All XRPL calls go through apps.xrpl_gateway.services (the only ledger boundary).
+This module orchestrates those primitives into the structured-product flows and
+records business state. Live capital is always read back from the ledger:
+  * senior capital = XLS-65 vault total assets
+  * junior capital = JUNIOR MPT tokens outstanding (1 token == 1 USD of cover)
+"""
+from __future__ import annotations
+
+import json
+from decimal import Decimal
+
+from django.conf import settings
+
+from apps.xrpl_gateway import services as xrpl
+from apps.xrpl_gateway.models import Lender, LendingPool, XrplWallet
+
+from . import engine
+from .models import EngineRun, JuniorLender, StructuredPool
+
+_C = Decimal("0.01")
+
+
+def _usd() -> str:
+    return settings.XRPL_STABLECOIN_CURRENCY
+
+
+def _wallet(label: str) -> XrplWallet:
+    return XrplWallet.objects.get(label=label)
+
+
+def live_capital(pool: StructuredPool) -> tuple[Decimal, Decimal, dict]:
+    """(senior_capital, junior_capital, raw) read from the ledger."""
+    lp = pool.lending_pool
+    vault = xrpl.vault_info(lp.vault_id) or {}
+    senior = Decimal(str(vault.get("assets_total") or "0"))
+
+    junior = Decimal("0")
+    issuance = None
+    if pool.junior_issuance_id and pool.junior_issuer_address:
+        issuance = xrpl.mpt_issuance_info(pool.junior_issuer_address, pool.junior_issuance_id)
+        if issuance:
+            junior = Decimal(str(issuance.get("outstanding") or "0"))
+    if junior <= 0:  # fallback to recorded commitments before first ledger read
+        junior = sum((jl.committed for jl in pool.junior_lenders.all()), Decimal("0"))
+
+    broker = xrpl.loan_broker_info(lp.loan_broker_id) or {}
+    return senior, junior, {"vault": vault, "broker": broker, "junior_issuance": issuance}
+
+
+def senior_deposit(pool: StructuredPool, name: str, amount: Decimal) -> dict:
+    """
+    Add a SENIOR lender: faucet a wallet, mint it USD (their stablecoin capital),
+    deposit into the XLS-65 vault → they receive vault share MPTs. Capped, protected.
+    """
+    lp = pool.lending_pool
+    issuer = _wallet("issuer")
+    usd = _usd()
+    amt = str(Decimal(amount).quantize(_C))
+
+    funded = xrpl.create_funded_wallet()
+    XrplWallet.objects.create(
+        label=f"senior:{funded.address[:6]}", address=funded.address, seed=funded.seed,
+        public_key=funded.public_key, network=settings.XRPL_NETWORK,
+    )
+    xrpl.set_trust_line(funded.seed, usd, issuer.address)
+    xrpl.send_iou(issuer.seed, funded.address, usd, issuer.address, amt)
+    dep = xrpl.vault_deposit(funded.seed, lp.vault_id, usd, issuer.address, amt)
+    lender = Lender.objects.create(name=name, address=funded.address, deposited=Decimal(amt))
+    return {"tranche": "senior", "lender_id": lender.id, "address": funded.address,
+            "deposited": amt, "tx_hash": dep.tx_hash, "engine_result": dep.engine_result}
+
+
+def junior_deposit(pool: StructuredPool, name: str, amount: Decimal) -> dict:
+    """
+    Add a JUNIOR (first-loss / equity) investor:
+      1. faucet a wallet, mint it USD (their committed capital),
+      2. move that USD into the broker's XLS-66 COVER (first-loss buffer),
+      3. mint them JUNIOR MPT (1 token == 1 USD) as their tranche claim.
+    Levered, asymmetric residual — first to absorb losses, uncapped upside.
+    """
+    lp = pool.lending_pool
+    issuer = _wallet("issuer")
+    broker = _wallet("broker")
+    usd = _usd()
+    amt = Decimal(amount).quantize(_C)
+    amt_s = str(amt)
+
+    funded = xrpl.create_funded_wallet()
+    XrplWallet.objects.create(
+        label=f"junior:{funded.address[:6]}", address=funded.address, seed=funded.seed,
+        public_key=funded.public_key, network=settings.XRPL_NETWORK,
+    )
+    xrpl.set_trust_line(funded.seed, usd, issuer.address)
+    # 1. The investor's stablecoin capital.
+    xrpl.send_iou(issuer.seed, funded.address, usd, issuer.address, amt_s)
+    # 2. Route it into the broker and post it as first-loss cover.
+    xrpl.send_iou(funded.seed, broker.address, usd, issuer.address, amt_s)
+    cover = xrpl.loan_broker_cover_deposit(broker.seed, lp.loan_broker_id, usd, issuer.address, amt_s)
+    # 3. Tokenize the claim: opt in, then the fund manager mints JUNIOR MPT.
+    tokens = int(amt)  # 1 token == 1 USD
+    mint_hash = ""
+    if pool.junior_issuance_id:
+        xrpl.authorize_mpt(funded.seed, pool.junior_issuance_id)
+        mint = xrpl.send_mpt(broker.seed, funded.address, pool.junior_issuance_id, tokens)
+        mint_hash = mint.tx_hash
+
+    jl = JuniorLender.objects.create(
+        pool=pool, name=name, address=funded.address, committed=amt,
+        junior_tokens=Decimal(tokens), cover_tx_hash=cover.tx_hash, mint_tx_hash=mint_hash,
+    )
+    return {"tranche": "junior", "junior_lender_id": jl.id, "address": funded.address,
+            "committed": amt_s, "junior_tokens": tokens, "cover_tx_hash": cover.tx_hash,
+            "mint_tx_hash": mint_hash, "engine_result": cover.engine_result}
+
+
+def run_engine(pool: StructuredPool, onchain_advances: int = 2, advance_principal: Decimal | None = None,
+               label: str = "") -> EngineRun:
+    """
+    Run the origination engine for one batch: originate `onchain_advances` real
+    advances on-chain against the pool (proof the rail works + utilisation rises),
+    then project and persist the diversified book's cycle economics + tail risk.
+
+    The on-chain advances are deliberately small so repeated runs don't blow the
+    cover ratio — when they eventually would, XLS-66 rejects the loan, which *is*
+    the leverage cap enforced on-ledger.
+    """
+    lp = pool.lending_pool
+    broker = _wallet("broker")
+    borrower = _wallet("exporter")  # KYC-verified, trusts USD
+    usd = _usd()
+
+    vault = xrpl.vault_info(lp.vault_id) or {}
+    available = Decimal(str(vault.get("assets_available") or "0"))
+    per = advance_principal or (pool.avg_invoice_face * pool.advance_rate / Decimal("20"))
+    per = Decimal(per).quantize(_C)
+
+    loans: list[dict] = []
+    originated = Decimal("0")
+    ref = _hex(json.dumps({"p": "float-yield", "k": "engine"}))
+    for i in range(max(0, onchain_advances)):
+        if per > available - originated:
+            break  # not enough free liquidity — stop cleanly
+        try:
+            loan = xrpl.create_loan(broker.seed, borrower.seed, lp.loan_broker_id, per, data=ref)
+        except Exception:
+            break  # cover ratio / debt cap reached → leverage cap held on-chain
+        if not loan.validated or loan.engine_result != "tesSUCCESS":
+            break
+        loans.append({"loan_id": loan.created_id, "tx_hash": loan.tx_hash,
+                      "principal": str(per), "borrower": borrower.address})
+        originated += per
+
+    senior, junior, _raw = live_capital(pool)
+    econ = engine.compute_economics(pool, senior, junior)
+    tail = engine.monte_carlo_tail(pool, senior, junior)
+
+    return EngineRun.objects.create(
+        pool=pool, label=label or "engine batch",
+        onchain_advances=len(loans), onchain_principal=originated, onchain_loans=loans,
+        senior_capital=econ["senior_capital"], junior_capital=econ["junior_capital"],
+        book_size=econ["book_size"], leverage=econ["leverage"], cover_ratio=econ["cover_ratio"],
+        gross_income=econ["gross_income"], mgmt_fee=econ["mgmt_fee"], expected_loss=econ["expected_loss"],
+        senior_coupon=econ["senior_coupon"], junior_residual=econ["junior_residual"],
+        senior_apr=econ["senior_apr"], junior_apr=econ["junior_apr"], junior_apy=econ["junior_apy"],
+        junior_var95=tail["junior_var95"], junior_cvar95=tail["junior_cvar95"],
+        junior_wipeout_prob=tail["junior_wipeout_prob"], senior_impair_prob=tail["senior_impair_prob"],
+        carry_positive=econ["carry_positive"],
+    )
+
+
+def _hex(text: str) -> str:
+    return text.encode("utf-8").hex()[:512]

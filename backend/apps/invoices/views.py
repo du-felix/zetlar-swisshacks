@@ -7,7 +7,8 @@ from rest_framework.response import Response
 
 from apps.xrpl_gateway.models import XrplWallet
 
-from . import confirmation, financing, notifications
+from . import collateral, confirmation, financing, notifications
+from .collateral import CollateralError
 from .financing import FinancingError
 from .models import ConfirmationEmail, Invoice
 from .pagination import InvoicePagination
@@ -34,7 +35,10 @@ def _filter_invoices(qs, params):
     if params.get("queue") == "open":
         qs = qs.filter(status__in=OPEN_STATES)
     if creditor := params.get("creditor"):
-        qs = qs.filter(creditor_name=creditor)
+        # Tolerant match: login personas (e.g. "Aceros de Monterrey") are a
+        # case-insensitive prefix of the seeded creditor_name ("Aceros de
+        # Monterrey SA"). An exact match would show zero invoices.
+        qs = qs.filter(creditor_name__istartswith=creditor)
     if financed_by := params.get("financed_by"):
         qs = qs.filter(financed_by=financed_by)
     if q := (params.get("q") or "").strip():
@@ -239,4 +243,49 @@ class InvoiceViewSet(viewsets.ModelViewSet):
                 {"detail": f"Default failed: {exc}"},
                 status=status.HTTP_503_SERVICE_UNAVAILABLE,
             )
+        return Response({"invoice": InvoiceSerializer(invoice).data, **result})
+
+    # --- Fractional share collateral (XLS-33 MPT in Escrow) ---------------------
+
+    @action(detail=True, methods=["post"])
+    def tokenize(self, request, pk=None):
+        """Tokenize the receivable into shares and pledge a FRACTION to the pool as
+        collateral, keeping the rest. Body: {shares?, pledge_fraction?, cancel_after_seconds?}."""
+        invoice = self.get_object()
+        try:
+            result = collateral.tokenize_and_pledge(
+                invoice,
+                shares=int(request.data.get("shares", 100)),
+                pledge_fraction=request.data.get("pledge_fraction"),
+                cancel_after_seconds=int(request.data.get("cancel_after_seconds", 60)),
+            )
+        except CollateralError as exc:
+            return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+        except Exception as exc:
+            return Response({"detail": f"On-chain tokenization failed: {exc}"},
+                            status=status.HTTP_503_SERVICE_UNAVAILABLE)
+        return Response({"invoice": InvoiceSerializer(invoice).data, **result})
+
+    @action(detail=True, methods=["post"], url_path="collateral/claim")
+    def claim_collateral(self, request, pk=None):
+        """Default path: the pool finishes the escrow and claims the pledged shares."""
+        invoice = self.get_object()
+        try:
+            result = collateral.claim_collateral(invoice)
+        except CollateralError as exc:
+            return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+        except Exception as exc:
+            return Response({"detail": f"Claim failed: {exc}"}, status=status.HTTP_503_SERVICE_UNAVAILABLE)
+        return Response({"invoice": InvoiceSerializer(invoice).data, **result})
+
+    @action(detail=True, methods=["post"], url_path="collateral/release")
+    def release_collateral(self, request, pk=None):
+        """Repay path: the exporter cancels the escrow and reclaims the pledged shares."""
+        invoice = self.get_object()
+        try:
+            result = collateral.release_collateral(invoice)
+        except CollateralError as exc:
+            return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+        except Exception as exc:
+            return Response({"detail": f"Release failed: {exc}"}, status=status.HTTP_503_SERVICE_UNAVAILABLE)
         return Response({"invoice": InvoiceSerializer(invoice).data, **result})

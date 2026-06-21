@@ -11,6 +11,7 @@ from __future__ import annotations
 from decimal import Decimal, InvalidOperation
 
 from django.conf import settings
+from django.utils import timezone
 from rest_framework import generics, status
 from rest_framework.decorators import api_view
 from rest_framework.response import Response
@@ -20,6 +21,14 @@ from apps.invoices.models import Invoice
 from . import engine
 from .models import AgentDecision, AgentPolicy
 from .serializers import AgentDecisionSerializer, AgentPolicySerializer
+
+
+def _as_bool(v):
+    """Parse a JSON/string boolean. ``bool("false")`` is ``True`` in Python, so
+    the kill switch couldn't be disabled via ``false``/"false". Treat a value as
+    True only for real ``True`` or truthy strings; everything else is False."""
+    return v is True or (isinstance(v, str) and v.strip().lower() in {"true", "1", "yes", "on"})
+
 
 _EDITABLE = {
     "enabled": bool,
@@ -37,11 +46,18 @@ def _stats() -> dict:
     qs = AgentDecision.objects.all()
     funded = qs.filter(action=AgentDecision.Action.ACTED)
     total = sum((d.amount or Decimal("0")) for d in funded)
+    settled = qs.filter(action=AgentDecision.Action.SETTLED)
+    settled_total = sum((d.amount or Decimal("0")) for d in settled)
     return {
         "decisions_total": qs.count(),
         "funded_count": funded.count(),
         "funded_total_usd": str(total),
+        "settled_count": settled.count(),
+        "settled_total_usd": str(settled_total),
         "drafts_waiting": Invoice.objects.filter(status=Invoice.Status.DRAFT).count(),
+        "matured_waiting": Invoice.objects.filter(
+            status=Invoice.Status.FINANCED, due_date__lte=timezone.now().date()
+        ).count(),
         "blocked_count": qs.filter(action=AgentDecision.Action.BLOCKED).count(),
     }
 
@@ -85,7 +101,7 @@ def agent_policy(request):
             continue
         raw = request.data[field]
         try:
-            value = bool(raw) if caster is bool else Decimal(str(raw))
+            value = _as_bool(raw) if caster is bool else Decimal(str(raw))
         except (InvalidOperation, ValueError):
             return Response({"detail": f"{field} is invalid."}, status=status.HTTP_400_BAD_REQUEST)
         setattr(policy, field, value)

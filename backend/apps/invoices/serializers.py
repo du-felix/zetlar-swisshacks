@@ -6,7 +6,9 @@ from .models import Invoice, InvoiceConfirmation, KycDocument
 class InvoiceSerializer(serializers.ModelSerializer):
     class Meta:
         model = Invoice
-        fields = "__all__"
+        # `escrow_fulfillment` is the secret that unlocks the collateral escrow —
+        # it stays server-side and is NEVER exposed through the API.
+        exclude = ["escrow_fulfillment"]
         # On-chain results are filled in by the finance/settle actions, never the client.
         read_only_fields = [
             "status",
@@ -27,6 +29,17 @@ class InvoiceSerializer(serializers.ModelSerializer):
             "contract_accepted",
             "contract_accept_tx_hash",
             "default_tx_hash",
+            "token_issuance_id",
+            "total_shares",
+            "pledged_shares",
+            "retained_shares",
+            "escrow_owner_address",
+            "escrow_sequence",
+            "escrow_condition",
+            "collateral_status",
+            "tokenize_tx_hash",
+            "pledge_tx_hash",
+            "collateral_tx_hash",
             "created_at",
             "updated_at",
             "financed_at",

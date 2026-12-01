@@ -1,0 +1,82 @@
+{
+  "network": "XRPL Testnet",
+  "currency": "RLUSD",
+  "currency_hex": "524C555344000000000000000000000000000000",
+  "generated_at": 1781981799,
+  "accounts": {
+    "issuer": {
+      "address": "rHwzH4LnvLibJbp7FhyAEN58L4pocdG3bs",
+      "explorer": "https://testnet.xrpl.org/accounts/rHwzH4LnvLibJbp7FhyAEN58L4pocdG3bs"
+    },
+    "lender": {
+      "address": "rGWkiu7FCvBBCE9vbujkktBtyBcRYUr5dC",
+      "explorer": "https://testnet.xrpl.org/accounts/rGWkiu7FCvBBCE9vbujkktBtyBcRYUr5dC"
+    },
+    "exporter": {
+      "address": "rhsRkNkYkMquNnUZCJvJ22oNqy3HVQrHaP",
+      "explorer": "https://testnet.xrpl.org/accounts/rhsRkNkYkMquNnUZCJvJ22oNqy3HVQrHaP"
+    }
+  },
+  "headline": {
+    "kind": "Invoice advance",
+    "amount": "48,500",
+    "currency": "RLUSD",
+    "from": "rGWkiu7FCvBBCE9vbujkktBtyBcRYUr5dC",
+    "to": "rhsRkNkYkMquNnUZCJvJ22oNqy3HVQrHaP",
+    "hash": "E1D4837C2BBD6AF2C505F163F6F325AD6F30DBDA0B30E07A7919863F606F2D78",
+    "engine_result": "tesSUCCESS",
+    "validated": true,
+    "ledger_index": 18397006,
+    "explorer": "https://testnet.xrpl.org/transactions/E1D4837C2BBD6AF2C505F163F6F325AD6F30DBDA0B30E07A7919863F606F2D78"
+  },
+  "mint": {
+    "label": "issuer: mint 50,000 RLUSD to vault",
+    "hash": "6761A583955C235C1D07EE5098FA75B869BA3D9BFAA605FAC1BC0A18E15EDDF0",
+    "engine_result": "tesSUCCESS",
+    "validated": true,
+    "ledger_index": 18397003,
+    "explorer": "https://testnet.xrpl.org/transactions/6761A583955C235C1D07EE5098FA75B869BA3D9BFAA605FAC1BC0A18E15EDDF0"
+  },
+  "all_transactions": [
+    {
+      "label": "issuer: enable RLUSD circulation",
+      "hash": "DE34C5946D9903D3BF070D621649406A61997F57562B4B1551A239E503517E4A",
+      "engine_result": "tesSUCCESS",
+      "validated": true,
+      "ledger_index": 18396992,
+      "explorer": "https://testnet.xrpl.org/transactions/DE34C5946D9903D3BF070D621649406A61997F57562B4B1551A239E503517E4A"
+    },
+    {
+      "label": "lender: trust RLUSD",
+      "hash": "50CCC112AD4276662A91D25055F699E5EABEEB7606F0329F7E891D4955065CCD",
+      "engine_result": "tesSUCCESS",
+      "validated": true,
+      "ledger_index": 18396996,
+      "explorer": "https://testnet.xrpl.org/transactions/50CCC112AD4276662A91D25055F699E5EABEEB7606F0329F7E891D4955065CCD"
+    },
+    {
+      "label": "exporter: trust RLUSD",
+      "hash": "26729CD5BEBBA5277F8A7C6537FF0E71FF822FBEEDAADBFAA8DC455702C509EF",
+      "engine_result": "tesSUCCESS",
+      "validated": true,
+      "ledger_index": 18396999,
+      "explorer": "https://testnet.xrpl.org/transactions/26729CD5BEBBA5277F8A7C6537FF0E71FF822FBEEDAADBFAA8DC455702C509EF"
+    },
+    {
+      "label": "issuer: mint 50,000 RLUSD to vault",
+      "hash": "6761A583955C235C1D07EE5098FA75B869BA3D9BFAA605FAC1BC0A18E15EDDF0",
+      "engine_result": "tesSUCCESS",
+      "validated": true,
+      "ledger_index": 18397003,
+      "explorer": "https://testnet.xrpl.org/transactions/6761A583955C235C1D07EE5098FA75B869BA3D9BFAA605FAC1BC0A18E15EDDF0"
+    },
+    {
+      "label": "advance: 48,500 RLUSD lender -> exporter",
+      "hash": "E1D4837C2BBD6AF2C505F163F6F325AD6F30DBDA0B30E07A7919863F606F2D78",
+      "engine_result": "tesSUCCESS",
+      "validated": true,
+      "ledger_index": 18397006,
+      "explorer": "https://testnet.xrpl.org/transactions/E1D4837C2BBD6AF2C505F163F6F325AD6F30DBDA0B30E07A7919863F606F2D78"
+    }
+  ]
+}
